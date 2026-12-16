@@ -1,0 +1,45 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using SHVLCHCK.Soundtrack.Core;
+
+namespace SHVLCHCK.Soundtrack.Runtime;
+
+/// <summary>
+/// Describes an exported game pack. File names are relative to the folder the manifest is in.
+/// Each looping file holds the intro and two passes of the loop; repeat from <c>LoopStart</c>.
+/// </summary>
+public sealed record PackManifest(
+    int Version, double Bpm, int SampleRate, int LoopStart, int LoopEnd,
+    Dictionary<string, string> States, Dictionary<string, string> Stems,
+    Dictionary<string, string> Stingers, string Outro, string Midi, string Notice)
+{
+    public const int CurrentVersion = 1;
+    public const string FileName = "manifest.json";
+
+    public void Save(string folder) => File.WriteAllText(
+        Path.Combine(folder, FileName), JsonSerializer.Serialize(this, PackJson.Default.PackManifest));
+
+    /// <exception cref="InvalidDataException">The folder holds no pack this version can read.</exception>
+    public static PackManifest Load(string folder)
+    {
+        try
+        {
+            var manifest = JsonSerializer.Deserialize(
+                File.ReadAllText(Path.Combine(folder, FileName)), PackJson.Default.PackManifest);
+            return manifest is { Version: CurrentVersion } && manifest.Bpm > 0
+                && manifest.LoopStart >= 0 && manifest.LoopEnd > manifest.LoopStart
+                ? manifest
+                : throw new InvalidDataException("The manifest is not one this version can read.");
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException("The manifest is damaged.", e);
+        }
+    }
+}
+
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true,
+    RespectRequiredConstructorParameters = true, RespectNullableAnnotations = true)]
+[JsonSerializable(typeof(PackManifest))]
+internal sealed partial class PackJson : JsonSerializerContext;

@@ -5,4 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="../SHVLCHCK.Soundtrack.Runtime/SHVLCHCK.Soundtrack.Runtime.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="OggVorbisEncoder" />
+  </ItemGroup>
 </Project>

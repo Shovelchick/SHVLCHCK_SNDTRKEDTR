@@ -13,7 +13,9 @@ public readonly record struct Locks(int Parts = 0, ulong Bars = 0)
 
     public Locks Toggle(Role role) => this with { Parts = Parts ^ (1 << (int)role) };
 
-    public Locks Toggle(SectionKind section, int bar) => this with { Bars = Bars ^ Bit(section, bar) };
+    /// <summary>Only the first sixteen bars of a section can be locked.</summary>
+    public Locks Toggle(SectionKind section, int bar) =>
+        bar < 16 ? this with { Bars = Bars ^ Bit(section, bar) } : this;
 
     private static ulong Bit(SectionKind section, int bar) => 1UL << ((int)section * 16 + bar);
 }

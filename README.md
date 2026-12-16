@@ -2,7 +2,7 @@
 
 A game soundtrack engine in MonoGame, .NET 11 and C#. It composes a theme from a seed and adapts it to what the game is doing.
 
-Phases 1 to 4 are in place: four genres (adventure, classical, rock, pop) in three styles (chiptune, electronic, and realistic through your own SoundFont); a mixer with volume, pan, mute, solo, reverb and echo; presets; five layers and three game states that change on the bar; crossfades between themes, stingers, ducking and beat events; project files with undo, redo and autosave; live tempo and octave; mood sliders for energy, tension and brightness; simple, complex, slower and sadder remixes; new variations that keep locked parts and bars; a piano roll for editing notes and a waveform view; and WAV export with loop points.
+Phases 1 to 5 are in place: four genres (adventure, classical, rock, pop) in three styles (chiptune, electronic, and realistic through your own SoundFont); a mixer with volume, pan, mute, solo, reverb and echo; presets; five layers and three game states that change on the bar; crossfades between themes, stingers, ducking and beat events; project files with undo, redo and autosave; live tempo and octave; mood sliders for energy, tension and brightness; simple, complex, slower and sadder remixes; new variations that keep locked parts and bars; a piano roll for editing notes and a waveform view; WAV and OGG export with loop points; game packs with stems and stingers; MIDI export and import; and stem playback for low CPU budgets.
 
 No SoundFont is included. Peaks are soft-clipped rather than run through a look-ahead limiter, echo and drive do not apply to SoundFont parts, and single-sample import is not built yet.
 
@@ -53,3 +53,13 @@ Music you create with SHVLCHCK Soundtrack Engine is yours. The engine's authors 
 
 - [Architecture and plan](docs/ARCHITECTURE.md)
 - [Third-party notices](THIRD-PARTY-NOTICES.md)
+
+## Playing an exported pack on a slow machine
+
+`StemPlayer` plays the WAV stems of a game pack instead of synthesising. States still fade layers; tempo, key and notes are fixed.
+
+```csharp
+var stems = StemPlayer.Load("pack-folder");
+var output = new SoundtrackOutput(stems.Render);
+stems.SetState(GameState.Combat); // on the next bar
+```

@@ -56,7 +56,8 @@ public static class Composer
                 Tracks = [.. old.Tracks.Select(track => locks.Part(track.Role) ? track : new Track(track.Role,
                 [
                     .. track.Notes.Where(n => locks.Bar(kind, n.Start / Music.TicksPerBar)),
-                    .. fresh[track.Role].Notes.Where(n => !locks.Bar(kind, n.Start / Music.TicksPerBar)),
+                    .. fresh[track.Role].Notes.Where(n =>
+                        n.Start < old.LengthTicks && !locks.Bar(kind, n.Start / Music.TicksPerBar)),
                 ]))],
             };
         }

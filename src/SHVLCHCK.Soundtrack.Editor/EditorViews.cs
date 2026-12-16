@@ -1,6 +1,7 @@
 using System.Numerics;
 using Hexa.NET.ImGui;
 using SHVLCHCK.Soundtrack.Core;
+using SHVLCHCK.Soundtrack.Export;
 using SHVLCHCK.Soundtrack.Runtime;
 
 namespace SHVLCHCK.Soundtrack.Editor;
@@ -190,4 +191,36 @@ internal sealed partial class EditorGame
     }
 
     private static uint Colour(float grey) => ImGui.GetColorU32(new Vector4(grey, grey, grey * 1.08f, 1));
+}
+
+internal sealed partial class EditorGame
+{
+    private string _midiPath = "";
+
+    private void FilesPanel()
+    {
+        ImGui.SeparatorText("Audio");
+        foreach (var format in Enum.GetValues<AudioFormat>())
+        {
+            if (ImGui.RadioButton(format.ToString().ToUpperInvariant(), _model.Format == format)) _model.Format = format;
+            ImGui.SameLine();
+        }
+        ImGui.NewLine();
+        ImGui.BeginDisabled(_model.Job is not null);
+        if (ImGui.Button("Export game pack")) _model.ExportPack();
+        ImGui.SameLine();
+        if (ImGui.Button("Export all saved projects")) _model.ExportAllPacks();
+        ImGui.EndDisabled();
+        ImGui.TextWrapped("A pack has a mix for each game state, a stem for each part, the stingers, the outro, " +
+            "a MIDI file and a manifest. Low-CPU playback needs WAV stems.");
+
+        ImGui.SeparatorText("MIDI");
+        if (ImGui.Button("Export MIDI")) _model.ExportMidi();
+        ImGui.SetNextItemWidth(640);
+        ImGui.InputText("##midi", ref _midiPath, 500);
+        ImGui.SameLine();
+        if (ImGui.Button("Import")) _model.ImportMidi(_midiPath.Trim().Trim('"'));
+        ImGui.TextWrapped("Paste the full path of a .mid file to import it. It is read as 4/4, " +
+            "and its key and chords are estimated.");
+    }
 }

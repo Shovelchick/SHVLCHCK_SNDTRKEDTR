@@ -1,0 +1,84 @@
+using SHVLCHCK.Soundtrack.Audio;
+using SHVLCHCK.Soundtrack.Core;
+using SHVLCHCK.Soundtrack.Runtime;
+
+namespace SHVLCHCK.Soundtrack.Export;
+
+/// <summary>
+/// Exports everything a game needs from one theme: a mix per state, a stem per role, the stingers,
+/// the outro, a MIDI file and a manifest.
+/// </summary>
+public static class GamePack
+{
+    private const double Tail = 1.5; // seconds left after a one shot, for releases and echoes
+
+    public static PackManifest Export(Song song, string folder, AudioFormat format = AudioFormat.Wav,
+        double? bpm = null, int octave = 0, Sound? sound = null, IReadOnlyList<GameState>? states = null)
+    {
+        sound ??= Sound.Default;
+        states ??= [GameState.Exploration, GameState.Combat, GameState.LowHealth];
+        var tempo = bpm ?? song.Bpm;
+        Directory.CreateDirectory(folder);
+
+        var (start, end) = (0, 0);
+        string Looping(string name, GameState state, Sound with)
+        {
+            var (samples, intro) = WavExporter.Render(song, state, tempo, octave, with);
+            var loop = (samples.Length / 2 - intro) / 2;
+            (start, end) = (intro + loop, intro + 2 * loop);
+            return Write(name, samples, (start, end));
+        }
+
+        string Write(string name, ReadOnlySpan<float> samples, (int, int)? loop = null)
+        {
+            var relative = name + AudioFile.Extension(format);
+            var path = Path.Combine(folder, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            AudioFile.Write(path, format, samples, SongRenderer.SampleRate, Ownership.Notice, loop);
+            return relative.Replace('\\', '/');
+        }
+
+        var mixes = states.ToDictionary(s => s.Name, s => Looping(Path.Combine("states", FileSafe(s.Name)), s, sound));
+
+        // Every layer on and unfiltered; the game chooses what to hear.
+        var everything = new GameState("stems", 1, SongRenderer.OpenCutoff, []);
+        var stems = Enum.GetValues<Role>().ToDictionary(r => r.ToString(), r => Looping(
+            Path.Combine("stems", r.ToString().ToLowerInvariant()), everything, sound with { Mix = Only(sound.Mix, r) }));
+
+        var genre = Catalog.Genres.FirstOrDefault(g => g.Name == song.Genre) ?? Catalog.Genres[0];
+        float[] OneShot(SongRenderer renderer, int ticks)
+        {
+            renderer.Bpm = tempo;
+            renderer.Octave = octave;
+            var seconds = ticks * 60.0 / (tempo * Music.TicksPerBeat) + Tail;
+            var samples = new float[(int)(seconds * SongRenderer.SampleRate) * 2];
+            renderer.Render(samples);
+            return samples;
+        }
+
+        var stingers = Enum.GetValues<StingerKind>().ToDictionary(k => k.ToString(), k =>
+        {
+            var section = Stingers.Write(k, song.Tonic, song.Mode, 0);
+            var renderer = new SongRenderer(CompiledSong.Once(section, song.Bpm, genre), sound);
+            return Write(Path.Combine("stingers", k.ToString().ToLowerInvariant()), OneShot(renderer, section.LengthTicks));
+        });
+
+        var ending = new SongRenderer(new CompiledSong(song), sound);
+        ending.Jump(SectionKind.Outro);
+        var outro = Write("outro", OneShot(ending, song.Outro.LengthTicks));
+
+        MidiFiles.Write(Path.Combine(folder, "song.mid"), song, tempo);
+
+        var manifest = new PackManifest(PackManifest.CurrentVersion, tempo, SongRenderer.SampleRate, start, end,
+            mixes, stems, stingers, outro, "song.mid", Ownership.Notice);
+        manifest.Save(folder);
+        return manifest;
+    }
+
+    // Solos one role, clearing any solo the user had set elsewhere.
+    private static Mix Only(Mix mix, Role role) => Enum.GetValues<Role>()
+        .Aggregate(mix, (all, r) => all.With(r, all[r] with { Solo = r == role }));
+
+    private static string FileSafe(string name) =>
+        string.Concat(name.ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-'));
+}

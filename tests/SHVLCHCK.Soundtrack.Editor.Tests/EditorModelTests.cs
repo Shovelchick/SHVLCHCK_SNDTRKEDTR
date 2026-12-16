@@ -162,3 +162,48 @@ public class EditorShapingTests
         Assert.Contains(wave.Peaks, p => p > 0.05f);
     }
 }
+
+public sealed class EditorFileTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("shvlchck").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private EditorModel Model() => new(_folder, Path.Combine(_folder, "autosave"));
+
+    [Fact]
+    public async Task APackAndABatchAreExportedInTheBackground()
+    {
+        var model = Model();
+        model.Save("one");
+        File.WriteAllText(Path.Combine(_folder, "broken.shvlproj"), "nonsense");
+
+        model.ExportAllPacks();
+        await model.Job!;
+        model.Update(TimeSpan.Zero);
+
+        Assert.Null(model.Job);
+        Assert.StartsWith("Exported 1 of 2 projects", model.Message);
+        Assert.True(File.Exists(Path.Combine(_folder, "pack-one", "manifest.json")));
+    }
+
+    [Fact]
+    public void ImportingMidiCanBeUndoneAndVaried()
+    {
+        var model = Model();
+        model.Generate(8);
+        model.ExportMidi();
+        var file = Directory.GetFiles(_folder, "*.mid").Single();
+        model.Generate(9);
+        model.ImportMidi(file);
+        Assert.StartsWith("Imported", model.Message);
+
+        model.Vary(5);
+        foreach (var kind in Enum.GetValues<SectionKind>())
+            foreach (var track in model.Project.Song[kind].Tracks)
+                Assert.All(track.Notes, n => Assert.True(n.Start < model.Project.Song[kind].LengthTicks));
+        model.Undo();
+        model.Undo();
+        Assert.Equal(9UL, model.Project.Song.Seed);
+    }
+}

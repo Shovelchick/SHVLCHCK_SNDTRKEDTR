@@ -18,6 +18,8 @@ internal sealed class EditorModel
     private (Song Song, Mood Mood, Remix Remix, Arrangement Result)? _arranged;
     private Arrangement _appliedArrangement;
     private (Project Project, string State, Waveform Result)? _waveform;
+    private Task<string>? _job;
+    private string _jobName = "";
     private TimeSpan _sinceAutosave;
 
     /// <param name="projectFolder">Where projects and exports go.</param>
@@ -47,6 +49,11 @@ internal sealed class EditorModel
     public string? RedoLabel => _history.RedoLabel;
 
     public string Message { get; private set; } = "";
+
+    public AudioFormat Format { get; set; } = AudioFormat.Wav;
+
+    /// <summary>The export running in the background, if any.</summary>
+    public Task? Job => _job;
 
     /// <summary>The song as it plays, with mood and remixes applied.</summary>
     public Arrangement Arranged
@@ -247,6 +254,7 @@ internal sealed class EditorModel
     public void Update(TimeSpan elapsed)
     {
         Player.Update();
+        FinishJob();
         _sinceAutosave += elapsed;
         if (_sinceAutosave >= AutosaveEvery) Autosave();
     }
@@ -277,6 +285,82 @@ internal sealed class EditorModel
             Arranged.Song, _requested, ProjectFolder, name, PlayingTempo, Project.Octave, CurrentSound());
         Message = $"Saved {Path.GetFileName(files.FullPath)} and {Path.GetFileName(files.LoopPath)} in {ProjectFolder}";
     });
+
+    /// <summary>Everything a game needs from this theme, in a folder of its own.</summary>
+    public void ExportPack()
+    {
+        var (song, tempo, octave, sound) = (Arranged.Song, PlayingTempo, Project.Octave, CurrentSound());
+        var (format, folder) = (Format, Path.Combine(ProjectFolder, $"pack-{ThemeName}"));
+        Start("Export pack", () =>
+        {
+            GamePack.Export(song, folder, format, tempo, octave, sound);
+            return $"Saved the game pack in {folder}";
+        });
+    }
+
+    /// <summary>A game pack for every saved project.</summary>
+    public void ExportAllPacks()
+    {
+        var (names, format, folder) = (ProjectNames(), Format, ProjectFolder);
+        Start("Batch export", () =>
+        {
+            var failed = new List<string>();
+            foreach (var name in names)
+                try
+                {
+                    var project = ProjectFile.Load(Path.Combine(folder, name + ProjectFile.Extension));
+                    var arranged = Arranger.Arrange(project.Song, project.Mood, project.Remix);
+                    var bank = project.SoundFont is { } path ? SoundBank.Load(path) : null;
+                    var sound = new Sound(Catalog.FindStyle(project.Style), project.Mix, bank, arranged.Cutoff);
+                    GamePack.Export(arranged.Song, Path.Combine(folder, $"pack-{name}"), format,
+                        project.Tempo * arranged.TempoScale, project.Octave, sound);
+                }
+                // One bad project should not stop the rest.
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    failed.Add($"{name} ({e.Message})");
+                }
+            var done = $"Exported {names.Count - failed.Count} of {names.Count} projects into {folder}";
+            return failed.Count == 0 ? done : $"{done}. Failed: {string.Join(", ", failed)}";
+        });
+    }
+
+    public void ExportMidi() => Try("Export MIDI", () =>
+    {
+        Directory.CreateDirectory(ProjectFolder);
+        var path = Path.Combine(ProjectFolder, ThemeName + ".mid");
+        MidiFiles.Write(path, Arranged.Song, PlayingTempo);
+        Message = $"Saved {path}";
+    });
+
+    public void ImportMidi(string path) => Try("Import MIDI", () =>
+    {
+        var song = MidiFiles.Read(path);
+        Change(Project with
+        {
+            Song = song, Tempo = song.Bpm, Mood = default, Remix = Remix.None, Locks = default,
+        }, "import");
+        Message = $"Imported {Path.GetFileName(path)}. The file keeps whatever license it came with.";
+    });
+
+    private string ThemeName => $"{Project.Song.Genre}-{Project.Song.Seed}-{Project.Style}".ToLowerInvariant();
+
+    // Exports take seconds, so they run off the UI thread, one at a time.
+    private void Start(string name, Func<string> work)
+    {
+        if (_job is not null) return;
+        (_jobName, _job) = (name, Task.Run(work));
+        Message = $"{name} is running...";
+    }
+
+    private void FinishJob()
+    {
+        if (_job is not { IsCompleted: true } job) return;
+        _job = null;
+        Message = job.Exception is { } error
+            ? $"{_jobName} failed: {error.GetBaseException().Message}"
+            : job.Result;
+    }
 
     private void Change(Project next, string label, bool merge = false)
     {

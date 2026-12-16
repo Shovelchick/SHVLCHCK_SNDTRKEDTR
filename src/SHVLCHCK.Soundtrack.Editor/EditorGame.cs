@@ -163,6 +163,11 @@ internal sealed partial class EditorGame : Xna.Game
                 NotesPanel(status);
                 ImGui.EndTabItem();
             }
+            if (Tab("Files", 4))
+            {
+                FilesPanel();
+                ImGui.EndTabItem();
+            }
             ImGui.EndTabBar();
         }
 
@@ -447,7 +452,7 @@ internal sealed partial class EditorGame : Xna.Game
         if (tab == 3 && frame == 5) _waveform = _model.Waveform();
         if (frame != Each - 1) return;
         _captures.Add(Capture(width, height));
-        if (tab == 3) FinishSmokeRun(width, height);
+        if (tab == 4) FinishSmokeRun(width, height);
     }
 
     private Xna.Color[] Capture(int width, int height)
@@ -467,7 +472,7 @@ internal sealed partial class EditorGame : Xna.Game
 
     private void FinishSmokeRun(int width, int height)
     {
-        string[] names = [".png", ".mixer.png", ".shape.png", ".notes.png"];
+        string[] names = [".png", ".mixer.png", ".shape.png", ".notes.png", ".files.png"];
         for (var i = 0; i < names.Length; i++)
             Save(_captures[i], Path.ChangeExtension(_smokeScreenshot!, names[i]), width, height);
         var status = _model.Player.Status;
