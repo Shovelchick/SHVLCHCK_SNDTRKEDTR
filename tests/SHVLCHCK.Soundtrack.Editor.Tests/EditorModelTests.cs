@@ -86,6 +86,22 @@ public sealed class EditorModelTests : IDisposable
     }
 
     [Fact]
+    public void SaveToAndOpenFromUseTheFileTheUserChose()
+    {
+        var model = Model();
+        model.Generate(9);
+        var path = Path.Combine(_folder, "elsewhere", "chosen.shvlproj");
+        model.SaveTo(path);
+        Assert.True(File.Exists(path));
+        Assert.False(model.Dirty);
+        Assert.Empty(model.ProjectNames());
+
+        var other = Model();
+        other.OpenFrom(path);
+        Assert.Equal(9UL, other.Project.Song.Seed);
+    }
+
+    [Fact]
     public void OpeningAMissingProjectLeavesTheCurrentOne()
     {
         var model = Model();

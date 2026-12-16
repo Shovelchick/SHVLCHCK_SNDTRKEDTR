@@ -36,14 +36,15 @@ internal sealed partial class EditorGame
             released |= ImGui.IsItemDeactivatedAfterEdit();
         }
         Slider("Energy", ref energy);
-        ImGui.SetItemTooltip("Tempo, loudness and how busy the drums are.");
+        Tip("Tempo, loudness and how busy the drums are.");
         Slider("Tension", ref tension);
-        ImGui.SetItemTooltip("Held chords at one end, driving bass and sevenths at the other.");
+        Tip("Held chords at one end, driving bass and sevenths at the other.");
         Slider("Brightness", ref brightness);
-        ImGui.SetItemTooltip("Minor and muffled, or major and open.");
+        Tip("Minor and muffled, or major and open.");
         _mood = new Mood(energy, tension, brightness);
         if (released) _model.SetMood(_mood);
         if (ImGui.Button("Reset mood")) _model.SetMood(default);
+        Tip("Put energy, tension and brightness back to the middle.");
         ImGui.Text($"Plays at {_model.PlayingTempo:0} BPM in {PitchNames[project.Song.Tonic]} {_model.Arranged.Song.Mode}");
 
         ImGui.SeparatorText("Remix");
@@ -51,6 +52,13 @@ internal sealed partial class EditorGame
         {
             var on = project.Remix.HasFlag(remix);
             if (ImGui.Checkbox(remix.ToString(), ref on)) _model.ToggleRemix(remix);
+            Tip(remix switch
+            {
+                Remix.Simple => "Play fewer notes and keep it plain.",
+                Remix.Complex => "Add more notes and more movement.",
+                Remix.Slower => "Slow the song down.",
+                _ => "Make the song softer and more sorrowful.",
+            });
             ImGui.SameLine(0, 20);
         }
         ImGui.NewLine();
@@ -62,8 +70,10 @@ internal sealed partial class EditorGame
             ImGui.SameLine();
             var locked = _model.Project.Locks.Part(role);
             if (ImGui.Checkbox($"{role}##lock", ref locked)) _model.ToggleLock(role);
+            Tip($"Keep the {role.ToString().ToLowerInvariant()} part exactly as it is when you make a new variation.");
         }
         if (ImGui.Button("Vary the rest")) _model.Vary((ulong)Random.Shared.Next(1_000_000));
+        Tip("Write new versions of the parts that are not kept.");
         ImGui.TextDisabled("Key, tempo and chords stay. Bars can be locked on the Notes tab.");
     }
 
@@ -72,12 +82,14 @@ internal sealed partial class EditorGame
         foreach (var kind in Enum.GetValues<SectionKind>())
         {
             if (ImGui.RadioButton(kind.ToString(), _shown == kind)) _shown = kind;
+            Tip($"Show the {kind} section.");
             ImGui.SameLine();
         }
         ImGui.SameLine(0, 30);
         foreach (var role in Enum.GetValues<Role>())
         {
             if (ImGui.RadioButton(role.ToString(), _part == role)) _part = role;
+            Tip($"Show the {role.ToString().ToLowerInvariant()} notes.");
             ImGui.SameLine();
         }
         ImGui.NewLine();
@@ -89,6 +101,7 @@ internal sealed partial class EditorGame
             ImGui.TextDisabled("Showing the mood or remix version.");
             ImGui.SameLine();
             if (ImGui.Button("Keep it and edit")) _model.KeepArrangement();
+            Tip("Make this version the song, so its notes can be edited.");
         }
 
         PianoRoll(status);
@@ -115,6 +128,7 @@ internal sealed partial class EditorGame
 
         ImGui.InvisibleButton("roll", new Vector2(Keys + width, Header + Height));
         var clicked = ImGui.IsItemClicked();
+        Tip("Click to add or remove a note. Click a bar number to lock that bar.");
 
         for (var pitch = low; pitch <= high; pitch++)
         {
@@ -160,6 +174,7 @@ internal sealed partial class EditorGame
         ImGui.SeparatorText("Waveform: intro and loop");
         // Rendering takes a moment, so it is redone on request rather than on every change.
         if (ImGui.Button(_model.WaveformIsStale ? "Draw" : "Redraw")) _waveform = _model.Waveform();
+        Tip("Render the song and draw its loudness over time. It takes a moment.");
         if (_waveform is not { } wave) return;
         if (_model.WaveformIsStale)
         {
@@ -172,6 +187,7 @@ internal sealed partial class EditorGame
         var origin = ImGui.GetCursorScreenPos();
         var draw = ImGui.GetWindowDrawList();
         ImGui.Dummy(new Vector2(width, Height));
+        Tip("The loudness of the intro and the loop. The loop starts at the marked line.");
         draw.AddRectFilled(origin, origin + new Vector2(width, Height), Colour(0.11f));
         for (var x = 0; x < (int)width; x++)
         {
@@ -210,23 +226,35 @@ internal sealed partial class EditorGame
         foreach (var format in Enum.GetValues<AudioFormat>())
         {
             if (ImGui.RadioButton(format.ToString().ToUpperInvariant(), _model.Format == format)) _model.Format = format;
+            Tip($"Save exported audio as {format.ToString().ToUpperInvariant()}.");
             ImGui.SameLine();
         }
         ImGui.NewLine();
         ImGui.BeginDisabled(_model.Job is not null);
         if (ImGui.Button("Export game pack")) _model.ExportPack();
+        Tip("Save everything a game needs from this theme in a folder of its own.");
         ImGui.SameLine();
         if (ImGui.Button("Export all saved projects")) _model.ExportAllPacks();
+        Tip("Save a game pack for every project in the projects folder.");
         ImGui.EndDisabled();
         ImGui.TextWrapped("A pack has a mix for each game state, a stem for each part, the stingers, the outro, " +
             "a MIDI file and a manifest. Low-CPU playback needs WAV stems.");
 
         ImGui.SeparatorText("MIDI");
         if (ImGui.Button("Export MIDI")) _model.ExportMidi();
+        Tip("Save the song as a MIDI file.");
         ImGui.SetNextItemWidth(640);
         ImGui.InputText("##midi", ref _midiPath, 500);
+        Tip("The full path of a .mid file to import.");
+        ImGui.SameLine();
+        ImGui.BeginDisabled(_dialog is not null);
+        if (ImGui.Button("Browse...##midi"))
+            BrowseInto("Choose a MIDI file", _midiPath, ".mid", "MIDI file", path => _midiPath = path);
+        Tip("Choose a .mid file on this computer.");
+        ImGui.EndDisabled();
         ImGui.SameLine();
         if (ImGui.Button("Import")) _model.ImportMidi(_midiPath.Trim().Trim('"'));
+        Tip("Replace the song with the notes in this MIDI file.");
         ImGui.TextWrapped("Paste the full path of a .mid file to import it. It is read as 4/4, " +
             "and its key and chords are estimated.");
     }

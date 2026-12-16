@@ -54,6 +54,9 @@ internal sealed class EditorModel
 
     public string Message { get; private set; } = "";
 
+    /// <summary>Shows a note to the person, such as why something did not happen.</summary>
+    public void Tell(string message) => Message = message;
+
     public AudioFormat Format { get; set; } = AudioFormat.Wav;
 
     /// <summary>The export running in the background, if any.</summary>
@@ -226,22 +229,34 @@ internal sealed class EditorModel
             .Select(f => Path.GetFileNameWithoutExtension(f)).Order()]
         : [];
 
-    public void Save(string name) => Try("Save", () =>
+    /// <summary>Saves the project in the projects folder under this name.</summary>
+    public void Save(string name) => Try("Save", () => Write(PathOf(name)));
+
+    /// <summary>Saves the project to a file the user chose.</summary>
+    public void SaveTo(string path) => Try("Save", () => Write(path));
+
+    /// <summary>Opens a project from the projects folder by name.</summary>
+    public void Open(string name) => Try("Open", () => Read(PathOf(name)));
+
+    /// <summary>Opens a project from a file the user chose.</summary>
+    public void OpenFrom(string path) => Try("Open", () => Read(path));
+
+    private void Write(string path)
     {
-        ProjectFile.Save(PathOf(name), Project);
+        ProjectFile.Save(path, Project);
         _saved = Project;
         if (!CanRecover) File.Delete(_autosave);
-        Message = $"Saved {name}{ProjectFile.Extension} in {ProjectFolder}";
-    });
+        Message = $"Saved {Path.GetFileName(path)} in {Path.GetDirectoryName(Path.GetFullPath(path))}";
+    }
 
-    public void Open(string name) => Try("Open", () =>
+    private void Read(string path)
     {
-        var project = ProjectFile.Load(PathOf(name));
+        var project = ProjectFile.Load(path);
         _history.Reset(project);
         _saved = project;
         Apply();
-        Message = $"Opened {name}";
-    });
+        Message = $"Opened {Path.GetFileNameWithoutExtension(path)}";
+    }
 
     public void Recover() => Try("Recover", () =>
     {
