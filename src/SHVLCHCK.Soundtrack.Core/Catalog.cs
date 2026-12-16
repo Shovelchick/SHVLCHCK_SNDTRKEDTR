@@ -1,5 +1,5 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace SHVLCHCK.Soundtrack.Core;
 
@@ -17,7 +17,7 @@ public sealed record Genre(
     /// <exception cref="InvalidDataException">The genre is incomplete or cannot be composed from.</exception>
     public static Genre Parse(string json)
     {
-        var genre = Catalog.Read<Genre>(json);
+        var genre = Catalog.Read(json, CoreJson.Default.Genre);
         var usable = genre.Modes.Length > 0 && genre.TempoMin > 0 && genre.TempoSteps > 0
             && genre.Modes.All(m => genre.Progressions.TryGetValue(m, out var p) && p.Length >= 2
                 && p.All(pair => pair.Length == 2 && pair.All(half => half.Length == 4)))
@@ -47,20 +47,12 @@ public sealed record Preset(string Name, string Genre, string Style, ulong Seed)
 /// <summary>The genres, styles and presets that ship with the engine.</summary>
 public static class Catalog
 {
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-        Converters = { new JsonStringEnumConverter() },
-        RespectRequiredConstructorParameters = true,
-        RespectNullableAnnotations = true,
-    };
 
     public static IReadOnlyList<Genre> Genres { get; } =
         [.. new[] { "adventure", "classical", "rock", "pop" }.Select(n => Genre.Parse(Embedded($"Genres.{n}")))];
 
     public static IReadOnlyList<Style> Styles { get; } =
-        [.. new[] { "chiptune", "electronic", "realistic" }.Select(n => Read<Style>(Embedded($"Styles.{n}")))];
+        [.. new[] { "chiptune", "electronic", "realistic" }.Select(n => Read(Embedded($"Styles.{n}"), CoreJson.Default.Style))];
 
     public static IReadOnlyList<Preset> Presets { get; } =
     [
@@ -80,11 +72,11 @@ public static class Catalog
     public static Style FindStyle(string name) => Styles.FirstOrDefault(s => s.Name == name)
         ?? throw new InvalidDataException($"There is no style called {name}.");
 
-    internal static T Read<T>(string json)
+    internal static T Read<T>(string json, JsonTypeInfo<T> type)
     {
         try
         {
-            return JsonSerializer.Deserialize<T>(json, Options) ?? throw new InvalidDataException("The file is empty.");
+            return JsonSerializer.Deserialize(json, type) ?? throw new InvalidDataException("The file is empty.");
         }
         catch (JsonException e)
         {

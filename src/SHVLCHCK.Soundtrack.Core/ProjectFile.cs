@@ -1,7 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 
 namespace SHVLCHCK.Soundtrack.Core;
 
@@ -24,14 +23,6 @@ public static class ProjectFile
     public const string Extension = ".shvlproj";
     private const string EntryName = "project.json";
 
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter() },
-        IgnoreReadOnlyProperties = true,
-        RespectRequiredConstructorParameters = true,
-        RespectNullableAnnotations = true,
-    };
 
     /// <summary>Writes to a temporary file first, so a crash cannot leave half a project behind.</summary>
     public static void Save(string path, Project project)
@@ -39,7 +30,7 @@ public static class ProjectFile
         var root = new JsonObject
         {
             ["schemaVersion"] = SchemaVersion,
-            ["project"] = JsonSerializer.SerializeToNode(project, Options),
+            ["project"] = JsonSerializer.SerializeToNode(project, CoreJson.Default.Project),
         };
         var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
         Directory.CreateDirectory(folder);
@@ -67,10 +58,10 @@ public static class ProjectFile
             if (version == 1 && root!["project"] is JsonObject old)
             {
                 old["style"] = "Chiptune";
-                old["mix"] = JsonSerializer.SerializeToNode(Catalog.FindStyle("Chiptune").Mix, Options);
+                old["mix"] = JsonSerializer.SerializeToNode(Catalog.FindStyle("Chiptune").Mix, CoreJson.Default.Mix);
             }
             if (version < 1) throw new InvalidDataException("The file is not a soundtrack project.");
-            return root!["project"].Deserialize<Project>(Options)
+            return root!["project"].Deserialize(CoreJson.Default.Project)
                 ?? throw new InvalidDataException("The project is empty.");
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
