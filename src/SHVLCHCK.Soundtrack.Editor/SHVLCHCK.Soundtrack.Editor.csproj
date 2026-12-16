@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SHVLCHCK.Soundtrack.MonoGame/SHVLCHCK.Soundtrack.MonoGame.csproj" />
+    <ProjectReference Include="../SHVLCHCK.Soundtrack.Export/SHVLCHCK.Soundtrack.Export.csproj" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" />
+  </ItemGroup>
+</Project>

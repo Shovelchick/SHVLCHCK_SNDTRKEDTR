@@ -1,6 +1,6 @@
 # SHVLCHCK Soundtrack Engine: architecture and phased plan
 
-Status: proposal, 2026-12-16. No engine code exists yet.
+Status: phase 0 done, 2026-12-16. See [the results](PHASE0-RESULTS.md).
 
 ## 1. Goal and scope
 
@@ -79,7 +79,7 @@ src/
   SHVLCHCK.Soundtrack.Core        Song model, music theory, composer, presets, project format. BCL only.
   SHVLCHCK.Soundtrack.Audio       Sequencer, instruments, buses, effects, offline render. Uses NAudio.
   SHVLCHCK.Soundtrack.Runtime     Adaptive director, states, transitions, stingers, events.
-  SHVLCHCK.Soundtrack.MonoGame    Output adapter over DynamicSoundEffectInstance.
+  SHVLCHCK.Soundtrack.MonoGame    Output adapter: own OpenAL stream, DynamicSoundEffectInstance fallback.
   SHVLCHCK.Soundtrack.Export      WAV, OGG, MIDI, stems, batch.
   SHVLCHCK.Soundtrack.Editor      MonoGame DesktopGL application.
 tests/
@@ -92,7 +92,7 @@ A game references `MonoGame` (which brings in Runtime, Audio and Core). It never
 
 **Target frameworks.** The editor targets `net11.0`. The libraries multi-target `net10.0;net11.0`, so games on the current LTS release can use them. .NET 11 is a standard-term release ([support policy coverage](https://www.infoworld.com/article/4191704/end-of-support-looms-for-net-8-and-net-9.html)). NAudio 3 needs `net9.0` or later.
 
-**MonoGame.** Use the latest 3.8.x (NuGet showed 3.8.6.1). Its docs recommend the .NET 10 SDK, so phase 0 must confirm that it builds and runs on .NET 11.
+**MonoGame.** Use the latest 3.8.x (NuGet showed 3.8.6.1). It builds and runs on .NET 11.
 
 ## 4. Design
 
@@ -117,7 +117,7 @@ A game references `MonoGame` (which brings in Runtime, Audio and Core). It never
 ### 4.3 Audio engine
 
 - Internal format: 32-bit float, stereo, 48 kHz, in blocks of about 512 frames.
-- A dedicated render thread mixes and converts to 16-bit PCM for `DynamicSoundEffectInstance`. Keeping 3 to 4 buffers queued gives roughly 30 to 45 ms of latency. This is an estimate to measure in phase 0.
+- A dedicated render thread mixes, converts to 16-bit PCM and feeds its own OpenAL stream, so a slow game frame does not cause a dropout. Measured latency with 3 blocks queued is about 90 to 130 ms.
 - The render path does not allocate or take locks, to avoid garbage collection stutter. Game and UI threads send commands through a queue. Volume and filter changes are smoothed.
 - Instruments implement NAudio's `IMidiInstrument`. Phase 1 has a small synth (pulse, triangle, saw, noise, ADSR, one filter). Phase 3 adds NAudio's `SoundFontSampler` for realistic styles.
 - One bus per role, each with volume, pan, mute, solo and an effect chain, then a master chain with a limiter. NAudio already has reverb, delay, chorus, EQ, compressor and limiter effects.
@@ -145,7 +145,7 @@ music.Update(gameTime);
 
 ### 4.5 Looping (R11)
 
-- Live: the sequencer jumps from loop end to loop start on the exact sample. Sounding notes and reverb tails continue across the jump, so there is nothing to click.
+- Live: our own section sequencer jumps from loop end to loop start on the exact sample. Sounding notes and reverb tails continue across the jump, so there is nothing to click.
 - Intro plays once and hands off to the loop. An outro is entered from a marked exit point.
 - Export: render the loop twice and keep the second pass, so the tail of the end is already mixed into the start. Intro, loop and outro are separate files or one file with loop points (WAV `smpl` chunk, OGG `LOOPSTART`/`LOOPLENGTH` comments).
 - Test: compare samples across the seam and fail on a discontinuity.
@@ -164,9 +164,7 @@ music.Update(gameTime);
 
 ### 4.8 Editor UI
 
-MonoGame has no editor widgets, so a UI library is needed. **Recommendation: Dear ImGui through a C# binding, with a custom theme.** It suits docking panels, mixers and a custom-drawn piano roll and waveform. The cost is that a sleek look takes deliberate theming work.
-
-Alternatives are [Gum](https://github.com/vchelaru/Gum) (layout tool with an editor theme package) and [Myra](https://github.com/rds1983/Myra) (ready-made tool widgets such as a property grid). The specific binding, its maintenance state and license have not been checked. Phase 0 does that with a small spike. Keep all editor logic in view models outside the UI calls, so the library can be swapped.
+MonoGame has no editor widgets. The editor uses **Dear ImGui through Hexa.NET.ImGui**, with a custom theme and our own MonoGame renderer. The phase 0 spike showed docking, theming and a scrolling note grid. Keep all editor logic in view models outside the UI calls, so the library can be swapped.
 
 ### 4.9 Export
 
@@ -201,8 +199,8 @@ The local clone is the 3.4.0 development line. NuGet showed 3.3.0.
 
 | Need | Already in NAudio |
 |------|-------------------|
-| Tempo and position | `Transport`, `LiveTempoMap` (tempo changes while playing), `LoopRegion` |
-| Scheduling | `EventTimeline<T>`, `SequencedSampleProvider<T>`, `SwingTransform` |
+| Tempo | `LiveTempoMap` (tempo changes while playing) |
+| Scheduling | `EventTimeline<T>`, `SwingTransform` |
 | Instruments | `IMidiInstrument`, `SoundFontSampler`, `SfzSampler`, envelopes, filters, LFO |
 | Effects | `EffectChain`, `ReverbEffect`, `FdnReverbEffect`, delay, chorus, EQ, compressor, limiter |
 | Offline render | `OfflineMidiRenderer` as the pattern |
@@ -210,7 +208,7 @@ The local clone is the 3.4.0 development line. NuGet showed 3.3.0.
 
 Use `NAudio.Core`, `NAudio.Midi` and `NAudio.Sampler`, which are cross-platform. Do not use the Windows-only output packages, since MonoGame does the output. `NAudio.Sampler` references `NAudio.SoundFile`, so check in phase 3 whether playing an `.sf2` file needs the native libsndfile.
 
-This removes a large part of the work. The limit is that NAudio knows nothing about sections, layers or game state, and that part is ours. Phase 0 must check that its loop handling releases notes correctly at the seam. If it does not fit, we write our own sequencer on the same interfaces.
+This removes a large part of the work. NAudio knows nothing about sections, layers or game state, and that part is ours. Phase 0 showed that its loop handling can leave a note hanging and cannot exit into an outro, so we write our own section sequencer on the same interfaces.
 
 ### Duack (Danilo Saiu): borrow patterns and small pieces, no dependency
 
@@ -287,11 +285,11 @@ UI polish, accessibility, templates, platform testing, runtime NuGet package.
 | Generated music sounds mechanical | Hand-authored patterns and progressions with random variation, not notes chosen freely. Judge by ear at the end of phase 1. |
 | "Realistic" styles sound weak | Depends on SoundFont quality and licensing. Set expectations: sampled, not orchestral-library quality. |
 | Stutter from garbage collection or CPU load | Allocation-free render path, voice limits, pre-rendered fallback. |
-| MonoGame audio latency or platform differences | Measure in phase 0. The output adapter is small and replaceable. |
+| About 100 ms of audio latency delays state changes and beat events | State changes are quantized to the beat or bar, and events are offset by the latency. |
+| The OpenAL extension is missing on some platforms | Fall back to `DynamicSoundEffectInstance`. Check iOS in phase 6. |
 | Editor UI takes over the schedule | Keep it minimal until phase 4. |
 
 ## 8. Open choices
 
-1. **UI library:** Dear ImGui with a custom theme (recommended), Gum or Myra.
-2. **First genre and style:** adventure theme in chiptune (recommended), because synthesis needs no third-party samples.
-3. **License for the engine itself:** not needed until the repository or package is shared.
+1. **First genre and style:** adventure theme in chiptune (recommended), because synthesis needs no third-party samples.
+2. **License for the engine itself:** not needed until the repository or package is shared.
