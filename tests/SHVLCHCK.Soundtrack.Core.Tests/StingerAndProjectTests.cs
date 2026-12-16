@@ -33,6 +33,24 @@ public sealed class StingerAndProjectTests : IDisposable
     }
 
     [Fact]
+    public void EveryStingerHasItsOwnShapeAndLength()
+    {
+        var kinds = Enum.GetValues<StingerKind>();
+        Assert.Equal(13, kinds.Length);
+
+        var melodies = new HashSet<string>();
+        foreach (var kind in kinds)
+        {
+            var stinger = Stingers.Write(kind, 0, Mode.Major, 0);
+            Assert.Equal(Stingers.Bars(kind), stinger.Bars);
+            Assert.Equal(kind.ToString(), stinger.Name);
+            Assert.NotEmpty(stinger[Role.Melody].Notes);
+            Assert.True(melodies.Add(string.Join(',', stinger[Role.Melody].Notes.Select(n => $"{n.Start}:{n.Pitch}"))), kind.ToString());
+        }
+        Assert.True(Stingers.Bars(StingerKind.PlayerDeath) < Stingers.Bars(StingerKind.GameOver));
+    }
+
+    [Fact]
     public void ProjectRoundTripsWithItsNotes()
     {
         var project = Project.FromSeed(12) with { Tempo = 90, Octave = -1 };

@@ -213,12 +213,23 @@ internal sealed partial class EditorGame : Xna.Game
 
         ImGui.Spacing();
         ImGui.Separator();
+        StatusLine(status);
         if (_model.Message.Length > 0) ImGui.TextWrapped(_model.Message);
         if (_output?.FallbackReason is { } reason) ImGui.TextWrapped($"Using fallback audio output: {reason}");
         if (_output?.Error is { } error) ImGui.TextWrapped($"Audio stopped: {error.Message}");
-        ImGui.TextDisabled("Ownership");
-        ImGui.TextWrapped(Ownership.Notice);
         ImGui.End();
+    }
+
+    // Whether the music is playing, and where, along the bottom of the window.
+    private static void StatusLine(PlayerStatus status)
+    {
+        ImGui.Text(!status.Playing ? "Stopped" : $"{status.Section}, bar {status.Bar}, beat {status.Beat}");
+        Tip("What the music is doing now.");
+        for (var beat = 1; status.Playing && beat <= 4; beat++)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(beat == status.Beat ? Theme.Legible : new Vector4(0.3f, 0.3f, 0.36f, 1), "o");
+        }
     }
 
     // The title on the left, and the options and help buttons on the right.
@@ -230,8 +241,13 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.Text(Title);
 
         var side = ImGui.GetFrameHeight() * 1.3f;
-        var right = ImGui.GetStyle().WindowPadding.X + _contentWidth - side * 2 - ImGui.GetStyle().ItemSpacing.X;
+        var notices = ImGui.CalcTextSize("Notices").X + ImGui.GetStyle().FramePadding.X * 2;
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var right = ImGui.GetStyle().WindowPadding.X + _contentWidth - notices - side * 2 - gap * 2;
         ImGui.SameLine(right, 0);
+        if (ImGui.Button("Notices", new Vector2(notices, ImGui.GetFrameHeight()))) ImGui.OpenPopup("Notices");
+        Tip("Who owns this software, and under what license.");
+        ImGui.SameLine();
         if (GearButton("options", side)) ImGui.OpenPopup("Options");
         Tip("Options: text size, colors and where projects are saved.");
         ImGui.SameLine();
@@ -239,6 +255,7 @@ internal sealed partial class EditorGame : Xna.Game
         Tip("Help: the keyboard shortcuts.");
 
         HelpPanel();
+        NoticesPanel();
         OptionsPanel();
     }
 
@@ -247,6 +264,17 @@ internal sealed partial class EditorGame : Xna.Game
     {
         ImGui.SetNextWindowPos(ImGui.GetIO().DisplaySize / 2, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
         return ImGui.BeginPopupModal(name, ImGuiWindowFlags.AlwaysAutoResize);
+    }
+
+    private static void NoticesPanel()
+    {
+        if (!BeginPanel("Notices")) return;
+        ImGui.PushTextWrapPos(ImGui.GetFontSize() * 32);
+        ImGui.TextUnformatted(Ownership.Notice);
+        ImGui.PopTextWrapPos();
+        ImGui.Spacing();
+        CloseButton("Close the notices.");
+        ImGui.EndPopup();
     }
 
     private static void HelpPanel()
@@ -458,6 +486,21 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.SameLine();
     }
 
+    // The stingers beyond the first three, in the order they are drawn.
+    private static readonly (StingerKind Kind, string Label, string Tip)[] MoreStingers =
+    [
+        (StingerKind.ItemGet, "Item get", "Play a short, bright rising motif, as for treasure found."),
+        (StingerKind.QuestComplete, "Quest complete", "Play a fuller, triumphant fanfare for an objective done."),
+        (StingerKind.Danger, "Danger", "Play a sharp, tense hit, as for an enemy spotted."),
+        (StingerKind.BossAppears, "Boss appears", "Play a heavy, dramatic build before the boss music."),
+        (StingerKind.Discovery, "Discovery", "Play a mysterious, sparkling reveal for a secret found."),
+        (StingerKind.Checkpoint, "Checkpoint", "Play a calm, reassuring chime for a save."),
+        (StingerKind.PlayerDeath, "Life lost", "Play a short falling figure, shorter than game over, so play can go on."),
+        (StingerKind.LowTime, "Low time", "Play urgent, quickening pulses for a timer running low."),
+        (StingerKind.PuzzleSolved, "Puzzle solved", "Play a satisfying resolving chord."),
+        (StingerKind.AreaEntered, "Area entered", "Play a short title phrase for a new region."),
+    ];
+
     // A tooltip for the item just drawn. It also shows on disabled items, so the person can learn why.
     private static void Tip(string text)
     {
@@ -506,7 +549,7 @@ internal sealed partial class EditorGame : Xna.Game
     private static bool ArrowButton(string id, bool forward, string tip)
     {
         var side = ImGui.GetFrameHeight();
-        var pressed = ImGui.Button($"##{id}", new Vector2(side * 1.3f, side));
+        var pressed = ImGui.Button($"##{id}", new Vector2(side, side));
         Tip(tip);
         var centre = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
         var colour = ImGui.GetColorU32(ImGuiCol.Text);
@@ -815,20 +858,18 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.Text($"Seed {song.Seed}: {notes[song.Tonic]} {song.Mode}, composed at {song.Bpm} BPM");
 
         ImGui.Spacing();
-        if (ImGui.Button(status.Playing ? "Restart" : "Play", new Vector2(120, 0))) _model.Play();
-        Tip("Play the song from the start. Shortcut: F5.");
+        ImGui.BeginDisabled(status.Playing);
+        if (ImGui.Button("Play", new Vector2(120, 0))) _model.Play();
+        Tip(status.Playing ? "The song is already playing. F5 plays it again from the start." : "Play the song from the start. Shortcut: F5.");
+        ImGui.EndDisabled();
         ImGui.SameLine();
+        ImGui.BeginDisabled(!status.Playing);
         if (ImGui.Button("Stop", new Vector2(120, 0))) _model.Player.Stop();
-        Tip("Stop the music at once. Shortcut: F6.");
+        Tip(status.Playing ? "Stop the music at once. Shortcut: F6." : "Nothing is playing.");
+        ImGui.EndDisabled();
         ImGui.SameLine();
         if (ImGui.Button("End", new Vector2(120, 0))) _model.Player.End();
         Tip("Finish the phrase, then play the outro and stop.");
-        ImGui.Text(!status.Playing ? "Stopped" : $"{status.Section}, bar {status.Bar}, beat {status.Beat}");
-        for (var beat = 1; status.Playing && beat <= 4; beat++)
-        {
-            ImGui.SameLine();
-            ImGui.TextColored(beat == status.Beat ? Theme.Accent : new Vector4(0.3f, 0.3f, 0.36f, 1), "o");
-        }
 
         ImGui.Spacing();
         var tempo = _model.Project.Tempo;
@@ -864,6 +905,13 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.SameLine();
         if (ImGui.Button("Duck")) _model.Player.Duck();
         Tip("Lower the music for two seconds, as for a line of dialogue.");
+        for (var i = 0; i < MoreStingers.Length; i++)
+        {
+            var (kind, label, tip) = MoreStingers[i];
+            if (i % 5 != 0) ImGui.SameLine();
+            if (ImGui.Button(label)) _model.Player.Stinger(kind);
+            Tip(tip);
+        }
 
         ImGui.Spacing();
         if (ImGui.Button("Export WAV")) _model.Export();

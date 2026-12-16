@@ -451,7 +451,7 @@ public sealed class SoundtrackPlayer
         cue.Stinger.Bpm = cue.Music.Bpm;
         _stinging = true;
 
-        var bars = kind == StingerKind.GameOver ? 2 : 1;
+        var bars = Stingers.Bars(kind);
         _duckLevel = 0.35f;
         _duckFrames = (int)(bars * 4 * 60 / cue.Music.Bpm * SongRenderer.SampleRate);
         Raise(MusicEventKind.Stinger, kind.ToString(), 0, 0);
