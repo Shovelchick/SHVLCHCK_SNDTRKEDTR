@@ -1,3 +1,7 @@
+// SHVLCHCK Soundtrack Engine
+// Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
+// Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
+
 using System.Numerics;
 using Hexa.NET.ImGui;
 using Microsoft.Xna.Framework.Input;
@@ -158,14 +162,14 @@ internal sealed partial class EditorGame : Xna.Game
         {
             if (Tab("Play", 0))
             {
-        if (ImGui.BeginTable("columns", 2, ImGuiTableFlags.SizingStretchSame))
-        {
-            ImGui.TableNextColumn();
-            SongPanel(status);
-            ImGui.TableNextColumn();
-            StatePanel(status);
-            ImGui.EndTable();
-        }
+                if (ImGui.BeginTable("columns", 2, ImGuiTableFlags.SizingStretchSame))
+                {
+                    ImGui.TableNextColumn();
+                    SongPanel(status);
+                    ImGui.TableNextColumn();
+                    StatePanel(status);
+                    ImGui.EndTable();
+                }
                 ImGui.EndTabItem();
             }
             if (Tab("Sound and mixer", 1))

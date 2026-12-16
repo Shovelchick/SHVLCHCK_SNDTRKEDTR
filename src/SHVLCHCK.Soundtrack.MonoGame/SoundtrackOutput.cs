@@ -1,3 +1,7 @@
+// SHVLCHCK Soundtrack Engine
+// Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
+// Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
+
 using Microsoft.Xna.Framework.Audio;
 using SHVLCHCK.Soundtrack.Audio;
 
@@ -21,7 +25,7 @@ public sealed class SoundtrackOutput : IDisposable
     private readonly byte[] _pcm = new byte[BlockFrames * 4];
     private readonly Thread? _thread;
     private DynamicSoundEffectInstance? _fallback;
-    private volatile bool _running = true;
+    private readonly ManualResetEventSlim _stop = new();
 
     /// <summary>Starts sending audio to the speakers.</summary>
     /// <param name="source">Called on the audio thread to fill each block.</param>
@@ -43,6 +47,7 @@ public sealed class SoundtrackOutput : IDisposable
         })
         { Name = "soundtrack audio", IsBackground = true, Priority = ThreadPriority.Highest };
         _thread.Start();
+        // Waits only for the stream to open or fail, so that the fallback can be chosen before returning.
         started.Wait();
 
         if (failure is null) return;
@@ -58,6 +63,12 @@ public sealed class SoundtrackOutput : IDisposable
     /// <summary>An error that stopped the audio thread, or null.</summary>
     public Exception? Error { get; private set; }
 
+    /// <summary>
+    /// Raised on the audio thread when an error stops it, after which the music is silent. The handler
+    /// should only record the error: an exception it throws is ignored.
+    /// </summary>
+    public event Action<Exception>? Failed;
+
     /// <summary>Call once per game frame. It does work only in the fallback.</summary>
     public void Update()
     {
@@ -72,7 +83,7 @@ public sealed class SoundtrackOutput : IDisposable
     /// <summary>Stops the audio thread and releases the output.</summary>
     public void Dispose()
     {
-        _running = false;
+        _stop.Set();
         _thread?.Join();
         _fallback?.Dispose();
         _fallback = null;
@@ -82,18 +93,24 @@ public sealed class SoundtrackOutput : IDisposable
     {
         try
         {
-            while (_running)
+            while (!_stop.IsSet)
             {
                 while (stream.HasRoom)
                 {
                     Fill();
                     stream.Submit(_pcm, SongRenderer.SampleRate);
                 }
-                Thread.Sleep(2);
+                // Wakes at once when the output is disposed.
+                _stop.Wait(2);
             }
         }
         // An exception escaping a thread would end the game; music is not worth that.
-        catch (Exception e) { Error = e; }
+        catch (Exception e)
+        {
+            Error = e;
+            try { Failed?.Invoke(e); }
+            catch (Exception) { /* A faulty handler must not end the game either. */ }
+        }
     }
 
     private void Fill()

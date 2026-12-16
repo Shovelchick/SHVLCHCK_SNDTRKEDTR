@@ -70,7 +70,7 @@ stems.SetState(GameState.Combat); // on the next bar
 dotnet pack SHVLCHCK.Soundtrack.slnx -c Release -o artifacts
 ```
 
-Add the `artifacts` folder as a NuGet source, then reference `SHVLCHCK.Soundtrack.MonoGame` next to your platform's MonoGame package. See [src/PACKAGE.md](src/PACKAGE.md). The packages are not published and carry no license yet.
+Add the `artifacts` folder as a NuGet source, then reference `SHVLCHCK.Soundtrack.MonoGame` next to your platform's MonoGame package. See [src/PACKAGE.md](src/PACKAGE.md). The packages are not published yet; they are licensed under Apache 2.0.
 
 ## Keyboard and accessibility
 

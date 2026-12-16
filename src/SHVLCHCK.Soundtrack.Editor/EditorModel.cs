@@ -1,3 +1,7 @@
+// SHVLCHCK Soundtrack Engine
+// Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
+// Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
+
 using SHVLCHCK.Soundtrack.Audio;
 using SHVLCHCK.Soundtrack.Core;
 using SHVLCHCK.Soundtrack.Export;
@@ -86,7 +90,9 @@ internal sealed class EditorModel
     public void UsePreset(Preset preset) => Change(
         Project.FromSeed(preset.Seed, preset.Genre, preset.Style) with
         {
-            Mood = preset.Mood, Remix = preset.Remix, SoundFont = Project.SoundFont,
+            Mood = preset.Mood,
+            Remix = preset.Remix,
+            SoundFont = Project.SoundFont,
         }, "template");
 
     public void SetMix(Mix mix) => Change(Project with { Mix = mix }, "mixer", merge: true);
@@ -341,7 +347,11 @@ internal sealed class EditorModel
         var song = MidiFiles.Read(path);
         Change(Project with
         {
-            Song = song, Tempo = song.Bpm, Mood = default, Remix = Remix.None, Locks = default,
+            Song = song,
+            Tempo = song.Bpm,
+            Mood = default,
+            Remix = Remix.None,
+            Locks = default,
         }, "import");
         Message = $"Imported {Path.GetFileName(path)}. The file keeps whatever license it came with.";
     });

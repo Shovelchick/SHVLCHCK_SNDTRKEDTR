@@ -1,3 +1,7 @@
+// SHVLCHCK Soundtrack Engine
+// Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
+// Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
+
 using System.Globalization;
 
 // "--smoke shot.png [scale] [contrast]" runs an unattended check of the window, the audio output,
