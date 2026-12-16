@@ -19,11 +19,40 @@ internal static class Theme
     /// <summary>Text that can be read on top of the accent color: black or white, whichever stands out more.</summary>
     public static Vector4 OnAccent { get; private set; } = new(0, 0, 0, 1);
 
-    /// <summary>Starts a button that shows something is on. Pair it with <c>ImGui.PopStyleColor(2)</c>.</summary>
+    /// <summary>The font for the text of a button that shows something is on.</summary>
+    public static ImFontPtr Bold { get; set; }
+
+    /// <summary>Starts a button that shows something is on, with bold text. Pair it with <see cref="PopOn"/>.</summary>
     public static void PushOn()
     {
         ImGui.PushStyleColor(ImGuiCol.Button, Accent);
         ImGui.PushStyleColor(ImGuiCol.Text, OnAccent);
+        ImGui.PushFont(Bold, ImGui.GetStyle().FontSizeBase);
+    }
+
+    /// <summary>Ends <see cref="PushOn"/>.</summary>
+    public static void PopOn()
+    {
+        ImGui.PopFont();
+        ImGui.PopStyleColor(2);
+    }
+
+    /// <summary>Gives the sliders drawn next a 1px outline. Pair it with <see cref="PopOutline"/>.</summary>
+    public static void PushOutline()
+    {
+        // High contrast already has its own, brighter, border color.
+        var border = ImGui.GetStyle().FrameBorderSize > 0
+            ? ImGui.GetStyle().Colors[(int)ImGuiCol.Border]
+            : new Vector4(0.55f, 0.55f, 0.55f, 1);
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
+        ImGui.PushStyleColor(ImGuiCol.Border, border);
+    }
+
+    /// <summary>Ends <see cref="PushOutline"/>.</summary>
+    public static void PopOutline()
+    {
+        ImGui.PopStyleColor();
+        ImGui.PopStyleVar();
     }
 
     // How bright a color looks to the eye, from 0 (black) to 1 (white).

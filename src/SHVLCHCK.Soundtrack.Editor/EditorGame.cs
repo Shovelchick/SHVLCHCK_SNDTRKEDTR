@@ -81,7 +81,8 @@ internal sealed partial class EditorGame : Xna.Game
         io.IniFilename = null;
         io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
         io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset | ImGuiBackendFlags.RendererHasTextures;
-        io.Fonts.AddFontFromFileTTF(Path.Combine(AppContext.BaseDirectory, "Assets", "Inter.ttf"), 17);
+        io.Fonts.AddFontFromFileTTF(Path.Combine(AppContext.BaseDirectory, "Assets", "Roboto-Regular.ttf"), 17);
+        Theme.Bold = io.Fonts.AddFontFromFileTTF(Path.Combine(AppContext.BaseDirectory, "Assets", "Roboto-Bold.ttf"), 17);
         Theme.Apply(_settings);
         _tooltips = _settings.Tooltips;
         Window.TextInput += (_, e) => { if (!char.IsControl(e.Character)) ImGui.GetIO().AddInputCharacter(e.Character); };
@@ -236,15 +237,23 @@ internal sealed partial class EditorGame : Xna.Game
     private void TopBar()
     {
         const string Title = "SHVLCHCK Soundtrack Engine";
-        ImGui.AlignTextToFramePadding();
-        ImGui.SetCursorPosX(ImGui.GetStyle().WindowPadding.X + (_contentWidth - ImGui.CalcTextSize(Title).X) / 2);
+        var rowTop = ImGui.GetCursorPosY();
+        var rowHeight = ImGui.GetFrameHeight();
+        // A quarter larger than the rest of the text.
+        ImGui.PushFont(ImGui.GetFont(), ImGui.GetStyle().FontSizeBase * 1.25f);
+        var titleWidth = ImGui.CalcTextSize(Title).X;
+        ImGui.SetCursorPos(new Vector2(
+            ImGui.GetStyle().WindowPadding.X + (_contentWidth - titleWidth) / 2,
+            rowTop + (rowHeight - ImGui.GetFontSize()) / 2));
         ImGui.Text(Title);
+        ImGui.PopFont();
 
         var side = ImGui.GetFrameHeight() * 1.3f;
         var notices = ImGui.CalcTextSize("Notices").X + ImGui.GetStyle().FramePadding.X * 2;
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var right = ImGui.GetStyle().WindowPadding.X + _contentWidth - notices - side * 2 - gap * 2;
         ImGui.SameLine(right, 0);
+        ImGui.SetCursorPosY(rowTop);
         if (ImGui.Button("Notices", new Vector2(notices, ImGui.GetFrameHeight()))) ImGui.OpenPopup("Notices");
         Tip("Who owns this software, and under what license.");
         ImGui.SameLine();
@@ -647,7 +656,9 @@ internal sealed partial class EditorGame : Xna.Game
     {
         ImGui.TableNextColumn();
         ImGui.SetNextItemWidth(-1);
+        Theme.PushOutline();
         var changed = ImGui.SliderFloat(id, ref value, min, max, "%.2f");
+        Theme.PopOutline();
         Tip(tip);
         return changed;
     }
@@ -844,7 +855,7 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.SameLine(0, 6);
         if (SymbolButton("seedUp", plus: true, "Use the next seed.")) _seed = Math.Min(int.MaxValue - 1, _seed + 1);
         ImGui.SameLine();
-        if (ImGui.Button("Random seed"))
+        if (ImGui.Button("Random"))
         {
             _seed = Random.Shared.Next(1_000_000);
             _model.Generate((ulong)_seed);
@@ -872,12 +883,14 @@ internal sealed partial class EditorGame : Xna.Game
         Tip("Finish the phrase, then play the outro and stop.");
 
         ImGui.Spacing();
+        Theme.PushOutline();
         var tempo = _model.Project.Tempo;
         if (ImGui.SliderInt("Tempo", ref tempo, 60, 200, "%d BPM")) _model.SetTempo(tempo);
         Tip("How fast the song plays, in beats per minute.");
         var octave = _model.Project.Octave;
         if (ImGui.SliderInt("Octave", ref octave, -2, 2)) _model.SetOctave(octave);
         Tip("Move the whole song up or down by octaves.");
+        Theme.PopOutline();
 
         ImGui.SeparatorText("Sections");
         foreach (var section in (SectionKind[])[SectionKind.A, SectionKind.B])
@@ -886,7 +899,7 @@ internal sealed partial class EditorGame : Xna.Game
             if (current) Theme.PushOn();
             if (ImGui.Button($"Section {section}{(current ? " (on)" : "")}###{section}", new Vector2(150, 0)))
                 _model.Player.GoTo(section);
-            if (current) ImGui.PopStyleColor(2);
+            if (current) Theme.PopOn();
             Tip($"Move to section {section} at the end of the phrase. Sections loop until you move on.");
             ImGui.SameLine();
         }
@@ -928,7 +941,7 @@ internal sealed partial class EditorGame : Xna.Game
             var label = char.ToUpperInvariant(state.Name[0]) + state.Name[1..] + (current ? " (on)" : "");
             if (ImGui.Button($"{label}###{state.Name}", new Vector2(150, 40)))
                 _model.SetState(state);
-            if (current) ImGui.PopStyleColor(2);
+            if (current) Theme.PopOn();
             Tip($"Change the music to {state.Name} on the next bar. Shortcut: F{Array.IndexOf(States, state) + 1}.");
             if (state == GameState.Combat)
                 _combatButton = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
@@ -937,13 +950,17 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.NewLine();
         ImGui.Text(status.PendingState is { } pending ? $"Changing to {pending} on the next bar" : " ");
 
+        Theme.PushOutline();
         var intensity = status.Intensity;
         if (ImGui.SliderFloat("Intensity", ref intensity, 0, 1, "%.2f")) _model.Player.SetIntensity(intensity);
         Tip("How many layers play. A change of state sets it again.");
+        Theme.PopOutline();
 
         ImGui.SeparatorText("Game simulator");
+        Theme.PushOutline();
         var changed = ImGui.SliderFloat("Health", ref _health, 0, 1, "%.2f");
         Tip("The player's health. Below 0.30 the music switches to low health.");
+        Theme.PopOutline();
         changed |= ImGui.Checkbox("Enemies nearby", ref _enemies);
         Tip("Switch the music to combat while enemies are near.");
         if (changed)
@@ -955,7 +972,9 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.SeparatorText("Layers");
         foreach (var role in Enum.GetValues<Role>())
         {
+            Theme.PushOutline();
             ImGui.ProgressBar(status.LayerGains[(int)role], new Vector2(260, 0), "");
+            Theme.PopOutline();
             Tip($"How loud the {role.ToString().ToLowerInvariant()} layer is right now. Layers fade in and out with intensity.");
             ImGui.SameLine();
             ImGui.Text(role.ToString());
