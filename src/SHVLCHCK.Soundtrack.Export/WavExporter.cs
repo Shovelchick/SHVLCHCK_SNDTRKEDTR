@@ -15,9 +15,9 @@ public static class WavExporter
     /// <c>name-loop.wav</c> holds only the loop, ready to repeat.
     /// </summary>
     public static WavExport Export(Song song, GameState state, string directory, string name,
-        double? bpm = null, int octave = 0)
+        double? bpm = null, int octave = 0, Sound? sound = null)
     {
-        var renderer = new SongRenderer(new CompiledSong(song)) { Octave = octave };
+        var renderer = new SongRenderer(new CompiledSong(song), sound) { Octave = octave };
         if (bpm is { } tempo) renderer.Bpm = tempo;
         foreach (var role in Enum.GetValues<Role>())
             renderer.SetLayer(role, state.Plays(role, state.Intensity) ? 1 : 0, immediate: true);

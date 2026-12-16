@@ -2,4 +2,8 @@
   <PropertyGroup>
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Genres\*.json" LogicalName="Genres.%(Filename)" />
+    <EmbeddedResource Include="Styles\*.json" LogicalName="Styles.%(Filename)" />
+  </ItemGroup>
 </Project>

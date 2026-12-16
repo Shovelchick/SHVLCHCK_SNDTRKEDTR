@@ -8,19 +8,19 @@ namespace SHVLCHCK.Soundtrack.Core;
 /// <summary>
 /// What a project holds. The notes are stored, so a newer composer never changes an old project.
 /// </summary>
-public sealed record Project(Song Song, int Tempo, int Octave)
+public sealed record Project(Song Song, int Tempo, int Octave, string Style, Mix Mix, string? SoundFont = null)
 {
-    public static Project FromSeed(ulong seed)
+    public static Project FromSeed(ulong seed, string genre = "Adventure", string style = "Chiptune")
     {
-        var song = AdventureComposer.Compose(seed);
-        return new Project(song, song.Bpm, 0);
+        var song = Composer.Compose(seed, genre);
+        return new Project(song, song.Bpm, 0, style, Catalog.FindStyle(style).Mix);
     }
 }
 
 /// <summary>Reads and writes <c>.shvlproj</c> files: a zip holding <c>project.json</c>.</summary>
 public static class ProjectFile
 {
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
     public const string Extension = ".shvlproj";
     private const string EntryName = "project.json";
 
@@ -63,7 +63,12 @@ public static class ProjectFile
             var version = root?["schemaVersion"]?.GetValue<int>() ?? 0;
             if (version > SchemaVersion)
                 throw new InvalidDataException("The project was saved by a newer version of the engine.");
-            // Migrations from older schema versions go here, one step at a time.
+            // Version 1 had one genre, one style and no mixer.
+            if (version == 1 && root!["project"] is JsonObject old)
+            {
+                old["style"] = "Chiptune";
+                old["mix"] = JsonSerializer.SerializeToNode(Catalog.FindStyle("Chiptune").Mix, Options);
+            }
             if (version < 1) throw new InvalidDataException("The file is not a soundtrack project.");
             return root!["project"].Deserialize<Project>(Options)
                 ?? throw new InvalidDataException("The project is empty.");

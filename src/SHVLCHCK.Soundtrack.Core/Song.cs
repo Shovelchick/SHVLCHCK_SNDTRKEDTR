@@ -32,7 +32,8 @@ public sealed record Song(
     Section Intro,
     Section A,
     Section B,
-    Section Outro)
+    Section Outro,
+    string Genre = "Adventure")
 {
     public Section this[SectionKind kind] => kind switch
     {

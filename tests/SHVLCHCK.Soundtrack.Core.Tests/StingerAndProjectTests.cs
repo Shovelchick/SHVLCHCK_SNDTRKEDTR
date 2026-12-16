@@ -88,3 +88,36 @@ public sealed class StingerAndProjectTests : IDisposable
         Assert.Equal(1, history.Present);
     }
 }
+
+public class CatalogTests
+{
+    [Fact]
+    public void EveryGenreComposesInKeyAndInsideItsSections()
+    {
+        foreach (var genre in Catalog.Genres)
+            for (ulong seed = 0; seed < 200; seed++)
+            {
+                var song = Composer.Compose(seed, genre);
+                Assert.Equal(genre.Name, song.Genre);
+                foreach (var kind in Enum.GetValues<SectionKind>())
+                    foreach (var track in song[kind].Tracks)
+                        foreach (var note in track.Notes)
+                        {
+                            Assert.InRange(note.Start + note.Length, 1, song[kind].LengthTicks);
+                            if (track.Role is not (Role.Drums or Role.Percussion))
+                                Assert.True(Music.InScale(note.Pitch, song.Tonic, song.Mode));
+                        }
+            }
+    }
+
+    [Fact]
+    public void PresetsNameThingsThatExist()
+    {
+        Assert.All(Catalog.Presets, p =>
+        {
+            Catalog.FindGenre(p.Genre);
+            Catalog.FindStyle(p.Style);
+        });
+        Assert.Throws<InvalidDataException>(() => Genre.Parse("{}"));
+    }
+}

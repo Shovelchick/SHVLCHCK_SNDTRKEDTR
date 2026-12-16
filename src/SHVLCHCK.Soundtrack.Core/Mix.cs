@@ -1,0 +1,37 @@
+namespace SHVLCHCK.Soundtrack.Core;
+
+/// <summary>One role's strip on the mixer. Volume 1 leaves the part as the style made it.</summary>
+public sealed record Channel(
+    float Volume = 1, float Pan = 0, float Reverb = 0, float Echo = 0, bool Mute = false, bool Solo = false);
+
+/// <summary>The mixer: a strip per role, and the shared reverb and echo they send to.</summary>
+public sealed record Mix(
+    Channel Drums, Channel Bass, Channel Harmony, Channel Melody, Channel Percussion,
+    float RoomSize = 0.5f, float EchoBeats = 0.75f, float EchoFeedback = 0.3f)
+{
+    public Channel this[Role role] => role switch
+    {
+        Role.Drums => Drums,
+        Role.Bass => Bass,
+        Role.Harmony => Harmony,
+        Role.Melody => Melody,
+        _ => Percussion,
+    };
+
+    public Mix With(Role role, Channel channel) => role switch
+    {
+        Role.Drums => this with { Drums = channel },
+        Role.Bass => this with { Bass = channel },
+        Role.Harmony => this with { Harmony = channel },
+        Role.Melody => this with { Melody = channel },
+        _ => this with { Percussion = channel },
+    };
+
+    /// <summary>The volume a role is heard at once mute and solo are taken into account.</summary>
+    public float Level(Role role)
+    {
+        var channel = this[role];
+        var soloed = Drums.Solo || Bass.Solo || Harmony.Solo || Melody.Solo || Percussion.Solo;
+        return channel.Mute || (soloed && !channel.Solo) ? 0 : Math.Clamp(channel.Volume, 0, 2);
+    }
+}

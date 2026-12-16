@@ -6,6 +6,7 @@
     <ProjectReference Include="../SHVLCHCK.Soundtrack.Core/SHVLCHCK.Soundtrack.Core.csproj" />
     <PackageReference Include="NAudio.Core" />
     <PackageReference Include="NAudio.Midi" />
+    <PackageReference Include="NAudio.Sampler" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SHVLCHCK.Soundtrack.Audio.Tests" />

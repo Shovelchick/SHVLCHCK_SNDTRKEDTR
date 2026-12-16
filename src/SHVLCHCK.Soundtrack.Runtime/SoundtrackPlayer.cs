@@ -38,6 +38,7 @@ public sealed class SoundtrackPlayer
     private sealed record IntensityCommand(float Value) : Command;
     private sealed record TempoCommand(double Bpm) : Command;
     private sealed record OctaveCommand(int Octaves) : Command;
+    private sealed record MixCommand(Mix Mix) : Command;
 
     private readonly ConcurrentQueue<Command> _commands = new();
     private readonly ConcurrentQueue<(long Due, MusicEvent Event)> _events = new();
@@ -56,6 +57,7 @@ public sealed class SoundtrackPlayer
     private volatile GameState _state;
     private float _intensity;
     private int _octave;
+
     private float _duck = 1, _duckLevel = 1;
     private int _duckFrames;
     private long _blockStart;
@@ -96,18 +98,22 @@ public sealed class SoundtrackPlayer
     /// Starts a song from its intro. If one is playing, the new one comes in at the next
     /// <paramref name="when"/> boundary and the two cross over.
     /// </summary>
-    public void Play(Song song, Quantize when = Quantize.Bar, double fadeSeconds = 2, double? bpm = null)
+    public void Play(Song song, Quantize when = Quantize.Bar, double fadeSeconds = 2, double? bpm = null,
+        Sound? sound = null)
     {
-        var music = new SongRenderer(new CompiledSong(song));
+        sound ??= Sound.Default;
+        var compiled = new CompiledSong(song);
+        var music = new SongRenderer(compiled, sound);
         if (bpm is { } tempo) music.Bpm = tempo;
 
         // Every stinger on every chord, so whichever chord is sounding is ready.
         CompiledSong[][] stingers =
         [.. Enum.GetValues<StingerKind>().Select(kind =>
             Enumerable.Range(0, 7).Select(chord =>
-                CompiledSong.Once(Stingers.Write(kind, song.Tonic, song.Mode, chord), song.Bpm)).ToArray())];
+                CompiledSong.Once(Stingers.Write(kind, song.Tonic, song.Mode, chord), song.Bpm, compiled.Genre))
+                .ToArray())];
 
-        var cue = new Cue(music, new SongRenderer(stingers[0][0]), stingers);
+        var cue = new Cue(music, new SongRenderer(stingers[0][0], sound), stingers);
         _commands.Enqueue(new PlayCommand(cue, when, (float)Math.Max(0.01, fadeSeconds)));
     }
 
@@ -140,6 +146,9 @@ public sealed class SoundtrackPlayer
     public void SetTempo(double bpm) => _commands.Enqueue(new TempoCommand(Math.Clamp(bpm, 40, 240)));
 
     public void SetOctave(int octaves) => _commands.Enqueue(new OctaveCommand(Math.Clamp(octaves, -2, 2)));
+
+    /// <summary>Changes the mixer of the playing song. A new <see cref="Play"/> brings its own.</summary>
+    public void SetMix(Mix mix) => _commands.Enqueue(new MixCommand(mix));
 
     /// <summary>Call once per game frame to receive events.</summary>
     public void Update()
@@ -287,6 +296,11 @@ public sealed class SoundtrackPlayer
             case TempoCommand tempo when _cue is not null:
                 if (_nextCue is { } waiting) waiting.Cue.Music.Bpm = tempo.Bpm;
                 else _cue.Music.Bpm = tempo.Bpm;
+                break;
+            case MixCommand change when _cue is not null:
+                var target = _nextCue?.Cue ?? _cue;
+                target.Music.SetMix(change.Mix);
+                target.Stinger.SetMix(change.Mix);
                 break;
             case OctaveCommand octave:
                 _octave = octave.Octaves;

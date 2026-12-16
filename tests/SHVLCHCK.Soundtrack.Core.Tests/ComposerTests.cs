@@ -3,28 +3,28 @@ using System.Text;
 
 namespace SHVLCHCK.Soundtrack.Core.Tests;
 
-public class AdventureComposerTests
+public class ComposerTests
 {
     private static string Describe(Song song) => string.Join(';',
         new[] { song.Intro, song.A, song.B, song.Outro }.SelectMany(s => s.Tracks).SelectMany(t =>
             t.Notes.Select(n => $"{t.Role},{n.Start},{n.Length},{n.Pitch},{n.Velocity}")))
         + $"|{song.Tonic},{song.Mode},{song.Bpm}";
 
-    private static IEnumerable<Song> ManySongs() => Enumerable.Range(0, 500).Select(i => AdventureComposer.Compose((ulong)i));
+    private static IEnumerable<Song> ManySongs() => Enumerable.Range(0, 500).Select(i => Composer.Compose((ulong)i));
 
     [Fact]
     public void SameSeedGivesTheSameNotes() =>
-        Assert.Equal(Describe(AdventureComposer.Compose(42)), Describe(AdventureComposer.Compose(42)));
+        Assert.Equal(Describe(Composer.Compose(42)), Describe(Composer.Compose(42)));
 
     [Fact]
     public void DifferentSeedsGiveDifferentSongs() =>
         Assert.Equal(500, ManySongs().Select(Describe).Distinct().Count());
 
-    // If this fails, old seeds now sound different: raise AdventureComposer.Version and update the hash.
+    // If this fails, old seeds now sound different: raise Composer.Version and update the hash.
     [Fact]
     public void Version2OutputHasNotChanged()
     {
-        var all = string.Join('\n', new ulong[] { 1, 2, 3, 1234 }.Select(s => Describe(AdventureComposer.Compose(s))));
+        var all = string.Join('\n', new ulong[] { 1, 2, 3, 1234 }.Select(s => Describe(Composer.Compose(s))));
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(all)))[..16];
         Assert.Equal("358BDAD86164AAF3", hash);
     }
@@ -51,7 +51,7 @@ public class AdventureComposerTests
     [Fact]
     public void SectionsHaveTheirLengthsAndBDiffersFromA()
     {
-        var song = AdventureComposer.Compose(7);
+        var song = Composer.Compose(7);
         Assert.Equal((2, 8, 8, 2), (song.Intro.Bars, song.A.Bars, song.B.Bars, song.Outro.Bars));
         Assert.All(ManySongs(), s => Assert.NotEqual(s.A.Chords, s.B.Chords));
     }

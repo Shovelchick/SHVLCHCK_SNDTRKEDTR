@@ -1,0 +1,101 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace SHVLCHCK.Soundtrack.Core;
+
+/// <summary>
+/// What is played: progressions, patterns, tempo range and instruments. Patterns are lists of
+/// <c>[step, length, scale degrees above the chord root...]</c>, with sixteen steps to a bar.
+/// </summary>
+public sealed record Genre(
+    string Name, int TempoMin, int TempoSteps, Mode[] Modes, Dictionary<Mode, int[][][]> Progressions,
+    int[][] Kicks, int[] Snares, int HatChance, int[] HatEvery, bool Fill, int[][] Toms, bool Shaker,
+    int[][][] Bass, int[][] Arpeggios, int[][][] Chords, int[][][] Rhythms,
+    int BassProgram, int HarmonyProgram, int MelodyProgram)
+{
+    /// <summary>Reads a genre from JSON.</summary>
+    /// <exception cref="InvalidDataException">The genre is incomplete or cannot be composed from.</exception>
+    public static Genre Parse(string json)
+    {
+        var genre = Catalog.Read<Genre>(json);
+        var usable = genre.Modes.Length > 0 && genre.TempoMin > 0 && genre.TempoSteps > 0
+            && genre.Modes.All(m => genre.Progressions.TryGetValue(m, out var p) && p.Length >= 2
+                && p.All(pair => pair.Length == 2 && pair.All(half => half.Length == 4)))
+            && genre.Kicks.Length > 0 && genre.HatEvery.Length == 2 && genre.Toms.Length > 0
+            && genre.Bass.Length > 0 && genre.Rhythms.Length > 0 && (genre.Arpeggios.Length > 0 || genre.Chords.Length > 0);
+        return usable ? genre : throw new InvalidDataException($"The genre {genre.Name} is incomplete.");
+    }
+}
+
+public enum Wave { Pulse, Triangle, Saw }
+
+public enum DrumKit { Chip, Electronic }
+
+/// <summary>A synth voice. Times are in seconds, detune in cents and cutoff in hertz (0 is open).</summary>
+public sealed record Patch(
+    Wave Wave, float Level, float Duty = 0.5f, float Attack = 0.002f, float Decay = 0.12f, float Sustain = 0.65f,
+    float Release = 0.03f, float Detune = 0, float Cutoff = 0, float Drive = 0, float Chorus = 0);
+
+/// <summary>How it sounds: the instruments and the mixer settings they start with.</summary>
+/// <param name="Sampled">Plays through a SoundFont the user supplies instead of the synth.</param>
+public sealed record Style(
+    string Name, DrumKit DrumKit, Patch Bass, Patch Harmony, Patch Melody, Mix Mix, bool Sampled = false);
+
+/// <summary>A named starting point.</summary>
+public sealed record Preset(string Name, string Genre, string Style, ulong Seed);
+
+/// <summary>The genres, styles and presets that ship with the engine.</summary>
+public static class Catalog
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() },
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true,
+    };
+
+    public static IReadOnlyList<Genre> Genres { get; } =
+        [.. new[] { "adventure", "classical", "rock", "pop" }.Select(n => Genre.Parse(Embedded($"Genres.{n}")))];
+
+    public static IReadOnlyList<Style> Styles { get; } =
+        [.. new[] { "chiptune", "electronic", "realistic" }.Select(n => Read<Style>(Embedded($"Styles.{n}")))];
+
+    public static IReadOnlyList<Preset> Presets { get; } =
+    [
+        new("Overworld", "Adventure", "Chiptune", 1),
+        new("Night drive", "Pop", "Electronic", 21),
+        new("Boss fight", "Rock", "Electronic", 66),
+        new("Arcade rush", "Rock", "Chiptune", 8),
+        new("Royal court", "Classical", "Chiptune", 5),
+        new("Neon dungeon", "Adventure", "Electronic", 13),
+    ];
+
+    /// <exception cref="InvalidDataException">No genre has that name.</exception>
+    public static Genre FindGenre(string name) => Genres.FirstOrDefault(g => g.Name == name)
+        ?? throw new InvalidDataException($"There is no genre called {name}.");
+
+    /// <exception cref="InvalidDataException">No style has that name.</exception>
+    public static Style FindStyle(string name) => Styles.FirstOrDefault(s => s.Name == name)
+        ?? throw new InvalidDataException($"There is no style called {name}.");
+
+    internal static T Read<T>(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<T>(json, Options) ?? throw new InvalidDataException("The file is empty.");
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException("The file is not valid.", e);
+        }
+    }
+
+    private static string Embedded(string name)
+    {
+        using var stream = typeof(Catalog).Assembly.GetManifestResourceStream(name)!;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+}

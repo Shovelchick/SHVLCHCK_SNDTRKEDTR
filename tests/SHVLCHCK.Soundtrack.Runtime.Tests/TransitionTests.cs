@@ -12,7 +12,7 @@ public class TransitionTests
         var player = new SoundtrackPlayer { OutputLatency = TimeSpan.FromSeconds(-1) };
         var events = new List<MusicEvent>();
         player.Event += events.Add;
-        player.Play(AdventureComposer.Compose(seed), bpm: 120);
+        player.Play(Composer.Compose(seed), bpm: 120);
         return (player, events);
     }
 
@@ -76,7 +76,7 @@ public class TransitionTests
 
         Render(player, Bar / 2);
         Render(only, Bar / 2);
-        player.Play(AdventureComposer.Compose(6), fadeSeconds: 1, bpm: 120);
+        player.Play(Composer.Compose(6), fadeSeconds: 1, bpm: 120);
 
         // Untouched up to the bar line.
         Assert.Equal(Render(only, Bar / 2), Render(player, Bar / 2));

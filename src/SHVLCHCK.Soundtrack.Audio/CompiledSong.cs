@@ -18,22 +18,28 @@ public sealed class CompiledSong
     public CompiledSong(Song song)
     {
         Bpm = song.Bpm;
+        Genre = Catalog.Genres.FirstOrDefault(g => g.Name == song.Genre) ?? Catalog.Genres[0];
         foreach (var kind in Enum.GetValues<SectionKind>()) _parts[(int)kind] = Compile(song[kind]);
     }
 
-    private CompiledSong(Section section, int bpm)
+    private CompiledSong(Section section, int bpm, Genre genre)
     {
         Bpm = bpm;
+        Genre = genre;
         OneShot = true;
         _parts[(int)SectionKind.Intro] = Compile(section);
     }
 
     /// <summary>A single section that plays once and stops, such as a stinger.</summary>
-    public static CompiledSong Once(Section section, int bpm) => new(section, bpm);
+    public static CompiledSong Once(Section section, int bpm, Genre? genre = null) =>
+        new(section, bpm, genre ?? Catalog.Genres[0]);
 
     public int Bpm { get; }
 
     public bool OneShot { get; }
+
+    /// <summary>Chooses the sampled instruments.</summary>
+    public Genre Genre { get; }
 
     internal Part this[SectionKind kind] => _parts[(int)kind]
         ?? throw new InvalidOperationException($"This song has no {kind} section.");
@@ -52,7 +58,7 @@ public sealed class CompiledSong
         var events = new List<Event>();
         foreach (var track in section.Tracks)
         {
-            var channel = track.Role is Role.Drums or Role.Percussion ? 10 : (int)track.Role + 1;
+            var channel = track.Role is Role.Drums or Role.Percussion ? 10 : (int)track.Role + 1; // bands may move it
             foreach (var note in track.Notes)
             {
                 var end = Math.Min(note.Start + note.Length, section.LengthTicks);

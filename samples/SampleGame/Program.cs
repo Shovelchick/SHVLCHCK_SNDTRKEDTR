@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using SHVLCHCK.Soundtrack.Audio;
 using SHVLCHCK.Soundtrack.Core;
 using SHVLCHCK.Soundtrack.MonoGame;
 using SHVLCHCK.Soundtrack.Runtime;
@@ -10,7 +11,7 @@ game.Run();
 
 /// <summary>
 /// The smallest game that uses the runtime. 1 explores, 2 fights, 3 is low health, B changes section,
-/// V, L and G play stingers, D ducks, E ends the music,
+/// V, L and G play stingers, D ducks, E ends the music, T changes genre, S changes style,
 /// Up and Down change intensity, N plays a new theme. The window title shows what is playing.
 /// </summary>
 internal sealed class SampleGame : Game
@@ -21,6 +22,7 @@ internal sealed class SampleGame : Game
     private Texture2D _pixel = null!;
     private KeyboardState _previous;
     private ulong _seed = 1;
+    private int _genre, _style;
     private float _flash;
 
     public SampleGame()
@@ -37,8 +39,11 @@ internal sealed class SampleGame : Game
         _output = new SoundtrackOutput(_music.Render);
         // React to the music: here the screen flashes on every beat.
         _music.Event += e => { if (e.Kind == MusicEventKind.Beat) _flash = e.Beat == 1 ? 1f : 0.5f; };
-        _music.Play(AdventureComposer.Compose(_seed));
+        PlayTheme();
     }
+
+    private void PlayTheme() =>
+        _music.Play(Composer.Compose(_seed, Catalog.Genres[_genre]), sound: Sound.Of(Catalog.Styles[_style].Name));
 
     protected override void Update(GameTime gameTime)
     {
@@ -50,7 +55,10 @@ internal sealed class SampleGame : Game
         if (Pressed(Keys.D3)) _music.SetState(GameState.LowHealth);
         if (Pressed(Keys.Up)) _music.SetIntensity(_music.Status.Intensity + 0.1f);
         if (Pressed(Keys.Down)) _music.SetIntensity(_music.Status.Intensity - 0.1f);
-        if (Pressed(Keys.N)) _music.Play(AdventureComposer.Compose(++_seed));
+        if (Pressed(Keys.N)) { _seed++; PlayTheme(); }
+        if (Pressed(Keys.T)) { _genre = (_genre + 1) % Catalog.Genres.Count; PlayTheme(); }
+        // Realistic is left out: this sample ships no SoundFont.
+        if (Pressed(Keys.S)) { _style = (_style + 1) % 2; PlayTheme(); }
         if (Pressed(Keys.B)) _music.GoTo(_music.Status.Section == SectionKind.B ? SectionKind.A : SectionKind.B);
         if (Pressed(Keys.V)) _music.Stinger(StingerKind.Victory);
         if (Pressed(Keys.L)) _music.Stinger(StingerKind.LevelUp);
@@ -63,7 +71,7 @@ internal sealed class SampleGame : Game
         _music.Update();
         _flash = Math.Max(0, _flash - 4 * (float)gameTime.ElapsedGameTime.TotalSeconds);
         var status = _music.Status;
-        Window.Title = $"{status.State} | bar {status.Bar} beat {status.Beat} | keys 1 2 3 B V L G D E N, Up, Down";
+        Window.Title = $"{status.State} | bar {status.Bar} beat {status.Beat} | {Catalog.Genres[_genre].Name}, {Catalog.Styles[_style].Name} | keys 1 2 3 B V L G D E N T S, Up, Down";
         base.Update(gameTime);
     }
 

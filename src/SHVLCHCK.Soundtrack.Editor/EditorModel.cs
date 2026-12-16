@@ -1,3 +1,4 @@
+using SHVLCHCK.Soundtrack.Audio;
 using SHVLCHCK.Soundtrack.Core;
 using SHVLCHCK.Soundtrack.Export;
 using SHVLCHCK.Soundtrack.Runtime;
@@ -13,6 +14,7 @@ internal sealed class EditorModel
     private readonly History<Project> _history = new(Project.FromSeed(1));
     private Project _applied, _saved, _autosaved;
     private GameState _requested = GameState.Exploration;
+    private SoundBank? _bank;
     private TimeSpan _sinceAutosave;
 
     /// <param name="projectFolder">Where projects and exports go.</param>
@@ -42,7 +44,44 @@ internal sealed class EditorModel
 
     public string Message { get; private set; } = "";
 
-    public void Generate(ulong seed) => Change(Project.FromSeed(seed) with { Octave = Project.Octave }, "generate");
+    public void Generate(ulong seed) => Change(Compose(seed, Project.Song.Genre), "generate");
+
+    /// <summary>The same seed written in another genre.</summary>
+    public void SetGenre(string genre) => Change(Compose(Project.Song.Seed, genre), "genre");
+
+    /// <summary>Changes the instruments, and the mixer to the settings that go with them.</summary>
+    public void SetStyle(string style) =>
+        Change(Project with { Style = style, Mix = Catalog.FindStyle(style).Mix }, "style");
+
+    public void UsePreset(Preset preset) => Change(
+        Project.FromSeed(preset.Seed, preset.Genre, preset.Style) with { SoundFont = Project.SoundFont }, "preset");
+
+    public void SetMix(Mix mix) => Change(Project with { Mix = mix }, "mixer", merge: true);
+
+    public void SetSoundFont(string path) => Try("Load SoundFont", () =>
+    {
+        _bank = SoundBank.Load(path);
+        Change(Project with { SoundFont = path }, "SoundFont");
+        Message = $"Loaded {Path.GetFileName(path)}. Check its license before shipping music made with it.";
+    });
+
+    private Project Compose(ulong seed, string genre)
+    {
+        var song = Composer.Compose(seed, genre);
+        return Project with { Song = song, Tempo = song.Bpm };
+    }
+
+    // The SoundFont is read once and kept while projects keep naming it.
+    private Sound CurrentSound()
+    {
+        if (Project.SoundFont is not { } path) _bank = null;
+        else if (_bank?.Path != path)
+        {
+            _bank = null;
+            Try("Load SoundFont", () => _bank = SoundBank.Load(path));
+        }
+        return new Sound(Catalog.FindStyle(Project.Style), Project.Mix, _bank);
+    }
 
     public void SetTempo(int bpm) => Change(Project with { Tempo = bpm }, "tempo", merge: true);
 
@@ -61,7 +100,7 @@ internal sealed class EditorModel
     public void Play()
     {
         Player.SetOctave(Project.Octave);
-        Player.Play(Project.Song, Quantize.Immediate, bpm: Project.Tempo);
+        Player.Play(Project.Song, Quantize.Immediate, bpm: Project.Tempo, sound: CurrentSound());
     }
 
     public void SetState(GameState state)
@@ -136,8 +175,10 @@ internal sealed class EditorModel
     /// <summary>Exports the mix of the last chosen state at the project's tempo and octave.</summary>
     public void Export() => Try("Export", () =>
     {
-        var name = $"adventure-{Project.Song.Seed}-{_requested.Name.Replace(' ', '-')}";
-        var files = WavExporter.Export(Project.Song, _requested, ProjectFolder, name, Project.Tempo, Project.Octave);
+        var name = $"{Project.Song.Genre}-{Project.Song.Seed}-{Project.Style}-{_requested.Name}"
+            .ToLowerInvariant().Replace(' ', '-');
+        var files = WavExporter.Export(
+            Project.Song, _requested, ProjectFolder, name, Project.Tempo, Project.Octave, CurrentSound());
         Message = $"Saved {Path.GetFileName(files.FullPath)} and {Path.GetFileName(files.LoopPath)} in {ProjectFolder}";
     });
 
@@ -154,8 +195,14 @@ internal sealed class EditorModel
         if (Player.Status.Playing)
         {
             Player.SetOctave(next.Octave);
-            if (next.Song != _applied.Song) Player.Play(next.Song, bpm: next.Tempo);
-            else Player.SetTempo(next.Tempo);
+            // A new song or new instruments cross over; everything else changes in place.
+            if (next.Song != _applied.Song || next.Style != _applied.Style || next.SoundFont != _applied.SoundFont)
+                Player.Play(next.Song, bpm: next.Tempo, sound: CurrentSound());
+            else
+            {
+                Player.SetTempo(next.Tempo);
+                Player.SetMix(next.Mix);
+            }
         }
         _applied = next;
         Message = "";

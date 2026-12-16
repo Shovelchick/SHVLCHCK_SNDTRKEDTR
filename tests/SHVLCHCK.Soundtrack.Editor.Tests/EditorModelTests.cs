@@ -88,3 +88,29 @@ public sealed class EditorModelTests : IDisposable
         Assert.Equal(1UL, model.Project.Song.Seed);
     }
 }
+
+public class EditorSoundTests
+{
+    [Fact]
+    public void GenreStyleAndMixerChangesCanBeUndone()
+    {
+        var folder = Directory.CreateTempSubdirectory("shvlchck").FullName;
+        var model = new EditorModel(folder, folder);
+
+        model.SetGenre("Rock");
+        model.SetStyle("Electronic");
+        model.SetMix(model.Project.Mix with { RoomSize = 0.9f });
+        Assert.Equal(("Rock", "Electronic", 0.9f, 1UL),
+            (model.Project.Song.Genre, model.Project.Style, model.Project.Mix.RoomSize, model.Project.Song.Seed));
+
+        model.Undo();
+        model.Undo();
+        model.Undo();
+        Assert.Equal(("Adventure", "Chiptune"), (model.Project.Song.Genre, model.Project.Style));
+
+        model.SetSoundFont(Path.Combine(folder, "missing.sf2"));
+        Assert.StartsWith("Load SoundFont failed", model.Message);
+        Assert.Null(model.Project.SoundFont);
+        Directory.Delete(folder, recursive: true);
+    }
+}

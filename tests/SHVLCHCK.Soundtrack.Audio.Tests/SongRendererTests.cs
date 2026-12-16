@@ -4,7 +4,7 @@ namespace SHVLCHCK.Soundtrack.Audio.Tests;
 
 public class SongRendererTests
 {
-    private static SongRenderer Renderer(ulong seed = 3) => new(new CompiledSong(AdventureComposer.Compose(seed)));
+    private static SongRenderer Renderer(ulong seed = 3) => new(new CompiledSong(Composer.Compose(seed)));
 
     private static float[] Render(SongRenderer renderer, double seconds, int blockFrames = 512)
     {

@@ -5,41 +5,42 @@ using SHVLCHCK.Soundtrack.Core;
 namespace SHVLCHCK.Soundtrack.Audio;
 
 /// <summary>
-/// A small chiptune voice bank for one role: pulse and triangle waves for pitched parts,
-/// synthesised kick, snare, hats and toms for drum parts. Output is stereo and deterministic.
-/// Reading does not allocate.
+/// A small synth voice bank for one role: pulse, triangle and saw waves for pitched parts,
+/// synthesised kick, snare, hats and toms for drum parts. Both channels carry the same signal.
+/// Output is deterministic and reading does not allocate.
 /// </summary>
-public sealed class ChipInstrument : IMidiInstrument
+public sealed class SynthInstrument : IMidiInstrument
 {
     private struct Voice
     {
         public bool Active, Releasing;
         public int Note, Age;
-        public double Phase, Step, Level, Gain;
+        public double Phase, Second, Step, Level, Gain;
         public uint Noise;
         public float Held;
     }
 
     private readonly Voice[] _voices = new Voice[12];
-    private readonly Role _role;
+    private readonly bool _drums;
+    private readonly DrumKit _kit;
+    private readonly Patch _patch;
     private readonly int _rate;
-    private readonly float _left, _right;
+    private readonly float _smoothing;
+    private float _filtered;
 
-    public ChipInstrument(Role role, int sampleRate)
+    public SynthInstrument(Role role, Style style, int sampleRate)
     {
-        _role = role;
+        _drums = role is Role.Drums or Role.Percussion;
+        _kit = style.DrumKit;
+        _patch = role switch { Role.Bass => style.Bass, Role.Harmony => style.Harmony, _ => style.Melody };
         _rate = sampleRate;
+        _smoothing = _drums || _patch.Cutoff <= 0 ? 1 : 1 - MathF.Exp(-MathF.Tau * _patch.Cutoff / sampleRate);
         WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 2);
-        var pan = role switch { Role.Harmony => -0.35f, Role.Melody => 0.15f, Role.Percussion => 0.35f, _ => 0f };
-        _left = 1 - Math.Max(0, pan);
-        _right = 1 + Math.Min(0, pan);
     }
 
     public WaveFormat WaveFormat { get; }
 
-    private bool IsDrum => _role is Role.Drums or Role.Percussion;
-
-    internal int HeldVoices => _voices.Count(v => v is { Active: true, Releasing: false } && !IsDrum);
+    internal int HeldVoices => _voices.Count(v => v is { Active: true, Releasing: false } && !_drums);
 
     public void ProcessMidiEvent(MidiEvent midiEvent)
     {
@@ -90,46 +91,59 @@ public sealed class ChipInstrument : IMidiInstrument
             if (!voice.Active) continue;
             for (var i = 0; i < frames && voice.Active; i++)
             {
-                var sample = IsDrum ? DrumSample(ref voice) : ToneSample(ref voice);
-                buffer[2 * i] += sample * _left;
-                buffer[2 * i + 1] += sample * _right;
+                buffer[2 * i] += _drums ? DrumSample(ref voice) : ToneSample(ref voice);
                 voice.Age++;
             }
+        }
+
+        for (var i = 0; i < frames; i++)
+        {
+            var sample = buffer[2 * i];
+            if (_smoothing < 1) sample = _filtered += _smoothing * (sample - _filtered);
+            if (_patch.Drive > 0 && !_drums)
+            {
+                var push = 1 + 8 * _patch.Drive;
+                sample = MathF.Tanh(sample * push) / MathF.Sqrt(push);
+            }
+            buffer[2 * i] = buffer[2 * i + 1] = sample;
         }
         return buffer.Length;
     }
 
     private float ToneSample(ref Voice v)
     {
-        // 2 ms attack, gentle decay to a sustain level, 30 ms release.
-        var attack = 0.002 * _rate;
+        var attack = _patch.Attack * _rate;
         if (v.Releasing)
         {
-            v.Level -= 1.0 / (0.03 * _rate);
+            v.Level -= 1.0 / (_patch.Release * _rate);
             if (v.Level <= 0) { v.Active = false; return 0; }
         }
         else if (v.Age < attack) v.Level = v.Age / attack;
-        else v.Level += (0.65 - v.Level) / (0.12 * _rate);
+        else v.Level += (_patch.Sustain - v.Level) / (_patch.Decay * _rate);
 
-        v.Phase += v.Step;
-        if (v.Phase >= 1) v.Phase -= 1;
+        var wave = Oscillate(ref v.Phase, v.Step);
+        // A second, slightly sharp oscillator thickens the sound.
+        if (_patch.Detune > 0)
+            wave = (wave + Oscillate(ref v.Second, v.Step * Math.Pow(2, _patch.Detune / 1200.0))) * 0.7;
+        return (float)(wave * v.Level * v.Gain * _patch.Level);
+    }
 
-        double wave;
-        var level = 0.16;
-        if (_role == Role.Bass)
+    private double Oscillate(ref double phase, double step)
+    {
+        phase += step;
+        if (phase >= 1) phase -= 1;
+        switch (_patch.Wave)
         {
-            wave = Triangle(v.Phase);
-            level = 0.34;
+            case Wave.Triangle:
+                return Triangle(phase);
+            case Wave.Saw:
+                return 2 * phase - 1 - Blep(phase, step);
+            default:
+                double duty = _patch.Duty;
+                var wave = phase < duty ? 1.0 : -1.0;
+                wave += Blep(phase, step) - Blep((phase - duty + 1) % 1, step);
+                return wave - (2 * duty - 1); // remove the offset of an uneven pulse
         }
-        else
-        {
-            var duty = _role == Role.Melody ? 0.5 : 0.25;
-            wave = v.Phase < duty ? 1 : -1;
-            wave += Blep(v.Phase, v.Step) - Blep((v.Phase - duty + 1) % 1, v.Step);
-            wave -= 2 * duty - 1; // remove the offset of an uneven pulse
-            if (_role == Role.Harmony) level = 0.09;
-        }
-        return (float)(wave * v.Level * v.Gain * level);
     }
 
     // Smooths a step in the waveform so high notes do not alias badly.
@@ -143,8 +157,9 @@ public sealed class ChipInstrument : IMidiInstrument
     private float DrumSample(ref Voice v)
     {
         var t = (double)v.Age / _rate;
-        // The noise value is held for a few samples, which sounds more like old hardware.
-        if (v.Age % 3 == 0)
+        var electronic = _kit == DrumKit.Electronic;
+        // Holding the noise for a few samples sounds more like old hardware.
+        if (electronic || v.Age % 3 == 0)
         {
             var bit = (v.Noise ^ (v.Noise >> 1)) & 1;
             v.Noise = (v.Noise >> 1) | (bit << 14);
@@ -154,13 +169,17 @@ public sealed class ChipInstrument : IMidiInstrument
         double wave, decay, level;
         switch (v.Note)
         {
-            case 36: // kick: a triangle that drops in pitch
-                v.Phase += (50 + 110 * Math.Exp(-t * 30)) / _rate;
-                (wave, decay, level) = (Triangle(v.Phase), 0.09, 0.6);
+            case 36: // kick: a tone that drops in pitch, deeper and longer on the electronic kit
+                v.Phase += (electronic ? 45 + 140 * Math.Exp(-t * 45) : 50 + 110 * Math.Exp(-t * 30)) / _rate;
+                (wave, decay, level) = electronic
+                    ? (Math.Sin(Math.Tau * v.Phase), 0.16, 0.7)
+                    : (Triangle(v.Phase), 0.09, 0.6);
                 break;
             case 38: // snare
                 v.Phase += 190.0 / _rate;
-                (wave, decay, level) = (v.Held * 0.7 + Triangle(v.Phase) * 0.3, 0.07, 0.28);
+                (wave, decay, level) = electronic
+                    ? (v.Held * 0.85 + Triangle(v.Phase) * 0.15, 0.11, 0.24)
+                    : (v.Held * 0.7 + Triangle(v.Phase) * 0.3, 0.07, 0.28);
                 break;
             case 45: // tom
                 v.Phase += (90 + 60 * Math.Exp(-t * 18)) / _rate;

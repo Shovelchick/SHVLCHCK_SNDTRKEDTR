@@ -21,6 +21,9 @@ internal sealed class EditorGame : Xna.Game
 
     private readonly EditorModel _model;
     private string _name = "my-theme";
+    private string _soundFont = "";
+    private int _tab, _wantedTab = -1;
+    private Xna.Color[]? _playTab;
     private float _health = 1;
     private bool _enemies;
     private readonly string? _smokeScreenshot;
@@ -40,7 +43,7 @@ internal sealed class EditorGame : Xna.Game
         _model = new EditorModel(
             scratch ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SHVLCHCK Soundtrack Engine"),
             scratch ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SHVLCHCK", "SoundtrackEngine"));
-        _ = new Xna.GraphicsDeviceManager(this) { PreferredBackBufferWidth = 1100, PreferredBackBufferHeight = 760 };
+        _ = new Xna.GraphicsDeviceManager(this) { PreferredBackBufferWidth = 1100, PreferredBackBufferHeight = 820 };
         Window.Title = "SHVLCHCK Soundtrack Engine";
         Window.AllowUserResizing = true;
         IsMouseVisible = true;
@@ -86,7 +89,10 @@ internal sealed class EditorGame : Xna.Game
         _renderer.Render(ImGui.GetDrawData(), width, height);
 
         _frame++;
-        if (_smokeScreenshot is not null && _frame == 280) FinishSmokeRun(width, height);
+        if (_smokeScreenshot is not null && _frame == 280) _playTab = Capture(width, height);
+        if (_smokeScreenshot is not null && _frame == 281) _wantedTab = 1;
+        if (_smokeScreenshot is not null && _frame == 284) _wantedTab = -1;
+        if (_smokeScreenshot is not null && _frame == 310) FinishSmokeRun(width, height);
         base.Draw(gameTime);
     }
 
@@ -128,6 +134,11 @@ internal sealed class EditorGame : Xna.Game
         ImGui.SetNextWindowSize(new Vector2(width, height));
         ImGui.Begin("editor", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove);
         ProjectBar();
+        SoundBar();
+        if (ImGui.BeginTabBar("tabs"))
+        {
+            if (Tab("Play", 0))
+            {
         if (ImGui.BeginTable("columns", 2, ImGuiTableFlags.SizingStretchSame))
         {
             ImGui.TableNextColumn();
@@ -135,6 +146,15 @@ internal sealed class EditorGame : Xna.Game
             ImGui.TableNextColumn();
             StatePanel(status);
             ImGui.EndTable();
+        }
+                ImGui.EndTabItem();
+            }
+            if (Tab("Sound and mixer", 1))
+            {
+                MixerPanel();
+                ImGui.EndTabItem();
+            }
+            ImGui.EndTabBar();
         }
 
         ImGui.Spacing();
@@ -145,6 +165,117 @@ internal sealed class EditorGame : Xna.Game
         ImGui.TextDisabled("Ownership");
         ImGui.TextWrapped(Ownership.Notice);
         ImGui.End();
+    }
+
+    private bool Tab(string label, int index)
+    {
+        // The flag is only set for the unattended check, which shows the second tab.
+        var flags = _wantedTab == index ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+        var open = ImGui.BeginTabItem(label, flags);
+        if (open) _tab = index;
+        return open;
+    }
+
+    private void SoundBar()
+    {
+        var project = _model.Project;
+        ImGui.SetNextItemWidth(220);
+        if (ImGui.BeginCombo("Preset", "Choose..."))
+        {
+            foreach (var preset in Catalog.Presets)
+                if (ImGui.Selectable(preset.Name))
+                {
+                    _seed = (int)preset.Seed;
+                    _model.UsePreset(preset);
+                }
+            ImGui.EndCombo();
+        }
+
+        ImGui.SameLine(0, 30);
+        ImGui.SetNextItemWidth(220);
+        if (ImGui.BeginCombo("Genre", project.Song.Genre))
+        {
+            foreach (var genre in Catalog.Genres)
+                if (ImGui.Selectable(genre.Name, genre.Name == project.Song.Genre)) _model.SetGenre(genre.Name);
+            ImGui.EndCombo();
+        }
+
+        ImGui.SameLine(0, 30);
+        ImGui.SetNextItemWidth(220);
+        if (ImGui.BeginCombo("Style", project.Style))
+        {
+            foreach (var style in Catalog.Styles)
+                if (ImGui.Selectable(style.Name, style.Name == project.Style)) _model.SetStyle(style.Name);
+            ImGui.EndCombo();
+        }
+        if (Catalog.FindStyle(project.Style).Sampled && project.SoundFont is null)
+            ImGui.TextWrapped("Realistic needs a SoundFont (.sf2). Load one under Sound and mixer; until then a simple synth plays.");
+    }
+
+    private void MixerPanel()
+    {
+        var mix = _model.Project.Mix;
+        var sampled = Catalog.FindStyle(_model.Project.Style).Sampled && _model.Project.SoundFont is not null;
+        if (ImGui.BeginTable("mixer", 7, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg))
+        {
+            foreach (var heading in (string[])["Part", "Volume", "Pan", "Reverb", "Echo"])
+                ImGui.TableSetupColumn(heading, ImGuiTableColumnFlags.WidthStretch, 3);
+            ImGui.TableSetupColumn("Mute", ImGuiTableColumnFlags.WidthStretch, 1);
+            ImGui.TableSetupColumn("Solo", ImGuiTableColumnFlags.WidthStretch, 1);
+            ImGui.TableHeadersRow();
+            foreach (var role in Enum.GetValues<Role>())
+            {
+                var channel = mix[role];
+                var next = channel;
+                ImGui.PushID((int)role);
+                ImGui.TableNextColumn();
+                ImGui.Text(role.ToString());
+
+                float volume = channel.Volume, pan = channel.Pan, reverb = channel.Reverb, echo = channel.Echo;
+                bool mute = channel.Mute, solo = channel.Solo;
+                if (Cell("##volume", ref volume, 0, 1.5f)) next = next with { Volume = volume };
+                if (Cell("##pan", ref pan, -1, 1)) next = next with { Pan = pan };
+                if (Cell("##reverb", ref reverb, 0, 1)) next = next with { Reverb = reverb };
+                ImGui.BeginDisabled(sampled);
+                if (Cell("##echo", ref echo, 0, 1)) next = next with { Echo = echo };
+                ImGui.EndDisabled();
+                ImGui.TableNextColumn();
+                if (ImGui.Checkbox("##mute", ref mute)) next = next with { Mute = mute };
+                ImGui.TableNextColumn();
+                if (ImGui.Checkbox("##solo", ref solo)) next = next with { Solo = solo };
+                ImGui.PopID();
+                if (next != channel) _model.SetMix(_model.Project.Mix.With(role, next));
+            }
+            ImGui.EndTable();
+        }
+
+        mix = _model.Project.Mix;
+        ImGui.SeparatorText("Shared effects");
+        float room = mix.RoomSize, beats = mix.EchoBeats, feedback = mix.EchoFeedback;
+        ImGui.SetNextItemWidth(320);
+        if (ImGui.SliderFloat("Reverb room size", ref room, 0, 1, "%.2f")) _model.SetMix(mix with { RoomSize = room });
+        ImGui.BeginDisabled(sampled);
+        ImGui.SetNextItemWidth(320);
+        if (ImGui.SliderFloat("Echo time", ref beats, 0.25f, 2, "%.2f beats")) _model.SetMix(mix with { EchoBeats = beats });
+        ImGui.SetNextItemWidth(320);
+        if (ImGui.SliderFloat("Echo repeats", ref feedback, 0, 0.8f, "%.2f")) _model.SetMix(mix with { EchoFeedback = feedback });
+        ImGui.EndDisabled();
+
+        ImGui.SeparatorText("SoundFont for the Realistic style");
+        ImGui.SetNextItemWidth(640);
+        ImGui.InputText("##soundfont", ref _soundFont, 500);
+        ImGui.SameLine();
+        if (ImGui.Button("Load")) _model.SetSoundFont(_soundFont.Trim().Trim('"'));
+        ImGui.TextWrapped(_model.Project.SoundFont is { } path
+            ? $"Using {path}"
+            : "Paste the full path of a .sf2 file. None is included, and each has its own license.");
+    }
+
+    private static bool Cell(string id, ref float value, float min, float max)
+    {
+        ImGui.TableNextColumn();
+        ImGui.SetNextItemWidth(-1);
+        return ImGui.SliderFloat(id, ref value, min, max, "%.2f");
     }
 
     private void Shortcuts()
@@ -296,19 +427,27 @@ internal sealed class EditorGame : Xna.Game
         }
     }
 
-    private void FinishSmokeRun(int width, int height)
+    private Xna.Color[] Capture(int width, int height)
     {
         var pixels = new Xna.Color[width * height];
         GraphicsDevice.GetBackBufferData(pixels);
-        using (var image = new Microsoft.Xna.Framework.Graphics.Texture2D(GraphicsDevice, width, height))
-        {
-            image.SetData(pixels);
-            using var file = File.Create(_smokeScreenshot!);
-            image.SaveAsPng(file, width, height);
-        }
+        return pixels;
+    }
 
+    private void Save(Xna.Color[] pixels, string path, int width, int height)
+    {
+        using var image = new Microsoft.Xna.Framework.Graphics.Texture2D(GraphicsDevice, width, height);
+        image.SetData(pixels);
+        using var file = File.Create(path);
+        image.SaveAsPng(file, width, height);
+    }
+
+    private void FinishSmokeRun(int width, int height)
+    {
+        Save(_playTab!, _smokeScreenshot!, width, height);
+        Save(Capture(width, height), Path.ChangeExtension(_smokeScreenshot!, ".mixer.png"), width, height);
         var status = _model.Player.Status;
-        Console.WriteLine($"state={status.State} playing={status.Playing} section={status.Section} bar={status.Bar} " +
+        Console.WriteLine($"state={status.State} playing={status.Playing} section={status.Section} bar={status.Bar} tab={_tab} " +
             $"fallback={_output?.FallbackReason ?? "none"} error={_output?.Error?.Message ?? "none"}");
         Exit();
     }

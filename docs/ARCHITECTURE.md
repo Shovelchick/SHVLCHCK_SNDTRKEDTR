@@ -1,6 +1,6 @@
 # SHVLCHCK Soundtrack Engine: architecture and phased plan
 
-Status: phases 0 to 2 done, 2026-12-16. See the [phase 0 results](PHASE0-RESULTS.md). The game API below is an early sketch; the README shows the current one.
+Status: phases 0 to 3 done, 2026-12-16. Left out of phase 3: single-sample and SFZ import, a look-ahead limiter and LUFS normalization. See the [phase 0 results](PHASE0-RESULTS.md). The game API below is an early sketch; the README shows the current one.
 
 ## 1. Goal and scope
 

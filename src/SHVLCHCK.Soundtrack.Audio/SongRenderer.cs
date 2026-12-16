@@ -1,4 +1,6 @@
 using NAudio.Dsp;
+using NAudio.Effects;
+using NAudio.Wave;
 using SHVLCHCK.Soundtrack.Core;
 
 namespace SHVLCHCK.Soundtrack.Audio;
@@ -14,13 +16,17 @@ public sealed class SongRenderer
     public const float OpenCutoff = 16_000;
 
     private static readonly int RoleCount = Enum.GetValues<Role>().Length;
-    private const int ChunkFrames = 64;
+    internal const int ChunkFrames = 64;
     private const double Slack = 1e-6;
 
-    private readonly ChipInstrument[] _instruments;
+    private readonly IBand _band;
+    private readonly ReverbEffect _reverb = new() { Mix = 1 };
+    private readonly DelayEffect _echo = new() { Mix = 1 };
     private readonly float[] _gains, _targets;
     private readonly int[][] _sounding;
-    private readonly float[] _scratch = new float[ChunkFrames * 2];
+    private readonly float[] _reverbSend = new float[ChunkFrames * 2];
+    private readonly float[] _echoSend = new float[ChunkFrames * 2];
+    private Mix _mix;
     private readonly BiQuadFilter _leftFilter = BiQuadFilter.LowPassFilter(SampleRate, OpenCutoff, 0.707f);
     private readonly BiQuadFilter _rightFilter = BiQuadFilter.LowPassFilter(SampleRate, OpenCutoff, 0.707f);
 
@@ -31,9 +37,16 @@ public sealed class SongRenderer
     private double _tick;
     private float _cutoff = OpenCutoff, _cutoffTarget = OpenCutoff;
 
-    public SongRenderer(CompiledSong song)
+    public SongRenderer(CompiledSong song, Sound? sound = null)
     {
-        _instruments = [.. Enum.GetValues<Role>().Select(r => new ChipInstrument(r, SampleRate))];
+        sound ??= Sound.Default;
+        _mix = sound.Mix;
+        _band = sound.Sampled ? new SoundFontBand(sound.Bank!, _mix) : new SynthBand(sound.Style, _mix);
+        _band.SetPrograms(song.Genre);
+        var format = WaveFormat.CreateIeeeFloatWaveFormat(SampleRate, 2);
+        _reverb.Configure(format);
+        _echo.Configure(format);
+        SetMix(_mix, immediate: true);
         _gains = new float[RoleCount];
         _targets = new float[RoleCount];
         _sounding = [.. Enumerable.Range(0, RoleCount).Select(_ => new int[128])];
@@ -69,7 +82,16 @@ public sealed class SongRenderer
     public float Gain(Role role) => _gains[(int)role];
 
     // For tests: a note whose release was lost would show up here.
-    internal int HeldVoices => _instruments.Sum(i => i.HeldVoices);
+    internal int HeldVoices => _band.HeldVoices;
+
+    /// <summary>Changes the mixer while playing.</summary>
+    public void SetMix(Mix mix, bool immediate = false)
+    {
+        _mix = mix;
+        _band.SetMix(mix, immediate);
+        _reverb.RoomSize = Math.Clamp(mix.RoomSize, 0, 1);
+        _echo.Feedback = Math.Clamp(mix.EchoFeedback, 0, 0.9f);
+    }
 
     /// <summary>Fades a layer towards <paramref name="gain"/> over about a quarter of a second.</summary>
     public void SetLayer(Role role, float gain, bool immediate = false)
@@ -90,6 +112,7 @@ public sealed class SongRenderer
     {
         _song = song;
         Bpm = song.Bpm;
+        _band.SetPrograms(song.Genre);
         Finished = false;
         Enter(SectionKind.Intro);
         _nextBeat = 0;
@@ -104,7 +127,7 @@ public sealed class SongRenderer
 
     private void Enter(SectionKind kind)
     {
-        foreach (var instrument in _instruments) instrument.AllSoundOff();
+        _band.AllSoundOff();
         Kind = kind;
         _part = _song[kind];
         _tick = 0;
@@ -141,7 +164,7 @@ public sealed class SongRenderer
                 count = Math.Min(count, FramesUntil(boundary));
             }
 
-            Mix(buffer.Slice(done * 2, count * 2));
+            MixDown(buffer.Slice(done * 2, count * 2));
             if (!Finished) _tick += count * TicksPerFrame;
             done += count;
         }
@@ -196,29 +219,23 @@ public sealed class SongRenderer
             _sounding[role][e.Pitch] = pitched ? Math.Clamp(e.Pitch + 12 * Octave, 0, 127) : e.Pitch;
         }
         midi.NoteNumber = _sounding[role][e.Pitch];
-        _instruments[role].ProcessMidiEvent(midi);
+        _band.Send(e.Role, midi);
     }
 
-    private void Mix(Span<float> output)
+    private void MixDown(Span<float> output)
     {
         output.Clear();
         var frames = output.Length / 2;
-        var scratch = _scratch.AsSpan(0, output.Length);
-        const float FadePerFrame = 1f / (0.25f * SampleRate);
+        var reverb = _reverbSend.AsSpan(0, output.Length);
+        var echo = _echoSend.AsSpan(0, output.Length);
+        reverb.Clear();
+        echo.Clear();
+        _band.Render(output, reverb, echo, _gains, _targets);
 
-        for (var role = 0; role < _instruments.Length; role++)
-        {
-            _instruments[role].Read(scratch);
-            var gain = _gains[role];
-            var target = _targets[role];
-            for (var i = 0; i < frames; i++)
-            {
-                gain += Math.Clamp(target - gain, -FadePerFrame, FadePerFrame);
-                output[2 * i] += scratch[2 * i] * gain;
-                output[2 * i + 1] += scratch[2 * i + 1] * gain;
-            }
-            _gains[role] = gain;
-        }
+        _echo.DelayMs = (float)(Math.Clamp(_mix.EchoBeats, 0.125f, 2) * 60_000 / Bpm);
+        _echo.Process(echo);
+        _reverb.Process(reverb);
+        for (var i = 0; i < output.Length; i++) output[i] += reverb[i] + echo[i];
 
         if (_cutoff != _cutoffTarget)
         {

@@ -10,7 +10,7 @@ public class SoundtrackPlayerTests
     private static SoundtrackPlayer Playing()
     {
         var player = new SoundtrackPlayer();
-        player.Play(AdventureComposer.Compose(5));
+        player.Play(Composer.Compose(5));
         player.SetTempo(120);
         return player;
     }

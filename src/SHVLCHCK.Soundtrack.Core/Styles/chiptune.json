@@ -1,0 +1,10 @@
+{
+  "name": "Chiptune", "drumKit": "Chip",
+  "bass": { "wave": "Triangle", "level": 0.34 },
+  "harmony": { "wave": "Pulse", "duty": 0.25, "level": 0.09 },
+  "melody": { "wave": "Pulse", "duty": 0.5, "level": 0.16 },
+  "mix": {
+    "drums": {}, "bass": {}, "harmony": { "pan": -0.35 }, "melody": { "pan": 0.15 }, "percussion": { "pan": 0.35 },
+    "roomSize": 0.5, "echoBeats": 0.75, "echoFeedback": 0.3
+  }
+}

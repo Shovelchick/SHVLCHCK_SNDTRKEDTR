@@ -31,7 +31,7 @@ public sealed class WavExporterTests : IDisposable
     [InlineData(99)]
     public void LoopFileMatchesLaterPassesOfLivePlayback(int seed)
     {
-        var song = AdventureComposer.Compose((ulong)seed);
+        var song = Composer.Compose((ulong)seed);
         var export = WavExporter.Export(song, GameState.Combat, _folder, "theme", bpm: 120);
         const int Intro = 2 * 96_000, Loop = 16 * 96_000;
 
@@ -49,7 +49,7 @@ public sealed class WavExporterTests : IDisposable
     [Fact]
     public void FullFileCarriesLoopPointsAndTheOwnershipNotice()
     {
-        var export = WavExporter.Export(AdventureComposer.Compose(1), GameState.Exploration, _folder, "theme", bpm: 120);
+        var export = WavExporter.Export(Composer.Compose(1), GameState.Exploration, _folder, "theme", bpm: 120);
         const int Intro = 2 * 96_000, Loop = 16 * 96_000;
 
         Assert.Equal((Intro + 2 * Loop) * 2, Samples(export.FullPath).Length);
