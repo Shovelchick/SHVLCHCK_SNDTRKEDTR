@@ -41,6 +41,7 @@ internal sealed partial class EditorGame : Xna.Game
     /// <param name="smokeScreenshot">
     /// When given, the editor plays, clicks Combat by itself, saves a screenshot to this path and exits.
     /// </param>
+    /// <param name="look">The saved appearance, or null to read it from the settings file.</param>
     public EditorGame(string? smokeScreenshot = null, EditorSettings? look = null)
     {
         _smokeScreenshot = smokeScreenshot;

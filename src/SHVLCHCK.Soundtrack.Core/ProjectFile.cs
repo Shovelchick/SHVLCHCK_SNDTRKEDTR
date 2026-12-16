@@ -11,6 +11,11 @@ public sealed record Project(
     Song Song, int Tempo, int Octave, string Style, Mix Mix, string? SoundFont = null,
     Mood Mood = default, Remix Remix = Remix.None, Locks Locks = default)
 {
+    /// <summary>Starts a project from a seed.</summary>
+    /// <param name="seed">Chooses the song.</param>
+    /// <param name="genre">The name of a genre.</param>
+    /// <param name="style">The name of a style.</param>
+    /// <returns>The project, with the style's mixer.</returns>
     public static Project FromSeed(ulong seed, string genre = "Adventure", string style = "Chiptune")
     {
         var song = Composer.Compose(seed, genre);
@@ -21,14 +26,22 @@ public sealed record Project(
 /// <summary>Reads and writes <c>.shvlproj</c> files: a zip holding <c>project.json</c>.</summary>
 public static class ProjectFile
 {
+    /// <summary>The file layout this version writes.</summary>
     public const int SchemaVersion = 3;
+    /// <summary>The file extension, with its dot.</summary>
     public const string Extension = ".shvlproj";
     private const string EntryName = "project.json";
 
 
     /// <summary>Writes to a temporary file first, so a crash cannot leave half a project behind.</summary>
+    /// <param name="path">Where to write.</param>
+    /// <param name="project">What to write.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="project"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
     public static void Save(string path, Project project)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(project);
         var root = new JsonObject
         {
             ["schemaVersion"] = SchemaVersion,
@@ -44,9 +57,13 @@ public static class ProjectFile
         File.Move(temporary, path, overwrite: true);
     }
 
+    /// <param name="path">The file to read.</param>
+    /// <returns>The project.</returns>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
     /// <exception cref="InvalidDataException">The file is not a project this version can read.</exception>
     public static Project Load(string path)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
         try
         {
             using var zip = ZipFile.OpenRead(path);

@@ -14,9 +14,13 @@ public sealed record Genre(
     int BassProgram, int HarmonyProgram, int MelodyProgram)
 {
     /// <summary>Reads a genre from JSON.</summary>
+    /// <param name="json">The genre file's text.</param>
+    /// <returns>The genre.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="json"/> is null.</exception>
     /// <exception cref="InvalidDataException">The genre is incomplete or cannot be composed from.</exception>
     public static Genre Parse(string json)
     {
+        ArgumentNullException.ThrowIfNull(json);
         var genre = Catalog.Read(json, CoreJson.Default.Genre);
         var usable = genre.Modes.Length > 0 && genre.TempoMin > 0 && genre.TempoSteps > 0
             && genre.Modes.All(m => genre.Progressions.TryGetValue(m, out var p) && p.Length >= 2
@@ -27,9 +31,28 @@ public sealed record Genre(
     }
 }
 
-public enum Wave { Pulse, Triangle, Saw }
+/// <summary>The shape of a synth voice's oscillator.</summary>
+public enum Wave
+{
+    /// <summary>A pulse wave, with its width set by the patch's duty.</summary>
+    Pulse,
 
-public enum DrumKit { Chip, Electronic }
+    /// <summary>A triangle wave.</summary>
+    Triangle,
+
+    /// <summary>A sawtooth wave.</summary>
+    Saw,
+}
+
+/// <summary>The set of drum sounds a style uses.</summary>
+public enum DrumKit
+{
+    /// <summary>Noise and pulse drums in the manner of an old sound chip.</summary>
+    Chip,
+
+    /// <summary>Synthesised drum machine sounds.</summary>
+    Electronic,
+}
 
 /// <summary>A synth voice. Times are in seconds, detune in cents and cutoff in hertz (0 is open).</summary>
 public sealed record Patch(
@@ -37,6 +60,12 @@ public sealed record Patch(
     float Release = 0.03f, float Detune = 0, float Cutoff = 0, float Drive = 0, float Chorus = 0);
 
 /// <summary>How it sounds: the instruments and the mixer settings they start with.</summary>
+/// <param name="Name">The style's name, as presets refer to it.</param>
+/// <param name="DrumKit">The drum sounds.</param>
+/// <param name="Bass">The bass voice.</param>
+/// <param name="Harmony">The chord voice.</param>
+/// <param name="Melody">The lead voice.</param>
+/// <param name="Mix">The mixer settings a new project starts with.</param>
 /// <param name="Sampled">Plays through a SoundFont the user supplies instead of the synth.</param>
 public sealed record Style(
     string Name, DrumKit DrumKit, Patch Bass, Patch Harmony, Patch Melody, Mix Mix, bool Sampled = false);
@@ -48,13 +77,15 @@ public sealed record Preset(
 /// <summary>The genres, styles and presets that ship with the engine.</summary>
 public static class Catalog
 {
-
+    /// <summary>The genres that ship with the engine.</summary>
     public static IReadOnlyList<Genre> Genres { get; } =
         [.. new[] { "adventure", "classical", "rock", "pop" }.Select(n => Genre.Parse(Embedded($"Genres.{n}")))];
 
+    /// <summary>The styles that ship with the engine.</summary>
     public static IReadOnlyList<Style> Styles { get; } =
         [.. new[] { "chiptune", "electronic", "realistic" }.Select(n => Read(Embedded($"Styles.{n}"), CoreJson.Default.Style))];
 
+    /// <summary>The presets that ship with the engine.</summary>
     public static IReadOnlyList<Preset> Presets { get; } =
     [
         new("Overworld", "Adventure", "Chiptune", 1),

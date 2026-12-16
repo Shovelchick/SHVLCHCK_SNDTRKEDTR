@@ -8,7 +8,20 @@ namespace SHVLCHCK.Soundtrack.Runtime;
 /// <summary>
 /// When a change takes effect: at once, or on the next beat, bar or four bar phrase.
 /// </summary>
-public enum Quantize { Immediate, Beat, Bar, Phrase }
+public enum Quantize
+{
+    /// <summary>At once.</summary>
+    Immediate,
+
+    /// <summary>On the next beat.</summary>
+    Beat,
+
+    /// <summary>On the next bar.</summary>
+    Bar,
+
+    /// <summary>On the next four bar phrase.</summary>
+    Phrase,
+}
 
 /// <summary>A snapshot of playback for display. It runs ahead of what is heard by the output latency.</summary>
 public sealed record PlayerStatus(
@@ -72,6 +85,8 @@ public sealed class SoundtrackPlayer
     private int _offset;
     private bool _endedSent;
 
+    /// <summary>Creates a player that is not yet playing.</summary>
+    /// <param name="initialState">The state to start in, or null for <see cref="GameState.Exploration"/>.</param>
     public SoundtrackPlayer(GameState? initialState = null)
     {
         _state = initialState ?? GameState.Exploration;
@@ -109,6 +124,7 @@ public sealed class SoundtrackPlayer
     public void Play(Song song, Quantize when = Quantize.Bar, double fadeSeconds = 2, double? bpm = null,
         Sound? sound = null)
     {
+        ArgumentNullException.ThrowIfNull(song);
         sound ??= Sound.Default;
         var compiled = new CompiledSong(song);
         var music = new SongRenderer(compiled, sound);
@@ -126,6 +142,7 @@ public sealed class SoundtrackPlayer
     /// </summary>
     public void Revise(Song song, Quantize when = Quantize.Bar, float cutoff = SongRenderer.OpenCutoff)
     {
+        ArgumentNullException.ThrowIfNull(song);
         var compiled = new CompiledSong(song);
         _commands.Enqueue(new ReviseCommand(compiled, WriteStingers(song, compiled.Genre), cutoff, when));
     }
@@ -147,8 +164,11 @@ public sealed class SoundtrackPlayer
         _commands.Enqueue(new SectionCommand(section, when));
 
     /// <summary>Changes the game state, by default on the next bar.</summary>
-    public void SetState(GameState state, Quantize when = Quantize.Bar) =>
+    public void SetState(GameState state, Quantize when = Quantize.Bar)
+    {
+        ArgumentNullException.ThrowIfNull(state);
         _commands.Enqueue(new StateCommand(state, when));
+    }
 
     /// <summary>Plays a short cue over the music, in its key and tempo, and dips the music under it.</summary>
     public void Stinger(StingerKind kind, Quantize when = Quantize.Beat) =>
@@ -164,10 +184,16 @@ public sealed class SoundtrackPlayer
     /// <summary>Changes the tempo of the playing song.</summary>
     public void SetTempo(double bpm) => _commands.Enqueue(new TempoCommand(Math.Clamp(bpm, 40, 240)));
 
+    /// <summary>Shifts the playing song up or down by octaves.</summary>
+    /// <param name="octaves">From -2 to 2.</param>
     public void SetOctave(int octaves) => _commands.Enqueue(new OctaveCommand(Math.Clamp(octaves, -2, 2)));
 
     /// <summary>Changes the mixer of the playing song. A new <see cref="Play"/> brings its own.</summary>
-    public void SetMix(Mix mix) => _commands.Enqueue(new MixCommand(mix));
+    public void SetMix(Mix mix)
+    {
+        ArgumentNullException.ThrowIfNull(mix);
+        _commands.Enqueue(new MixCommand(mix));
+    }
 
     /// <summary>Call once per game frame to receive events.</summary>
     public void Update()

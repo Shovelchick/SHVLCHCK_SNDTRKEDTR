@@ -13,15 +13,29 @@ public sealed record PackManifest(
     Dictionary<string, string> States, Dictionary<string, string> Stems,
     Dictionary<string, string> Stingers, string Outro, string Midi, string Notice)
 {
+    /// <summary>The manifest version this release reads and writes.</summary>
     public const int CurrentVersion = 1;
+    /// <summary>The manifest's file name within a pack folder.</summary>
     public const string FileName = "manifest.json";
 
-    public void Save(string folder) => File.WriteAllText(
-        Path.Combine(folder, FileName), JsonSerializer.Serialize(this, PackJson.Default.PackManifest));
+    /// <summary>Writes the manifest into a pack folder.</summary>
+    /// <param name="folder">The pack folder, which must exist.</param>
+    /// <exception cref="ArgumentException"><paramref name="folder"/> is empty.</exception>
+    public void Save(string folder)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        File.WriteAllText(
+            Path.Combine(folder, FileName), JsonSerializer.Serialize(this, PackJson.Default.PackManifest));
+    }
 
+    /// <summary>Reads the manifest of a pack folder.</summary>
+    /// <param name="folder">The pack folder.</param>
+    /// <returns>The manifest.</returns>
+    /// <exception cref="ArgumentException"><paramref name="folder"/> is empty.</exception>
     /// <exception cref="InvalidDataException">The folder holds no pack this version can read.</exception>
     public static PackManifest Load(string folder)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         try
         {
             var manifest = JsonSerializer.Deserialize(

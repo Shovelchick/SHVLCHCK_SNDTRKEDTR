@@ -2,7 +2,15 @@ using OggVorbisEncoder;
 
 namespace SHVLCHCK.Soundtrack.Export;
 
-public enum AudioFormat { Wav, Ogg }
+/// <summary>The audio file formats the engine can write.</summary>
+public enum AudioFormat
+{
+    /// <summary>16-bit PCM WAV.</summary>
+    Wav,
+
+    /// <summary>Ogg Vorbis.</summary>
+    Ogg,
+}
 
 /// <summary>Writes interleaved stereo samples as WAV or Ogg Vorbis, with loop points where given.</summary>
 public static class AudioFile
@@ -10,12 +18,25 @@ public static class AudioFile
     private const int Block = 512;
     private const int Priming = 1024;
 
+    /// <summary>The file extension of a format.</summary>
+    /// <param name="format">The format.</param>
+    /// <returns>The extension, with its dot.</returns>
     public static string Extension(AudioFormat format) => format == AudioFormat.Wav ? ".wav" : ".ogg";
 
+    /// <summary>Writes a file.</summary>
+    /// <param name="path">Where to write.</param>
+    /// <param name="format">Which format.</param>
+    /// <param name="samples">Interleaved stereo samples.</param>
+    /// <param name="sampleRate">Frames per second.</param>
+    /// <param name="comment">Text stored in the file.</param>
     /// <param name="loop">First frame of the loop, and the frame after its last.</param>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="comment"/> is null.</exception>
     public static void Write(string path, AudioFormat format, ReadOnlySpan<float> samples, int sampleRate,
         string comment, (int Start, int End)? loop = null)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(comment);
         if (format == AudioFormat.Wav) WavFile.Write(path, samples, sampleRate, comment, loop);
         else WriteOgg(path, samples, sampleRate, comment, loop);
     }

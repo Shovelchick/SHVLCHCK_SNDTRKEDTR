@@ -12,9 +12,22 @@ public static class GamePack
 {
     private const double Tail = 1.5; // seconds left after a one shot, for releases and echoes
 
+    /// <summary>Writes a pack into a folder, which is created if needed.</summary>
+    /// <param name="song">The theme to export.</param>
+    /// <param name="folder">Where to write.</param>
+    /// <param name="format">The audio format of every file.</param>
+    /// <param name="bpm">The tempo, or null for the song's own.</param>
+    /// <param name="octave">Octaves to shift the music by.</param>
+    /// <param name="sound">The instruments, or null for the synth.</param>
+    /// <param name="states">The states to mix, or null for exploration, combat and low health.</param>
+    /// <returns>The manifest, which is also saved in the folder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="song"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="folder"/> is empty.</exception>
     public static PackManifest Export(Song song, string folder, AudioFormat format = AudioFormat.Wav,
         double? bpm = null, int octave = 0, Sound? sound = null, IReadOnlyList<GameState>? states = null)
     {
+        ArgumentNullException.ThrowIfNull(song);
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         sound ??= Sound.Default;
         states ??= [GameState.Exploration, GameState.Combat, GameState.LowHealth];
         var tempo = bpm ?? song.Bpm;

@@ -17,6 +17,8 @@ public static class WavExporter
     public static (float[] Samples, int IntroFrames) Render(Song song, GameState state,
         double? bpm = null, int octave = 0, Sound? sound = null)
     {
+        ArgumentNullException.ThrowIfNull(song);
+        ArgumentNullException.ThrowIfNull(state);
         var renderer = new SongRenderer(new CompiledSong(song), sound) { Octave = octave };
         if (bpm is { } tempo) renderer.Bpm = tempo;
         foreach (var role in Enum.GetValues<Role>())
@@ -40,6 +42,8 @@ public static class WavExporter
     public static WavExport Export(Song song, GameState state, string directory, string name,
         double? bpm = null, int octave = 0, Sound? sound = null)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
         var (samples, intro) = Render(song, state, bpm, octave, sound);
         var loop = (samples.Length / 2 - intro) / 2;
         var second = samples.AsSpan((intro + loop) * 2, loop * 2);

@@ -1,13 +1,29 @@
 namespace SHVLCHCK.Soundtrack.Core;
 
 /// <summary>Short one-shot cues.</summary>
-public enum StingerKind { Victory, LevelUp, GameOver }
+public enum StingerKind
+{
+    /// <summary>A bright rising figure for winning.</summary>
+    Victory,
+
+    /// <summary>A short upward run for gaining a level.</summary>
+    LevelUp,
+
+    /// <summary>A falling figure for losing.</summary>
+    GameOver,
+}
 
 /// <summary>
 /// Writes stingers in a given key. Each starts on the chord that is sounding and ends on the home chord.
 /// </summary>
 public static class Stingers
 {
+    /// <summary>Writes one stinger.</summary>
+    /// <param name="kind">Which cue.</param>
+    /// <param name="tonic">The pitch class of the key, 0 to 11.</param>
+    /// <param name="mode">The scale.</param>
+    /// <param name="chord">The scale degree of the chord it starts on.</param>
+    /// <returns>The stinger as a one-section song.</returns>
     public static Section Write(StingerKind kind, int tonic, Mode mode, int chord)
     {
         const int Step = Music.TicksPerStep;

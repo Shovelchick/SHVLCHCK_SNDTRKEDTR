@@ -22,7 +22,9 @@ internal sealed unsafe class ImGuiRenderer(GraphicsDevice device)
     private byte[] _vertices = [];
     private short[] _indices = [];
 
+    /// <param name="data">What to draw.</param>
     /// <param name="width">Back buffer width in pixels.</param>
+    /// <param name="height">Back buffer height in pixels.</param>
     /// <param name="scale">Pixels per unit of the draw data.</param>
     public void Render(ImDrawDataPtr data, int width, int height, float scale)
     {

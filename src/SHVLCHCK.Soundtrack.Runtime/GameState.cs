@@ -10,8 +10,11 @@ namespace SHVLCHCK.Soundtrack.Runtime;
 /// <param name="Muted">Layers kept silent in this state whatever the intensity.</param>
 public sealed record GameState(string Name, float Intensity, float Cutoff, IReadOnlyList<Role> Muted)
 {
+    /// <summary>Calm play: only the quieter layers.</summary>
     public static GameState Exploration { get; } = new("exploration", 0.4f, SongRenderer.OpenCutoff, []);
+    /// <summary>Fighting: every layer.</summary>
     public static GameState Combat { get; } = new("combat", 1f, SongRenderer.OpenCutoff, []);
+    /// <summary>Danger: a muffled mix with the melody dropped.</summary>
     public static GameState LowHealth { get; } = new("low health", 0.55f, 800, [Role.Melody]);
 
     /// <summary>Whether a layer sounds in this state at the given intensity.</summary>
@@ -25,6 +28,9 @@ public static class Layers
     /// <summary>A layer leaves only this far below where it joined, so it does not flicker.</summary>
     public const float Hysteresis = 0.05f;
 
+    /// <summary>The intensity at which a layer joins.</summary>
+    /// <param name="role">The layer.</param>
+    /// <returns>A value from 0 to 1.</returns>
     public static float Threshold(Role role) => role switch
     {
         Role.Harmony => 0f,
@@ -34,6 +40,11 @@ public static class Layers
         _ => 0.75f,
     };
 
+    /// <summary>Whether a layer sounds at an intensity.</summary>
+    /// <param name="role">The layer.</param>
+    /// <param name="intensity">The current intensity, 0 to 1.</param>
+    /// <param name="wasOn">Whether the layer was sounding, which keeps it on slightly longer.</param>
+    /// <returns>True if the layer sounds.</returns>
     public static bool IsOn(Role role, float intensity, bool wasOn) =>
         intensity >= Threshold(role) - (wasOn ? Hysteresis : 0);
 }

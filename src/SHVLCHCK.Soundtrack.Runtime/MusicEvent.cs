@@ -1,6 +1,23 @@
 namespace SHVLCHCK.Soundtrack.Runtime;
 
-public enum MusicEventKind { Beat, Section, State, Stinger, Ended }
+/// <summary>What a <see cref="MusicEvent"/> reports.</summary>
+public enum MusicEventKind
+{
+    /// <summary>A beat of the music went by.</summary>
+    Beat,
+
+    /// <summary>A section began. The name is the section.</summary>
+    Section,
+
+    /// <summary>A game state took effect. The name is the state.</summary>
+    State,
+
+    /// <summary>A stinger began. The name is the stinger.</summary>
+    Stinger,
+
+    /// <summary>The outro finished and the music stopped.</summary>
+    Ended,
+}
 
 /// <summary>Something that happened in the music.</summary>
 /// <param name="Kind">What happened.</param>

@@ -12,10 +12,26 @@ public static class Composer
     private const int Step = Music.TicksPerStep;
     private const int Kick = 36, Snare = 38, Hat = 42, OpenHat = 46, Tom = 45;
 
-    public static Song Compose(ulong seed, string genre = "Adventure") => Compose(seed, Catalog.FindGenre(genre));
+    /// <summary>Writes a theme from a seed, in a genre that ships with the engine.</summary>
+    /// <param name="seed">The same seed always gives the same song for one <see cref="Version"/>.</param>
+    /// <param name="genre">The name of a genre in the <see cref="Catalog"/>.</param>
+    /// <returns>The song.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="genre"/> is null.</exception>
+    /// <exception cref="InvalidDataException">No genre has that name.</exception>
+    public static Song Compose(ulong seed, string genre = "Adventure")
+    {
+        ArgumentNullException.ThrowIfNull(genre);
+        return Compose(seed, Catalog.FindGenre(genre));
+    }
 
+    /// <summary>Writes a theme from a seed and a genre.</summary>
+    /// <param name="seed">The same seed always gives the same song for one <see cref="Version"/>.</param>
+    /// <param name="genre">What to compose from.</param>
+    /// <returns>The song.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="genre"/> is null.</exception>
     public static Song Compose(ulong seed, Genre genre)
     {
+        ArgumentNullException.ThrowIfNull(genre);
         var setup = new Rng(seed, "setup");
         var tonic = setup.Next(12);
         var mode = genre.Modes[setup.Next(genre.Modes.Length)];
@@ -42,8 +58,14 @@ public static class Composer
     /// Writes the unlocked parts again from another seed. Key, tempo and chords stay, so what is kept
     /// still fits.
     /// </summary>
+    /// <param name="song">The song to vary. It is not altered.</param>
+    /// <param name="seed">Chooses the new notes.</param>
+    /// <param name="locks">Parts and bars to keep as they are.</param>
+    /// <returns>The varied song.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="song"/> is null.</exception>
     public static Song Regenerate(Song song, ulong seed, Locks locks = default)
     {
+        ArgumentNullException.ThrowIfNull(song);
         var genre = Catalog.FindGenre(song.Genre);
         Section Again(SectionKind kind)
         {

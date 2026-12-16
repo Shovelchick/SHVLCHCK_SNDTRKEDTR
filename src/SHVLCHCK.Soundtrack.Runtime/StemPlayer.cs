@@ -49,16 +49,22 @@ public sealed class StemPlayer
     /// <exception cref="InvalidDataException">The pack cannot be played from stems.</exception>
     public static StemPlayer Load(string folder, GameState? initialState = null)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         var manifest = PackManifest.Load(folder);
         if (manifest.SampleRate != SongRenderer.SampleRate)
             throw new InvalidDataException($"Stems must be {SongRenderer.SampleRate} Hz.");
         return new StemPlayer(manifest, folder, initialState ?? GameState.Exploration);
     }
 
+    /// <summary>The state in effect, which a requested change replaces once it takes hold.</summary>
     public GameState State { get; private set; }
 
     /// <summary>Changes state, at once or on the next bar.</summary>
-    public void SetState(GameState state, bool onBar = true) => _pending = new Change(state, onBar);
+    public void SetState(GameState state, bool onBar = true)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        _pending = new Change(state, onBar);
+    }
 
     /// <summary>Overwrites <paramref name="buffer"/> with 48 kHz interleaved stereo. Audio thread only.</summary>
     public void Render(Span<float> buffer)

@@ -9,6 +9,8 @@ public sealed record Mix(
     Channel Drums, Channel Bass, Channel Harmony, Channel Melody, Channel Percussion,
     float RoomSize = 0.5f, float EchoBeats = 0.75f, float EchoFeedback = 0.3f)
 {
+    /// <summary>The strip of one role.</summary>
+    /// <param name="role">The role.</param>
     public Channel this[Role role] => role switch
     {
         Role.Drums => Drums,
@@ -18,14 +20,23 @@ public sealed record Mix(
         _ => Percussion,
     };
 
-    public Mix With(Role role, Channel channel) => role switch
+    /// <summary>A copy with another strip for one role.</summary>
+    /// <param name="role">The role.</param>
+    /// <param name="channel">The new strip.</param>
+    /// <returns>The changed mix.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="channel"/> is null.</exception>
+    public Mix With(Role role, Channel channel)
     {
-        Role.Drums => this with { Drums = channel },
-        Role.Bass => this with { Bass = channel },
-        Role.Harmony => this with { Harmony = channel },
-        Role.Melody => this with { Melody = channel },
-        _ => this with { Percussion = channel },
-    };
+        ArgumentNullException.ThrowIfNull(channel);
+        return role switch
+        {
+            Role.Drums => this with { Drums = channel },
+            Role.Bass => this with { Bass = channel },
+            Role.Harmony => this with { Harmony = channel },
+            Role.Melody => this with { Melody = channel },
+            _ => this with { Percussion = channel },
+        };
+    }
 
     /// <summary>The volume a role is heard at once mute and solo are taken into account.</summary>
     public float Level(Role role)

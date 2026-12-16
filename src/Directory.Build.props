@@ -8,8 +8,6 @@
     <PackageTags>monogame;music;soundtrack;adaptive-music;procedural;game-audio</PackageTags>
     <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- Public members are documented where the name does not say enough. -->
-    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

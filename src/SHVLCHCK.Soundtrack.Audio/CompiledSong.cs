@@ -15,8 +15,12 @@ public sealed class CompiledSong
 
     private readonly Part?[] _parts = new Part?[Enum.GetValues<SectionKind>().Length];
 
+    /// <summary>Compiles all four sections of a song.</summary>
+    /// <param name="song">The song.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="song"/> is null.</exception>
     public CompiledSong(Song song)
     {
+        ArgumentNullException.ThrowIfNull(song);
         Bpm = song.Bpm;
         Genre = Catalog.Genres.FirstOrDefault(g => g.Name == song.Genre) ?? Catalog.Genres[0];
         foreach (var kind in Enum.GetValues<SectionKind>()) _parts[(int)kind] = Compile(song[kind]);
@@ -31,11 +35,21 @@ public sealed class CompiledSong
     }
 
     /// <summary>A single section that plays once and stops, such as a stinger.</summary>
-    public static CompiledSong Once(Section section, int bpm, Genre? genre = null) =>
-        new(section, bpm, genre ?? Catalog.Genres[0]);
+    /// <param name="section">The section.</param>
+    /// <param name="bpm">The tempo.</param>
+    /// <param name="genre">Chooses the sampled instruments, or null for the first genre.</param>
+    /// <returns>The compiled section.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="section"/> is null.</exception>
+    public static CompiledSong Once(Section section, int bpm, Genre? genre = null)
+    {
+        ArgumentNullException.ThrowIfNull(section);
+        return new(section, bpm, genre ?? Catalog.Genres[0]);
+    }
 
+    /// <summary>The tempo the song was written at.</summary>
     public int Bpm { get; }
 
+    /// <summary>True for a single section that plays once, made by <see cref="Once"/>.</summary>
     public bool OneShot { get; }
 
     /// <summary>Chooses the sampled instruments.</summary>

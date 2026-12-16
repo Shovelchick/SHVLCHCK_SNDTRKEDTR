@@ -12,7 +12,9 @@ namespace SHVLCHCK.Soundtrack.Audio;
 /// </summary>
 public sealed class SongRenderer
 {
+    /// <summary>Frames per second of everything rendered.</summary>
     public const int SampleRate = 48_000;
+    /// <summary>The filter cutoff, in hertz, that leaves the sound unfiltered.</summary>
     public const float OpenCutoff = 16_000;
 
     private static readonly int RoleCount = Enum.GetValues<Role>().Length;
@@ -38,8 +40,13 @@ public sealed class SongRenderer
     private float _cutoff = OpenCutoff, _cutoffTarget = OpenCutoff;
     private float _requested = OpenCutoff, _limit = OpenCutoff;
 
+    /// <summary>Creates a renderer positioned at the start of the intro.</summary>
+    /// <param name="song">The song to play. Do not share it with another renderer.</param>
+    /// <param name="sound">The instruments, or null for <see cref="Sound.Default"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="song"/> is null.</exception>
     public SongRenderer(CompiledSong song, Sound? sound = null)
     {
+        ArgumentNullException.ThrowIfNull(song);
         sound ??= Sound.Default;
         _mix = sound.Mix;
         _band = sound.Sampled ? new SoundFontBand(sound.Bank!, _mix) : new SynthBand(sound.Style, _mix);
@@ -60,11 +67,13 @@ public sealed class SongRenderer
         Bpm = song.Bpm;
     }
 
+    /// <summary>The tempo, in beats per minute.</summary>
     public double Bpm { get; set; }
 
     /// <summary>Added to pitched parts, in octaves. Applies to notes that start afterwards.</summary>
     public int Octave { get; set; }
 
+    /// <summary>The section being played.</summary>
     public SectionKind Kind { get; private set; }
 
     /// <summary>True once the last section has played out. Release tails may still be sounding.</summary>
@@ -82,6 +91,9 @@ public sealed class SongRenderer
     /// </summary>
     public Action<int, int>? BeatStarted { get; set; }
 
+    /// <summary>The current volume of a layer.</summary>
+    /// <param name="role">The layer.</param>
+    /// <returns>From 0, silent, to 1, fully in.</returns>
     public float Gain(Role role) => _gains[(int)role];
 
     // For tests: a note whose release was lost would show up here.

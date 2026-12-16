@@ -23,8 +23,12 @@ public sealed class SoundtrackOutput : IDisposable
     private DynamicSoundEffectInstance? _fallback;
     private volatile bool _running = true;
 
+    /// <summary>Starts sending audio to the speakers.</summary>
+    /// <param name="source">Called on the audio thread to fill each block.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
     public SoundtrackOutput(AudioSource source)
     {
+        ArgumentNullException.ThrowIfNull(source);
         _source = source;
 
         using var started = new ManualResetEventSlim();
@@ -65,6 +69,7 @@ public sealed class SoundtrackOutput : IDisposable
         }
     }
 
+    /// <summary>Stops the audio thread and releases the output.</summary>
     public void Dispose()
     {
         _running = false;

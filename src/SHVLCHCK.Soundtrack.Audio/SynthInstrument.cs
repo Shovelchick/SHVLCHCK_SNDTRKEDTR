@@ -28,8 +28,14 @@ public sealed class SynthInstrument : IMidiInstrument
     private readonly float _smoothing;
     private float _filtered;
 
+    /// <summary>Creates a voice bank for one role.</summary>
+    /// <param name="role">The role it plays.</param>
+    /// <param name="style">Supplies the patches and drum kit.</param>
+    /// <param name="sampleRate">Frames per second.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="style"/> is null.</exception>
     public SynthInstrument(Role role, Style style, int sampleRate)
     {
+        ArgumentNullException.ThrowIfNull(style);
         _drums = role is Role.Drums or Role.Percussion;
         _kit = style.DrumKit;
         _patch = role switch { Role.Bass => style.Bass, Role.Harmony => style.Harmony, _ => style.Melody };
@@ -38,12 +44,17 @@ public sealed class SynthInstrument : IMidiInstrument
         WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 2);
     }
 
+    /// <summary>The format of what <see cref="Read"/> produces: 32-bit float stereo.</summary>
     public WaveFormat WaveFormat { get; }
 
     internal int HeldVoices => _voices.Count(v => v is { Active: true, Releasing: false } && !_drums);
 
+    /// <summary>Starts or releases a note. Other events are ignored.</summary>
+    /// <param name="midiEvent">The event.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="midiEvent"/> is null.</exception>
     public void ProcessMidiEvent(MidiEvent midiEvent)
     {
+        ArgumentNullException.ThrowIfNull(midiEvent);
         if (midiEvent is not NoteEvent note) return;
         if (note.CommandCode == MidiCommandCode.NoteOn && note.Velocity > 0) Start(note.NoteNumber, note.Velocity);
         else Release(note.NoteNumber);
@@ -75,6 +86,7 @@ public sealed class SynthInstrument : IMidiInstrument
                 _voices[i].Releasing = true;
     }
 
+    /// <summary>Releases every sounding note.</summary>
     public void AllSoundOff()
     {
         for (var i = 0; i < _voices.Length; i++) _voices[i].Releasing = _voices[i].Active;

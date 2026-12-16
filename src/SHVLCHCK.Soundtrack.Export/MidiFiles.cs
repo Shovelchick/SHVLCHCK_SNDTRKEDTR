@@ -11,8 +11,16 @@ public static class MidiFiles
 {
     private const int Bar = Music.TicksPerBar, MostBars = 256, DrumChannel = 10;
 
+    /// <summary>Writes a song as a MIDI file.</summary>
+    /// <param name="path">Where to write.</param>
+    /// <param name="song">The song.</param>
+    /// <param name="bpm">The tempo, or null for the song's own.</param>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="song"/> is null.</exception>
     public static void Write(string path, Song song, double? bpm = null)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(song);
         var events = new MidiEventCollection(1, Music.TicksPerBeat);
         events.AddTrack();
         events[0].Add(new TempoEvent((int)Math.Round(60_000_000 / (bpm ?? song.Bpm)), 0));
@@ -61,9 +69,13 @@ public static class MidiFiles
     /// Reads a MIDI file as a song in 4/4. Without this engine's markers the whole file becomes the loop,
     /// its first bar the intro and its last bar the outro. Key and chords are estimated from the notes.
     /// </summary>
+    /// <param name="path">The file to read.</param>
+    /// <returns>The song.</returns>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
     /// <exception cref="InvalidDataException">The file cannot be used.</exception>
     public static Song Read(string path)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
         MidiFile file;
         try
         {

@@ -5,9 +5,26 @@ public readonly record struct Mood(float Energy = 0, float Tension = 0, float Br
 
 /// <summary>Variants of a theme that can be combined. Simple and complex cancel each other.</summary>
 [Flags]
-public enum Remix { None = 0, Simple = 1, Complex = 2, Slower = 4, Sadder = 8 }
+public enum Remix
+{
+    /// <summary>No change.</summary>
+    None = 0,
+
+    /// <summary>Fewer notes: only those on the strong beats, held longer.</summary>
+    Simple = 1,
+
+    /// <summary>More notes: busier drums and split long notes.</summary>
+    Complex = 2,
+
+    /// <summary>A slower tempo.</summary>
+    Slower = 4,
+
+    /// <summary>Slower, minor, with a lower melody and a duller tone.</summary>
+    Sadder = 8,
+}
 
 /// <summary>A song as it should be played.</summary>
+/// <param name="Song">The notes, with the changes made.</param>
 /// <param name="TempoScale">Multiply the chosen tempo by this.</param>
 /// <param name="Cutoff">Highest frequency to let through, in hertz.</param>
 public sealed record Arrangement(Song Song, double TempoScale, float Cutoff);
@@ -26,8 +43,15 @@ public static class Arranger
     private const int Step = Music.TicksPerStep, Beat = Music.TicksPerBeat, Bar = Music.TicksPerBar;
     private const int Hat = 42, OpenHat = 46;
 
+    /// <summary>Applies a mood and remix to a song and returns how it should be played.</summary>
+    /// <param name="song">The song to change. It is not altered.</param>
+    /// <param name="mood">How the song should feel.</param>
+    /// <param name="remix">Variants to apply.</param>
+    /// <returns>The changed song with its tempo scale and filter cutoff.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="song"/> is null.</exception>
     public static Arrangement Arrange(Song song, Mood mood = default, Remix remix = Remix.None)
     {
+        ArgumentNullException.ThrowIfNull(song);
         float energy = Math.Clamp(mood.Energy, -1, 1), tension = Math.Clamp(mood.Tension, -1, 1),
             brightness = Math.Clamp(mood.Brightness, -1, 1);
         if (remix.HasFlag(Remix.Simple) && remix.HasFlag(Remix.Complex)) remix &= ~(Remix.Simple | Remix.Complex);
