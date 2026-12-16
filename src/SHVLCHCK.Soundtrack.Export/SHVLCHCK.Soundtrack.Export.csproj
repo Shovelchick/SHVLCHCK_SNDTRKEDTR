@@ -3,6 +3,6 @@
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../SHVLCHCK.Soundtrack.Audio/SHVLCHCK.Soundtrack.Audio.csproj" />
+    <ProjectReference Include="../SHVLCHCK.Soundtrack.Runtime/SHVLCHCK.Soundtrack.Runtime.csproj" />
   </ItemGroup>
 </Project>

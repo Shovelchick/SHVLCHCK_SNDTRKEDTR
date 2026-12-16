@@ -1,0 +1,9 @@
+namespace SHVLCHCK.Soundtrack.Core;
+
+/// <summary>Who owns what the engine makes. Shown in the editor and written into exports.</summary>
+public static class Ownership
+{
+    public const string Notice =
+        "Music you create with SHVLCHCK Soundtrack Engine is yours. The engine's authors claim no rights to it " +
+        "and ask for no royalties or credit. Samples, SoundFonts and MIDI files that you import keep their own licenses.";
+}

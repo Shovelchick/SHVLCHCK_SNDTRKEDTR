@@ -5,8 +5,8 @@ using NAudio.Wave;
 namespace SHVLCHCK.Soundtrack.Audio.Tests;
 
 /// <summary>
-/// Pins down how NAudio's sequencer behaves at a loop seam and under live tempo changes.
-/// The engine depends on these behaviours, so a NAudio upgrade that changes one should fail here.
+/// Records how NAudio's sequencer behaves at a loop seam and under live tempo changes.
+/// Two of these are why the engine has its own <see cref="SongRenderer"/>.
 /// </summary>
 public class NAudioSequencerTests
 {

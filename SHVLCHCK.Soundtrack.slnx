@@ -9,6 +9,11 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SHVLCHCK.Soundtrack.Core.Tests/SHVLCHCK.Soundtrack.Core.Tests.csproj" />
+    <Project Path="tests/SHVLCHCK.Soundtrack.Export.Tests/SHVLCHCK.Soundtrack.Export.Tests.csproj" />
+    <Project Path="tests/SHVLCHCK.Soundtrack.Runtime.Tests/SHVLCHCK.Soundtrack.Runtime.Tests.csproj" />
     <Project Path="tests/SHVLCHCK.Soundtrack.Audio.Tests/SHVLCHCK.Soundtrack.Audio.Tests.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/SampleGame/SampleGame.csproj" />
   </Folder>
 </Solution>

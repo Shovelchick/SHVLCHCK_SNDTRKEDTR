@@ -1,0 +1,84 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using SHVLCHCK.Soundtrack.Core;
+using SHVLCHCK.Soundtrack.MonoGame;
+using SHVLCHCK.Soundtrack.Runtime;
+
+using var game = new SampleGame();
+game.Run();
+
+/// <summary>
+/// The smallest game that uses the runtime. 1 explores, 2 fights, 3 is low health,
+/// Up and Down change intensity, N plays a new theme. The window title shows what is playing.
+/// </summary>
+internal sealed class SampleGame : Game
+{
+    private readonly SoundtrackPlayer _music = new();
+    private SoundtrackOutput? _output;
+    private SpriteBatch _sprites = null!;
+    private Texture2D _pixel = null!;
+    private KeyboardState _previous;
+    private ulong _seed = 1;
+
+    public SampleGame()
+    {
+        _ = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = 640, PreferredBackBufferHeight = 360 };
+        IsMouseVisible = true;
+    }
+
+    protected override void LoadContent()
+    {
+        _sprites = new SpriteBatch(GraphicsDevice);
+        _pixel = new Texture2D(GraphicsDevice, 1, 1);
+        _pixel.SetData([Color.White]);
+        _output = new SoundtrackOutput(_music.Render);
+        _music.Play(AdventureComposer.Compose(_seed));
+    }
+
+    protected override void Update(GameTime gameTime)
+    {
+        var keys = Keyboard.GetState();
+        bool Pressed(Keys key) => keys.IsKeyDown(key) && _previous.IsKeyUp(key);
+
+        if (Pressed(Keys.D1)) _music.SetState(GameState.Exploration);
+        if (Pressed(Keys.D2)) _music.SetState(GameState.Combat);
+        if (Pressed(Keys.D3)) _music.SetState(GameState.LowHealth);
+        if (Pressed(Keys.Up)) _music.SetIntensity(_music.Status.Intensity + 0.1f);
+        if (Pressed(Keys.Down)) _music.SetIntensity(_music.Status.Intensity - 0.1f);
+        if (Pressed(Keys.N)) _music.Play(AdventureComposer.Compose(++_seed));
+        _previous = keys;
+
+        _output?.Update();
+        var status = _music.Status;
+        Window.Title = $"{status.State} | bar {status.Bar} beat {status.Beat} | keys 1 2 3, Up, Down, N";
+        base.Update(gameTime);
+    }
+
+    protected override void Draw(GameTime gameTime)
+    {
+        var status = _music.Status;
+        GraphicsDevice.Clear(status.State switch
+        {
+            "combat" => new Color(70, 20, 20),
+            "low health" => new Color(30, 10, 40),
+            _ => new Color(15, 45, 35),
+        });
+
+        // One column per layer; its height is the layer's current volume.
+        _sprites.Begin();
+        for (var i = 0; i < status.LayerGains.Count; i++)
+        {
+            var height = 12 + (int)(status.LayerGains[i] * 240);
+            _sprites.Draw(_pixel, new Rectangle(70 + i * 105, 310 - height, 80, height), Color.White * 0.8f);
+        }
+        _sprites.End();
+        base.Draw(gameTime);
+    }
+
+    protected override void UnloadContent()
+    {
+        _output?.Dispose();
+        _output = null;
+    }
+}
