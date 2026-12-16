@@ -13,7 +13,7 @@ public enum Quantize { Immediate, Beat, Bar, Phrase }
 /// <summary>A snapshot of playback for display. It runs ahead of what is heard by the output latency.</summary>
 public sealed record PlayerStatus(
     string State, string? PendingState, bool Playing, SectionKind Section, SectionKind? PendingSection,
-    int Bar, int Beat, float Intensity, IReadOnlyList<float> LayerGains);
+    int Bar, int Beat, double Position, float Intensity, IReadOnlyList<float> LayerGains);
 
 /// <summary>
 /// The adaptive music player a game talks to. Call its methods from the game thread and have the
@@ -25,7 +25,12 @@ public sealed class SoundtrackPlayer
     private const float DuckAttack = 0.05f, DuckRelease = 0.4f;
 
     // A song made ready on the game thread, so the audio thread has nothing to build.
-    private sealed record Cue(SongRenderer Music, SongRenderer Stinger, CompiledSong[][] Stingers);
+    private sealed class Cue(SongRenderer music, SongRenderer stinger, CompiledSong[][] stingers)
+    {
+        public SongRenderer Music { get; } = music;
+        public SongRenderer Stinger { get; } = stinger;
+        public CompiledSong[][] Stingers { get; set; } = stingers;
+    }
 
     private abstract record Command;
     private sealed record PlayCommand(Cue Cue, Quantize When, float FadeSeconds) : Command;
@@ -39,6 +44,8 @@ public sealed class SoundtrackPlayer
     private sealed record TempoCommand(double Bpm) : Command;
     private sealed record OctaveCommand(int Octaves) : Command;
     private sealed record MixCommand(Mix Mix) : Command;
+    private sealed record ReviseCommand(CompiledSong Song, CompiledSong[][] Stingers, float Cutoff, Quantize When)
+        : Command;
 
     private readonly ConcurrentQueue<Command> _commands = new();
     private readonly ConcurrentQueue<(long Due, MusicEvent Event)> _events = new();
@@ -53,6 +60,7 @@ public sealed class SoundtrackPlayer
     private SectionCommand? _nextSection;
     private StateCommand? _nextState;
     private StingerCommand? _nextStinger;
+    private ReviseCommand? _nextRevision;
     private bool _stinging;
     private volatile GameState _state;
     private float _intensity;
@@ -89,7 +97,7 @@ public sealed class SoundtrackPlayer
                 _state.Name, _nextState?.State.Name, music is { Finished: false },
                 music?.Kind ?? SectionKind.Intro, _nextSection?.Section,
                 (int)(tick / Music.TicksPerBar) + 1, (int)(tick % Music.TicksPerBar / Music.TicksPerBeat) + 1,
-                _intensity,
+                tick, _intensity,
                 [.. Enum.GetValues<Role>().Select(role => music?.Gain(role) ?? 0)]);
         }
     }
@@ -106,16 +114,27 @@ public sealed class SoundtrackPlayer
         var music = new SongRenderer(compiled, sound);
         if (bpm is { } tempo) music.Bpm = tempo;
 
-        // Every stinger on every chord, so whichever chord is sounding is ready.
-        CompiledSong[][] stingers =
-        [.. Enum.GetValues<StingerKind>().Select(kind =>
-            Enumerable.Range(0, 7).Select(chord =>
-                CompiledSong.Once(Stingers.Write(kind, song.Tonic, song.Mode, chord), song.Bpm, compiled.Genre))
-                .ToArray())];
+        var stingers = WriteStingers(song, compiled.Genre);
 
         var cue = new Cue(music, new SongRenderer(stingers[0][0], sound), stingers);
         _commands.Enqueue(new PlayCommand(cue, when, (float)Math.Max(0.01, fadeSeconds)));
     }
+
+    /// <summary>
+    /// Swaps in a changed version of the playing song, keeping the place in it. Use <see cref="Play"/>
+    /// for a different theme or other instruments.
+    /// </summary>
+    public void Revise(Song song, Quantize when = Quantize.Bar, float cutoff = SongRenderer.OpenCutoff)
+    {
+        var compiled = new CompiledSong(song);
+        _commands.Enqueue(new ReviseCommand(compiled, WriteStingers(song, compiled.Genre), cutoff, when));
+    }
+
+    // Every stinger on every chord, so whichever chord is sounding is ready.
+    private static CompiledSong[][] WriteStingers(Song song, Genre genre) =>
+    [.. Enum.GetValues<StingerKind>().Select(kind =>
+        Enumerable.Range(0, 7).Select(chord =>
+            CompiledSong.Once(Stingers.Write(kind, song.Tonic, song.Mode, chord), song.Bpm, genre)).ToArray())];
 
     /// <summary>Stops at once.</summary>
     public void Stop() => _commands.Enqueue(new StopCommand());
@@ -264,9 +283,20 @@ public sealed class SoundtrackPlayer
             case StopCommand:
                 _cue = _outgoing = null;
                 _nextCue = null;
+                _nextRevision = null;
                 _nextSection = null;
                 _nextStinger = null;
                 _stinging = false;
+                break;
+            case ReviseCommand revision when _nextCue is { } pending:
+                // Not started yet, so there is no place to keep.
+                pending.Cue.Music.Play(revision.Song);
+                pending.Cue.Music.Limit = revision.Cutoff;
+                pending.Cue.Stingers = revision.Stingers;
+                break;
+            case ReviseCommand revision when _cue is not null:
+                if (idle || revision.When == Quantize.Immediate) Revised(_cue, revision);
+                else _nextRevision = revision;
                 break;
             case EndCommand end:
                 Apply(new SectionCommand(SectionKind.Outro, end.When));
@@ -315,6 +345,7 @@ public sealed class SoundtrackPlayer
         var cue = play.Cue;
         _cue = cue;
         _nextCue = null;
+        _nextRevision = null;
         _nextSection = null;
         _stinging = false;
         _endedSent = false;
@@ -364,6 +395,7 @@ public sealed class SoundtrackPlayer
         }
         // The end of a section is also the start of the next phrase, so sections of any length work.
         if (_nextSection is { } section && (anyTime || Due(section.When, bar, beat))) Jump(section.Section);
+        if (_nextRevision is { } revision && (anyTime || Due(revision.When, bar, beat))) Revised(cue, revision);
         if (_nextState is { } state && (anyTime || Due(state.When, bar, beat))) Enter(state.State, immediate: false);
         if (_nextStinger is { } stinger && (anyTime || Due(stinger.When, bar, beat))) Sting(cue, stinger.Kind);
     }
@@ -372,6 +404,14 @@ public sealed class SoundtrackPlayer
     {
         _nextSection = null;
         _cue?.Music.Jump(section);
+    }
+
+    private void Revised(Cue cue, ReviseCommand revision)
+    {
+        _nextRevision = null;
+        cue.Music.Replace(revision.Song);
+        cue.Music.Limit = revision.Cutoff;
+        cue.Stingers = revision.Stingers;
     }
 
     private void Sting(Cue cue, StingerKind kind)

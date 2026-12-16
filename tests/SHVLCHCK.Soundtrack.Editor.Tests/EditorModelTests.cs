@@ -1,3 +1,5 @@
+using SHVLCHCK.Soundtrack.Core;
+
 namespace SHVLCHCK.Soundtrack.Editor.Tests;
 
 public sealed class EditorModelTests : IDisposable
@@ -112,5 +114,51 @@ public class EditorSoundTests
         Assert.StartsWith("Load SoundFont failed", model.Message);
         Assert.Null(model.Project.SoundFont);
         Directory.Delete(folder, recursive: true);
+    }
+}
+
+public class EditorShapingTests
+{
+    private static EditorModel Model() => new(
+        Path.Combine(Path.GetTempPath(), "shvlchck-unused"), Path.Combine(Path.GetTempPath(), "shvlchck-unused"));
+
+    [Fact]
+    public void MoodAndRemixDoNotTouchTheStoredNotesUntilKept()
+    {
+        var model = Model();
+        var written = model.Project.Song;
+        model.SetMood(new Mood(Energy: 1));
+        model.ToggleRemix(Remix.Simple);
+        model.ToggleRemix(Remix.Complex);
+        Assert.Equal(Remix.Complex, model.Project.Remix);
+        Assert.Same(written, model.Project.Song);
+        Assert.False(model.CanEditNotes);
+        Assert.True(model.PlayingTempo > model.Project.Tempo);
+
+        model.KeepArrangement();
+        Assert.True(model.CanEditNotes);
+        Assert.NotSame(written, model.Project.Song);
+    }
+
+    [Fact]
+    public void ClickingAddsThenRemovesANoteAndUndoRestoresIt()
+    {
+        var model = Model();
+        var before = model.Project.Song.A[Role.Melody].Notes.Count;
+        model.ToggleNote(SectionKind.A, Role.Melody, 0, 100);
+        Assert.Equal(before + 1, model.Project.Song.A[Role.Melody].Notes.Count);
+        model.ToggleNote(SectionKind.A, Role.Melody, 10, 100);
+        Assert.Equal(before, model.Project.Song.A[Role.Melody].Notes.Count);
+        model.Undo();
+        Assert.Equal(before + 1, model.Project.Song.A[Role.Melody].Notes.Count);
+    }
+
+    [Fact]
+    public void TheWaveformCoversTheIntroAndTheLoop()
+    {
+        var wave = Model().Waveform();
+        Assert.Equal(1000, wave.Peaks.Length);
+        Assert.InRange(wave.LoopStart, 0.1f, 0.13f); // two bars of eighteen
+        Assert.Contains(wave.Peaks, p => p > 0.05f);
     }
 }

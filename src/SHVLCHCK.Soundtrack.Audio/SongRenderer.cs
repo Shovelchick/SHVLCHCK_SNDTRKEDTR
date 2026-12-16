@@ -36,6 +36,7 @@ public sealed class SongRenderer
     private int _nextBeat;
     private double _tick;
     private float _cutoff = OpenCutoff, _cutoffTarget = OpenCutoff;
+    private float _requested = OpenCutoff, _limit = OpenCutoff;
 
     public SongRenderer(CompiledSong song, Sound? sound = null)
     {
@@ -47,6 +48,8 @@ public sealed class SongRenderer
         _reverb.Configure(format);
         _echo.Configure(format);
         SetMix(_mix, immediate: true);
+        _limit = sound.Cutoff;
+        SetCutoff(OpenCutoff, immediate: true);
         _gains = new float[RoleCount];
         _targets = new float[RoleCount];
         _sounding = [.. Enumerable.Range(0, RoleCount).Select(_ => new int[128])];
@@ -103,8 +106,19 @@ public sealed class SongRenderer
     /// <summary>Moves the master low-pass filter.</summary>
     public void SetCutoff(float hertz, bool immediate = false)
     {
-        _cutoffTarget = hertz;
-        if (immediate) ApplyCutoff(hertz);
+        _requested = hertz;
+        _cutoffTarget = Math.Min(hertz, _limit);
+        if (immediate) ApplyCutoff(_cutoffTarget);
+    }
+
+    /// <summary>The highest cutoff the song itself allows, for a dark or muffled mood.</summary>
+    public float Limit
+    {
+        set
+        {
+            _limit = value;
+            _cutoffTarget = Math.Min(_requested, value);
+        }
     }
 
     /// <summary>Starts another song from its intro. Sounding notes are released, not cut.</summary>
@@ -116,6 +130,20 @@ public sealed class SongRenderer
         Finished = false;
         Enter(SectionKind.Intro);
         _nextBeat = 0;
+    }
+
+    /// <summary>
+    /// Swaps in a new version of the song without losing the place. Call it from <see cref="BeatStarted"/>
+    /// on the first beat of a bar.
+    /// </summary>
+    public void Replace(CompiledSong song)
+    {
+        _band.AllSoundOff();
+        _band.SetPrograms(song.Genre);
+        _song = song;
+        _part = song[Kind];
+        _next = 0;
+        while (_next < _part.Events.Length && _part.Events[_next].Tick < _tick - Slack) _next++;
     }
 
     /// <summary>Moves to the start of a section now. Call it from <see cref="BeatStarted"/> to stay in time.</summary>

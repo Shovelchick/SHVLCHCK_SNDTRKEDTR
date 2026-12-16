@@ -27,6 +27,14 @@ public static class Music
         return rootPitch + 12 * octave + Scales[(int)mode][degree - 7 * octave];
     }
 
+    /// <summary>The same scale degree in another mode of the same key.</summary>
+    public static int Remap(int pitch, int tonic, Mode from, Mode to)
+    {
+        var step = (((pitch - tonic) % 12) + 12) % 12;
+        var degree = Array.IndexOf(Scales[(int)from], step);
+        return degree < 0 ? pitch : pitch - step + Scales[(int)to][degree];
+    }
+
     public static bool InScale(int pitch, int tonic, Mode mode) =>
         Scales[(int)mode].Contains((((pitch - tonic) % 12) + 12) % 12);
 }

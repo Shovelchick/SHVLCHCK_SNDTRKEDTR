@@ -22,6 +22,7 @@ public class MigrationTests
             project.Remove("style");
             project.Remove("mix");
             project.Remove("soundFont");
+            foreach (var added in (string[])["mood", "remix", "locks"]) project.Remove(added);
             project["song"]!.AsObject().Remove("genre");
             entry.Delete();
             using var writer = new StreamWriter(zip.CreateEntry("project.json").Open());

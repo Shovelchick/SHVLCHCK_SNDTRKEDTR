@@ -7,7 +7,9 @@ namespace SHVLCHCK.Soundtrack.Core;
 /// <summary>
 /// What a project holds. The notes are stored, so a newer composer never changes an old project.
 /// </summary>
-public sealed record Project(Song Song, int Tempo, int Octave, string Style, Mix Mix, string? SoundFont = null)
+public sealed record Project(
+    Song Song, int Tempo, int Octave, string Style, Mix Mix, string? SoundFont = null,
+    Mood Mood = default, Remix Remix = Remix.None, Locks Locks = default)
 {
     public static Project FromSeed(ulong seed, string genre = "Adventure", string style = "Chiptune")
     {
@@ -19,7 +21,7 @@ public sealed record Project(Song Song, int Tempo, int Octave, string Style, Mix
 /// <summary>Reads and writes <c>.shvlproj</c> files: a zip holding <c>project.json</c>.</summary>
 public static class ProjectFile
 {
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
     public const string Extension = ".shvlproj";
     private const string EntryName = "project.json";
 

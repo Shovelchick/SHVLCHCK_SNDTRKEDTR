@@ -6,7 +6,7 @@ namespace SHVLCHCK.Soundtrack.Audio;
 /// Everything that decides how a song sounds. A sampled style without a SoundFont falls back to the
 /// style's synth voices.
 /// </summary>
-public sealed record Sound(Style Style, Mix Mix, SoundBank? Bank = null)
+public sealed record Sound(Style Style, Mix Mix, SoundBank? Bank = null, float Cutoff = SongRenderer.OpenCutoff)
 {
     public static Sound Of(string style, SoundBank? bank = null)
     {

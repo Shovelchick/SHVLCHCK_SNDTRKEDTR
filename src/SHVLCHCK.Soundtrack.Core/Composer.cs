@@ -38,6 +38,39 @@ public static class Composer
             Ending(seed, genre, tonic, mode), genre.Name);
     }
 
+    /// <summary>
+    /// Writes the unlocked parts again from another seed. Key, tempo and chords stay, so what is kept
+    /// still fits.
+    /// </summary>
+    public static Song Regenerate(Song song, ulong seed, Locks locks = default)
+    {
+        var genre = Catalog.FindGenre(song.Genre);
+        Section Again(SectionKind kind)
+        {
+            var old = song[kind];
+            var fresh = kind == SectionKind.Outro
+                ? Ending(seed, genre, song.Tonic, song.Mode)
+                : Write(seed, genre, old.Name, [.. old.Chords], song.Tonic, song.Mode);
+            return old with
+            {
+                Tracks = [.. old.Tracks.Select(track => locks.Part(track.Role) ? track : new Track(track.Role,
+                [
+                    .. track.Notes.Where(n => locks.Bar(kind, n.Start / Music.TicksPerBar)),
+                    .. fresh[track.Role].Notes.Where(n => !locks.Bar(kind, n.Start / Music.TicksPerBar)),
+                ]))],
+            };
+        }
+
+        return song with
+        {
+            Seed = seed,
+            Intro = Again(SectionKind.Intro),
+            A = Again(SectionKind.A),
+            B = Again(SectionKind.B),
+            Outro = Again(SectionKind.Outro),
+        };
+    }
+
     // One more bar leading home, then the home chord held.
     private static Section Ending(ulong seed, Genre genre, int tonic, Mode mode)
     {

@@ -9,7 +9,7 @@ using Xna = Microsoft.Xna.Framework;
 namespace SHVLCHCK.Soundtrack.Editor;
 
 /// <summary>The editor window: generate a theme, play it, switch game states and export.</summary>
-internal sealed class EditorGame : Xna.Game
+internal sealed partial class EditorGame : Xna.Game
 {
     private static readonly GameState[] States = [GameState.Exploration, GameState.Combat, GameState.LowHealth];
     private static readonly (ImGuiKey Key, Keys Source)[] EditKeys =
@@ -23,7 +23,8 @@ internal sealed class EditorGame : Xna.Game
     private string _name = "my-theme";
     private string _soundFont = "";
     private int _tab, _wantedTab = -1;
-    private Xna.Color[]? _playTab;
+    private Waveform? _waveform;
+    private readonly List<Xna.Color[]> _captures = [];
     private float _health = 1;
     private bool _enemies;
     private readonly string? _smokeScreenshot;
@@ -89,10 +90,8 @@ internal sealed class EditorGame : Xna.Game
         _renderer.Render(ImGui.GetDrawData(), width, height);
 
         _frame++;
-        if (_smokeScreenshot is not null && _frame == 280) _playTab = Capture(width, height);
-        if (_smokeScreenshot is not null && _frame == 281) _wantedTab = 1;
-        if (_smokeScreenshot is not null && _frame == 284) _wantedTab = -1;
-        if (_smokeScreenshot is not null && _frame == 310) FinishSmokeRun(width, height);
+
+        if (_smokeScreenshot is not null) Tour(width, height);
         base.Draw(gameTime);
     }
 
@@ -152,6 +151,16 @@ internal sealed class EditorGame : Xna.Game
             if (Tab("Sound and mixer", 1))
             {
                 MixerPanel();
+                ImGui.EndTabItem();
+            }
+            if (Tab("Mood and remix", 2))
+            {
+                ShapePanel();
+                ImGui.EndTabItem();
+            }
+            if (Tab("Notes", 3))
+            {
+                NotesPanel(status);
                 ImGui.EndTabItem();
             }
             ImGui.EndTabBar();
@@ -427,6 +436,20 @@ internal sealed class EditorGame : Xna.Game
         }
     }
 
+    // Captures each tab, then writes the pictures at the end, because creating textures mid-run
+    // upsets later frames.
+    private void Tour(int width, int height)
+    {
+        const int First = 280, Each = 30;
+        if (_frame < First) return;
+        var (tab, frame) = Math.DivRem(_frame - First, Each);
+        _wantedTab = frame is > 0 and < 4 ? tab : -1;
+        if (tab == 3 && frame == 5) _waveform = _model.Waveform();
+        if (frame != Each - 1) return;
+        _captures.Add(Capture(width, height));
+        if (tab == 3) FinishSmokeRun(width, height);
+    }
+
     private Xna.Color[] Capture(int width, int height)
     {
         var pixels = new Xna.Color[width * height];
@@ -444,8 +467,9 @@ internal sealed class EditorGame : Xna.Game
 
     private void FinishSmokeRun(int width, int height)
     {
-        Save(_playTab!, _smokeScreenshot!, width, height);
-        Save(Capture(width, height), Path.ChangeExtension(_smokeScreenshot!, ".mixer.png"), width, height);
+        string[] names = [".png", ".mixer.png", ".shape.png", ".notes.png"];
+        for (var i = 0; i < names.Length; i++)
+            Save(_captures[i], Path.ChangeExtension(_smokeScreenshot!, names[i]), width, height);
         var status = _model.Player.Status;
         Console.WriteLine($"state={status.State} playing={status.Playing} section={status.Section} bar={status.Bar} tab={_tab} " +
             $"fallback={_output?.FallbackReason ?? "none"} error={_output?.Error?.Message ?? "none"}");

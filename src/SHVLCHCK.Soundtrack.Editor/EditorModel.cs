@@ -15,6 +15,9 @@ internal sealed class EditorModel
     private Project _applied, _saved, _autosaved;
     private GameState _requested = GameState.Exploration;
     private SoundBank? _bank;
+    private (Song Song, Mood Mood, Remix Remix, Arrangement Result)? _arranged;
+    private Arrangement _appliedArrangement;
+    private (Project Project, string State, Waveform Result)? _waveform;
     private TimeSpan _sinceAutosave;
 
     /// <param name="projectFolder">Where projects and exports go.</param>
@@ -24,6 +27,7 @@ internal sealed class EditorModel
         ProjectFolder = projectFolder;
         _autosave = Path.Combine(autosaveFolder, "autosave" + ProjectFile.Extension);
         _applied = _saved = _autosaved = _history.Present;
+        _appliedArrangement = Arranged;
         CanRecover = File.Exists(_autosave);
     }
 
@@ -43,6 +47,25 @@ internal sealed class EditorModel
     public string? RedoLabel => _history.RedoLabel;
 
     public string Message { get; private set; } = "";
+
+    /// <summary>The song as it plays, with mood and remixes applied.</summary>
+    public Arrangement Arranged
+    {
+        get
+        {
+            var p = Project;
+            if (_arranged is { } cached && cached.Song == p.Song && cached.Mood == p.Mood && cached.Remix == p.Remix)
+                return cached.Result;
+            var result = Arranger.Arrange(p.Song, p.Mood, p.Remix);
+            _arranged = (p.Song, p.Mood, p.Remix, result);
+            return result;
+        }
+    }
+
+    public double PlayingTempo => Project.Tempo * Arranged.TempoScale;
+
+    /// <summary>Notes can be edited only while what is shown is what is stored.</summary>
+    public bool CanEditNotes => ReferenceEquals(Arranged.Song, Project.Song);
 
     public void Generate(ulong seed) => Change(Compose(seed, Project.Song.Genre), "generate");
 
@@ -65,10 +88,83 @@ internal sealed class EditorModel
         Message = $"Loaded {Path.GetFileName(path)}. Check its license before shipping music made with it.";
     });
 
+    public void SetMood(Mood mood) => Change(Project with { Mood = mood }, "mood");
+
+    public void ToggleRemix(Remix remix)
+    {
+        var next = Project.Remix ^ remix;
+        // Turning one of the pair on turns the other off.
+        if (remix == Remix.Simple) next &= ~Remix.Complex;
+        if (remix == Remix.Complex) next &= ~Remix.Simple;
+        Change(Project with { Remix = next }, "remix");
+    }
+
+    public void ToggleLock(Role role) => Change(Project with { Locks = Project.Locks.Toggle(role) }, "lock");
+
+    public void ToggleLock(SectionKind section, int bar) =>
+        Change(Project with { Locks = Project.Locks.Toggle(section, bar) }, "lock");
+
+    /// <summary>New notes for everything that is not locked, over the same chords.</summary>
+    public void Vary(ulong seed) =>
+        Change(Project with { Song = Composer.Regenerate(Project.Song, seed, Project.Locks) }, "variation");
+
+    /// <summary>Makes the arranged notes the song itself, so they can be edited.</summary>
+    public void KeepArrangement() => Change(Project with
+    {
+        Song = Arranged.Song,
+        Tempo = (int)Math.Round(PlayingTempo),
+        Mood = default,
+        Remix = Remix.None,
+    }, "keep version");
+
+    /// <summary>Removes the note at this place, or adds one if there is none.</summary>
+    public void ToggleNote(SectionKind kind, Role role, int tick, int pitch)
+    {
+        if (!CanEditNotes) return;
+        var song = Project.Song;
+        var section = song[kind];
+        var notes = section[role].Notes;
+        var drums = role is Role.Drums or Role.Percussion;
+        if (!drums) while (!Music.InScale(pitch, song.Tonic, song.Mode)) pitch--;
+
+        var hit = notes.Where(n => n.Pitch == pitch && n.Start <= tick && tick < n.Start + Math.Max(n.Length, Music.TicksPerStep))
+            .ToList();
+        var start = tick / Music.TicksPerStep * Music.TicksPerStep;
+        var length = drums ? Music.TicksPerStep / 2 : Music.TicksPerStep * 7 / 4;
+        var edited = hit.Count > 0
+            ? notes.Except(hit)
+            : notes.Append(new Note(start, Math.Min(length, section.LengthTicks - start), pitch, 96));
+        Change(Project with { Song = song.With(kind, section.With(role, edited)) }, "note");
+    }
+
+    /// <summary>The shape of the intro and one pass of the loop in the chosen state.</summary>
+    public Waveform Waveform()
+    {
+        if (_waveform is { } cached && cached.Project == Project && cached.State == _requested.Name)
+            return cached.Result;
+
+        var (samples, intro) = WavExporter.Render(
+            Arranged.Song, _requested, PlayingTempo, Project.Octave, CurrentSound());
+        var frames = intro + (samples.Length / 2 - intro) / 2;
+        var peaks = new float[1000];
+        for (var i = 0; i < frames * 2; i++)
+        {
+            var at = (int)((long)(i / 2) * peaks.Length / frames);
+            peaks[at] = Math.Max(peaks[at], Math.Abs(samples[i]));
+        }
+
+        var result = new Waveform(peaks, (float)intro / frames);
+        _waveform = (Project, _requested.Name, result);
+        return result;
+    }
+
+    public bool WaveformIsStale =>
+        _waveform is not { } cached || cached.Project != Project || cached.State != _requested.Name;
+
     private Project Compose(ulong seed, string genre)
     {
         var song = Composer.Compose(seed, genre);
-        return Project with { Song = song, Tempo = song.Bpm };
+        return Project with { Song = song, Tempo = song.Bpm, Locks = new Locks(Project.Locks.Parts) };
     }
 
     // The SoundFont is read once and kept while projects keep naming it.
@@ -80,7 +176,7 @@ internal sealed class EditorModel
             _bank = null;
             Try("Load SoundFont", () => _bank = SoundBank.Load(path));
         }
-        return new Sound(Catalog.FindStyle(Project.Style), Project.Mix, _bank);
+        return new Sound(Catalog.FindStyle(Project.Style), Project.Mix, _bank, Arranged.Cutoff);
     }
 
     public void SetTempo(int bpm) => Change(Project with { Tempo = bpm }, "tempo", merge: true);
@@ -100,7 +196,7 @@ internal sealed class EditorModel
     public void Play()
     {
         Player.SetOctave(Project.Octave);
-        Player.Play(Project.Song, Quantize.Immediate, bpm: Project.Tempo, sound: CurrentSound());
+        Player.Play(Arranged.Song, Quantize.Immediate, bpm: PlayingTempo, sound: CurrentSound());
     }
 
     public void SetState(GameState state)
@@ -178,7 +274,7 @@ internal sealed class EditorModel
         var name = $"{Project.Song.Genre}-{Project.Song.Seed}-{Project.Style}-{_requested.Name}"
             .ToLowerInvariant().Replace(' ', '-');
         var files = WavExporter.Export(
-            Project.Song, _requested, ProjectFolder, name, Project.Tempo, Project.Octave, CurrentSound());
+            Arranged.Song, _requested, ProjectFolder, name, PlayingTempo, Project.Octave, CurrentSound());
         Message = $"Saved {Path.GetFileName(files.FullPath)} and {Path.GetFileName(files.LoopPath)} in {ProjectFolder}";
     });
 
@@ -191,22 +287,28 @@ internal sealed class EditorModel
     // Brings the player in line with the project.
     private void Apply()
     {
-        var next = Project;
+        var (next, arranged) = (Project, Arranged);
         if (Player.Status.Playing)
         {
             Player.SetOctave(next.Octave);
-            // A new song or new instruments cross over; everything else changes in place.
-            if (next.Song != _applied.Song || next.Style != _applied.Style || next.SoundFont != _applied.SoundFont)
-                Player.Play(next.Song, bpm: next.Tempo, sound: CurrentSound());
+            // Another theme or other instruments cross over. New notes over the same chords keep the place.
+            if (next.Style != _applied.Style || next.SoundFont != _applied.SoundFont
+                || !SameFrame(next.Song, _applied.Song))
+                Player.Play(arranged.Song, bpm: PlayingTempo, sound: CurrentSound());
             else
             {
-                Player.SetTempo(next.Tempo);
+                if (arranged != _appliedArrangement) Player.Revise(arranged.Song, cutoff: arranged.Cutoff);
+                Player.SetTempo(PlayingTempo);
                 Player.SetMix(next.Mix);
             }
         }
-        _applied = next;
+        (_applied, _appliedArrangement) = (next, arranged);
         Message = "";
     }
+
+    private static bool SameFrame(Song a, Song b) =>
+        a.Genre == b.Genre && a.Tonic == b.Tonic && a.Mode == b.Mode
+        && a.A.Chords.SequenceEqual(b.A.Chords) && a.B.Chords.SequenceEqual(b.B.Chords);
 
     private string PathOf(string name)
     {
@@ -224,3 +326,6 @@ internal sealed class EditorModel
         }
     }
 }
+
+/// <summary>Peak levels across the intro and the loop, and where the loop starts (0 to 1).</summary>
+internal sealed record Waveform(float[] Peaks, float LoopStart);

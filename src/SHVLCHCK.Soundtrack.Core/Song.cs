@@ -15,6 +15,14 @@ public sealed record Section(string Name, int Bars, IReadOnlyList<int> Chords, I
     public int LengthTicks => Bars * Music.TicksPerBar;
 
     public Track this[Role role] => Tracks.First(t => t.Role == role);
+
+    /// <summary>A copy with other notes for one role.</summary>
+    public Section With(Role role, IEnumerable<Note> notes) => this with
+    {
+        Tracks = [.. Tracks.Select(t => t.Role == role
+            ? new Track(role, [.. notes.OrderBy(n => n.Start).ThenBy(n => n.Pitch)])
+            : t)],
+    };
 }
 
 /// <summary>The parts of a song.</summary>
@@ -41,5 +49,14 @@ public sealed record Song(
         SectionKind.A => A,
         SectionKind.B => B,
         _ => Outro,
+    };
+
+    /// <summary>A copy with another section in place of one.</summary>
+    public Song With(SectionKind kind, Section section) => kind switch
+    {
+        SectionKind.Intro => this with { Intro = section },
+        SectionKind.A => this with { A = section },
+        SectionKind.B => this with { B = section },
+        _ => this with { Outro = section },
     };
 }
