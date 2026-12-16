@@ -33,7 +33,7 @@ public sealed class WavExporterTests : IDisposable
     {
         var song = AdventureComposer.Compose((ulong)seed);
         var export = WavExporter.Export(song, GameState.Combat, _folder, "theme", bpm: 120);
-        const int Intro = 2 * 96_000, Loop = 8 * 96_000;
+        const int Intro = 2 * 96_000, Loop = 16 * 96_000;
 
         var live = new SongRenderer(new CompiledSong(song)) { Bpm = 120 };
         var played = new float[(Intro + 4 * Loop) * 2];
@@ -50,7 +50,7 @@ public sealed class WavExporterTests : IDisposable
     public void FullFileCarriesLoopPointsAndTheOwnershipNotice()
     {
         var export = WavExporter.Export(AdventureComposer.Compose(1), GameState.Exploration, _folder, "theme", bpm: 120);
-        const int Intro = 2 * 96_000, Loop = 8 * 96_000;
+        const int Intro = 2 * 96_000, Loop = 16 * 96_000;
 
         Assert.Equal((Intro + 2 * Loop) * 2, Samples(export.FullPath).Length);
 

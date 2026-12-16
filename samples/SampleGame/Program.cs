@@ -9,7 +9,8 @@ using var game = new SampleGame();
 game.Run();
 
 /// <summary>
-/// The smallest game that uses the runtime. 1 explores, 2 fights, 3 is low health,
+/// The smallest game that uses the runtime. 1 explores, 2 fights, 3 is low health, B changes section,
+/// V, L and G play stingers, D ducks, E ends the music,
 /// Up and Down change intensity, N plays a new theme. The window title shows what is playing.
 /// </summary>
 internal sealed class SampleGame : Game
@@ -20,6 +21,7 @@ internal sealed class SampleGame : Game
     private Texture2D _pixel = null!;
     private KeyboardState _previous;
     private ulong _seed = 1;
+    private float _flash;
 
     public SampleGame()
     {
@@ -33,6 +35,8 @@ internal sealed class SampleGame : Game
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData([Color.White]);
         _output = new SoundtrackOutput(_music.Render);
+        // React to the music: here the screen flashes on every beat.
+        _music.Event += e => { if (e.Kind == MusicEventKind.Beat) _flash = e.Beat == 1 ? 1f : 0.5f; };
         _music.Play(AdventureComposer.Compose(_seed));
     }
 
@@ -47,11 +51,19 @@ internal sealed class SampleGame : Game
         if (Pressed(Keys.Up)) _music.SetIntensity(_music.Status.Intensity + 0.1f);
         if (Pressed(Keys.Down)) _music.SetIntensity(_music.Status.Intensity - 0.1f);
         if (Pressed(Keys.N)) _music.Play(AdventureComposer.Compose(++_seed));
+        if (Pressed(Keys.B)) _music.GoTo(_music.Status.Section == SectionKind.B ? SectionKind.A : SectionKind.B);
+        if (Pressed(Keys.V)) _music.Stinger(StingerKind.Victory);
+        if (Pressed(Keys.L)) _music.Stinger(StingerKind.LevelUp);
+        if (Pressed(Keys.G)) _music.Stinger(StingerKind.GameOver);
+        if (Pressed(Keys.D)) _music.Duck();
+        if (Pressed(Keys.E)) _music.End();
         _previous = keys;
 
         _output?.Update();
+        _music.Update();
+        _flash = Math.Max(0, _flash - 4 * (float)gameTime.ElapsedGameTime.TotalSeconds);
         var status = _music.Status;
-        Window.Title = $"{status.State} | bar {status.Bar} beat {status.Beat} | keys 1 2 3, Up, Down, N";
+        Window.Title = $"{status.State} | bar {status.Bar} beat {status.Beat} | keys 1 2 3 B V L G D E N, Up, Down";
         base.Update(gameTime);
     }
 
@@ -67,6 +79,7 @@ internal sealed class SampleGame : Game
 
         // One column per layer; its height is the layer's current volume.
         _sprites.Begin();
+        _sprites.Draw(_pixel, new Rectangle(0, 0, 640, 8), Color.White * _flash);
         for (var i = 0; i < status.LayerGains.Count; i++)
         {
             var height = 12 + (int)(status.LayerGains[i] * 240);

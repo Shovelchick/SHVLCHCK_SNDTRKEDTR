@@ -1,16 +1,19 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using SHVLCHCK.Soundtrack.Audio;
 using SHVLCHCK.Soundtrack.Core;
 
 namespace SHVLCHCK.Soundtrack.Runtime;
 
-/// <summary>When a state change takes effect.</summary>
-public enum Quantize { Immediate, Bar }
+/// <summary>
+/// When a change takes effect: at once, or on the next beat, bar or four bar phrase.
+/// </summary>
+public enum Quantize { Immediate, Beat, Bar, Phrase }
 
 /// <summary>A snapshot of playback for display. It runs ahead of what is heard by the output latency.</summary>
 public sealed record PlayerStatus(
-    string State, string? PendingState, bool Playing, bool InIntro, int Bar, int Beat, float Intensity,
-    IReadOnlyList<float> LayerGains);
+    string State, string? PendingState, bool Playing, SectionKind Section, SectionKind? PendingSection,
+    int Bar, int Beat, float Intensity, IReadOnlyList<float> LayerGains);
 
 /// <summary>
 /// The adaptive music player a game talks to. Call its methods from the game thread and have the
@@ -18,21 +21,46 @@ public sealed record PlayerStatus(
 /// </summary>
 public sealed class SoundtrackPlayer
 {
+    private const int BlockFrames = 256;
+    private const float DuckAttack = 0.05f, DuckRelease = 0.4f;
+
+    // A song made ready on the game thread, so the audio thread has nothing to build.
+    private sealed record Cue(SongRenderer Music, SongRenderer Stinger, CompiledSong[][] Stingers);
+
     private abstract record Command;
-    private sealed record PlayCommand(CompiledSong Song) : Command;
+    private sealed record PlayCommand(Cue Cue, Quantize When, float FadeSeconds) : Command;
     private sealed record StopCommand : Command;
+    private sealed record EndCommand(Quantize When) : Command;
+    private sealed record SectionCommand(SectionKind Section, Quantize When) : Command;
     private sealed record StateCommand(GameState State, Quantize When) : Command;
+    private sealed record StingerCommand(StingerKind Kind, Quantize When) : Command;
+    private sealed record DuckCommand(float Level, float Seconds) : Command;
     private sealed record IntensityCommand(float Value) : Command;
     private sealed record TempoCommand(double Bpm) : Command;
     private sealed record OctaveCommand(int Octaves) : Command;
 
     private readonly ConcurrentQueue<Command> _commands = new();
+    private readonly ConcurrentQueue<(long Due, MusicEvent Event)> _events = new();
     private readonly bool[] _on = new bool[Enum.GetValues<Role>().Length];
-    private volatile SongRenderer? _renderer;
+    private readonly float[] _music = new float[BlockFrames * 2];
+    private readonly float[] _extra = new float[BlockFrames * 2];
+
+    private volatile Cue? _cue;
+    private Cue? _outgoing;
+    private float _fade, _fadeStep;
+    private PlayCommand? _nextCue;
+    private SectionCommand? _nextSection;
+    private StateCommand? _nextState;
+    private StingerCommand? _nextStinger;
+    private bool _stinging;
     private volatile GameState _state;
-    private volatile GameState? _pending;
     private float _intensity;
     private int _octave;
+    private float _duck = 1, _duckLevel = 1;
+    private int _duckFrames;
+    private long _blockStart;
+    private int _offset;
+    private bool _endedSent;
 
     public SoundtrackPlayer(GameState? initialState = null)
     {
@@ -40,29 +68,70 @@ public sealed class SoundtrackPlayer
         _intensity = _state.Intensity;
     }
 
+    /// <summary>
+    /// How long after rendering a sound is heard. Events are held back by this much.
+    /// </summary>
+    public TimeSpan OutputLatency { get; set; } = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>Raised by <see cref="Update"/> on the game thread, as the sound it describes is heard.</summary>
+    public event Action<MusicEvent>? Event;
+
     /// <summary>Read from any thread. Values may be from neighbouring audio blocks.</summary>
     public PlayerStatus Status
     {
         get
         {
-            var r = _renderer;
-            var tick = r?.Tick ?? 0;
+            var music = _cue?.Music;
+            var tick = music?.Tick ?? 0;
             return new PlayerStatus(
-                _state.Name, _pending?.Name, r is not null, r?.InIntro ?? false,
+                _state.Name, _nextState?.State.Name, music is { Finished: false },
+                music?.Kind ?? SectionKind.Intro, _nextSection?.Section,
                 (int)(tick / Music.TicksPerBar) + 1, (int)(tick % Music.TicksPerBar / Music.TicksPerBeat) + 1,
                 _intensity,
-                [.. Enum.GetValues<Role>().Select(role => r?.Gain(role) ?? 0)]);
+                [.. Enum.GetValues<Role>().Select(role => music?.Gain(role) ?? 0)]);
         }
     }
 
-    /// <summary>Starts a song from its intro.</summary>
-    public void Play(Song song) => _commands.Enqueue(new PlayCommand(new CompiledSong(song)));
+    /// <summary>
+    /// Starts a song from its intro. If one is playing, the new one comes in at the next
+    /// <paramref name="when"/> boundary and the two cross over.
+    /// </summary>
+    public void Play(Song song, Quantize when = Quantize.Bar, double fadeSeconds = 2, double? bpm = null)
+    {
+        var music = new SongRenderer(new CompiledSong(song));
+        if (bpm is { } tempo) music.Bpm = tempo;
 
+        // Every stinger on every chord, so whichever chord is sounding is ready.
+        CompiledSong[][] stingers =
+        [.. Enum.GetValues<StingerKind>().Select(kind =>
+            Enumerable.Range(0, 7).Select(chord =>
+                CompiledSong.Once(Stingers.Write(kind, song.Tonic, song.Mode, chord), song.Bpm)).ToArray())];
+
+        var cue = new Cue(music, new SongRenderer(stingers[0][0]), stingers);
+        _commands.Enqueue(new PlayCommand(cue, when, (float)Math.Max(0.01, fadeSeconds)));
+    }
+
+    /// <summary>Stops at once.</summary>
     public void Stop() => _commands.Enqueue(new StopCommand());
+
+    /// <summary>Plays the outro, then stops.</summary>
+    public void End(Quantize when = Quantize.Bar) => _commands.Enqueue(new EndCommand(when));
+
+    /// <summary>Jumps to a section.</summary>
+    public void GoTo(SectionKind section, Quantize when = Quantize.Phrase) =>
+        _commands.Enqueue(new SectionCommand(section, when));
 
     /// <summary>Changes the game state, by default on the next bar.</summary>
     public void SetState(GameState state, Quantize when = Quantize.Bar) =>
         _commands.Enqueue(new StateCommand(state, when));
+
+    /// <summary>Plays a short cue over the music, in its key and tempo, and dips the music under it.</summary>
+    public void Stinger(StingerKind kind, Quantize when = Quantize.Beat) =>
+        _commands.Enqueue(new StingerCommand(kind, when));
+
+    /// <summary>Lowers the music for a while, for dialogue or an important sound.</summary>
+    public void Duck(float level = 0.3f, double seconds = 2) =>
+        _commands.Enqueue(new DuckCommand(Math.Clamp(level, 0, 1), (float)Math.Max(0, seconds)));
 
     /// <summary>Overrides the state's intensity (0 to 1) until the next state change.</summary>
     public void SetIntensity(float value) => _commands.Enqueue(new IntensityCommand(Math.Clamp(value, 0, 1)));
@@ -72,60 +141,246 @@ public sealed class SoundtrackPlayer
 
     public void SetOctave(int octaves) => _commands.Enqueue(new OctaveCommand(Math.Clamp(octaves, -2, 2)));
 
+    /// <summary>Call once per game frame to receive events.</summary>
+    public void Update()
+    {
+        var now = Stopwatch.GetTimestamp();
+        while (_events.TryPeek(out var next) && next.Due <= now && _events.TryDequeue(out var due))
+            Event?.Invoke(due.Event);
+    }
+
     /// <summary>Overwrites <paramref name="buffer"/> with 48 kHz interleaved stereo. Audio thread only.</summary>
     public void Render(Span<float> buffer)
     {
+        _blockStart = Stopwatch.GetTimestamp();
         while (_commands.TryDequeue(out var command)) Apply(command);
-        if (_renderer is { } renderer) renderer.Render(buffer);
-        else buffer.Clear();
+
+        var frames = buffer.Length / 2;
+        for (_offset = 0; _offset < frames;)
+        {
+            var count = RenderSlice(buffer[(_offset * 2)..], frames - _offset);
+            _offset += count;
+        }
+    }
+
+    // Renders up to the next beat at most, so that changes land on exact samples.
+    private int RenderSlice(Span<float> output, int frames)
+    {
+        var count = Math.Min(frames, BlockFrames);
+        if (_cue is not { } cue)
+        {
+            output[..(count * 2)].Clear();
+            return count;
+        }
+
+        cue.Music.Prepare(); // may raise a beat, which applies whatever was waiting for it
+        if (_cue != cue)
+        {
+            cue = _cue!;
+            cue.Music.Prepare();
+        }
+
+        if (cue.Music.Finished)
+        {
+            // There are no more beats to wait for.
+            ApplyWaiting(cue, 0, 0, anyTime: true);
+            if (!_endedSent) { Raise(MusicEventKind.Ended, "", 0, 0); _endedSent = true; }
+            cue = _cue!;
+        }
+
+        count = Math.Min(count, cue.Music.FramesToNextBeat);
+        var music = _music.AsSpan(0, count * 2);
+        cue.Music.Render(music);
+        CrossFade(music);
+        ApplyDuck(music);
+        if (_stinging) AddStinger(cue, music);
+        music.CopyTo(output);
+        return count;
+    }
+
+    private void CrossFade(Span<float> music)
+    {
+        if (_outgoing is null) return;
+        var old = _extra.AsSpan(0, music.Length);
+        _outgoing.Music.Render(old);
+        for (var i = 0; i < music.Length; i += 2)
+        {
+            _fade = Math.Min(1, _fade + _fadeStep);
+            // Equal power, so the loudness holds steady through the change.
+            var (fadeIn, fadeOut) = MathF.SinCos(_fade * MathF.PI / 2);
+            music[i] = music[i] * fadeIn + old[i] * fadeOut;
+            music[i + 1] = music[i + 1] * fadeIn + old[i + 1] * fadeOut;
+        }
+        if (_fade >= 1) _outgoing = null;
+    }
+
+    private void ApplyDuck(Span<float> music)
+    {
+        for (var i = 0; i < music.Length; i += 2)
+        {
+            var target = _duckFrames > 0 ? _duckLevel : 1;
+            if (_duckFrames > 0) _duckFrames--;
+            var seconds = target < _duck ? DuckAttack : DuckRelease;
+            var step = 1f / (seconds * SongRenderer.SampleRate);
+            _duck += Math.Clamp(target - _duck, -step, step);
+            music[i] *= _duck;
+            music[i + 1] *= _duck;
+        }
+    }
+
+    private void AddStinger(Cue cue, Span<float> music)
+    {
+        var extra = _extra.AsSpan(0, music.Length);
+        cue.Stinger.Render(extra);
+        var peak = 0f;
+        for (var i = 0; i < music.Length; i++)
+        {
+            peak = Math.Max(peak, Math.Abs(extra[i]));
+            music[i] = Math.Clamp(music[i] + extra[i], -1, 1);
+        }
+        if (cue.Stinger.Finished && peak < 1e-4f) _stinging = false;
     }
 
     private void Apply(Command command)
     {
+        var idle = _cue is null || _cue.Music.Finished;
         switch (command)
         {
-            case PlayCommand play when _renderer is null:
-                _renderer = new SongRenderer(play.Song) { BarStarted = OnBar, Octave = _octave };
-                Enter(_pending ?? _state, immediate: true);
+            case PlayCommand play when idle || play.When == Quantize.Immediate:
+                Start(play);
                 break;
             case PlayCommand play:
-                _renderer.Play(play.Song);
+                _nextCue = play;
                 break;
             case StopCommand:
-                _renderer = null;
+                _cue = _outgoing = null;
+                _nextCue = null;
+                _nextSection = null;
+                _nextStinger = null;
+                _stinging = false;
                 break;
-            case StateCommand change when change.When == Quantize.Immediate || _renderer is null:
-                Enter(change.State, immediate: _renderer is null);
+            case EndCommand end:
+                Apply(new SectionCommand(SectionKind.Outro, end.When));
+                break;
+            case SectionCommand section when !idle:
+                if (section.When == Quantize.Immediate) Jump(section.Section);
+                else _nextSection = section;
+                break;
+            case StateCommand change when idle || change.When == Quantize.Immediate:
+                Enter(change.State, immediate: _cue is null);
                 break;
             case StateCommand change:
-                _pending = change.State;
+                _nextState = change;
+                break;
+            case StingerCommand stinger when _cue is not null:
+                if (idle || stinger.When == Quantize.Immediate) Sting(_cue, stinger.Kind);
+                else _nextStinger = stinger;
+                break;
+            case DuckCommand duck:
+                _duckLevel = duck.Level;
+                _duckFrames = (int)(duck.Seconds * SongRenderer.SampleRate);
                 break;
             case IntensityCommand intensity:
                 _intensity = intensity.Value;
                 UpdateLayers(immediate: false);
                 break;
-            case TempoCommand tempo when _renderer is not null:
-                _renderer.Bpm = tempo.Bpm;
+            case TempoCommand tempo when _cue is not null:
+                if (_nextCue is { } waiting) waiting.Cue.Music.Bpm = tempo.Bpm;
+                else _cue.Music.Bpm = tempo.Bpm;
                 break;
             case OctaveCommand octave:
                 _octave = octave.Octaves;
-                if (_renderer is not null) _renderer.Octave = _octave;
+                if (_cue is not null) _cue.Music.Octave = _octave;
                 break;
         }
     }
 
-    private void OnBar()
+    private void Start(PlayCommand play)
     {
-        if (_pending is { } pending) Enter(pending, immediate: false);
+        var previous = _cue;
+        var cue = play.Cue;
+        _cue = cue;
+        _nextCue = null;
+        _nextSection = null;
+        _stinging = false;
+        _endedSent = false;
+
+        cue.Music.Octave = _octave;
+        cue.Music.BeatStarted = (bar, beat) => OnBeat(cue, bar, beat);
+        if (_nextState is { } state) Enter(state.State, immediate: false);
+        UpdateLayers(immediate: true);
+        cue.Music.SetCutoff(_state.Cutoff, immediate: true);
+
+        if (previous is { Music.Finished: false })
+        {
+            previous.Music.BeatStarted = null;
+            _outgoing = previous;
+            _fade = 0;
+            _fadeStep = 1f / (play.FadeSeconds * SongRenderer.SampleRate);
+        }
+        else _outgoing = null;
+    }
+
+    private static bool Due(Quantize when, int bar, int beat) => when switch
+    {
+        Quantize.Bar => beat == 0,
+        Quantize.Phrase => beat == 0 && bar % 4 == 0,
+        _ => true,
+    };
+
+    private void OnBeat(Cue cue, int bar, int beat)
+    {
+        var kind = cue.Music.Kind;
+        ApplyWaiting(cue, bar, beat, anyTime: false);
+        if (_cue != cue) return; // a new song has taken over
+
+        // A jump restarts the count.
+        if (cue.Music.Tick == 0) (bar, beat) = (0, 0);
+        if (bar == 0 && beat == 0 || cue.Music.Kind != kind)
+            Raise(MusicEventKind.Section, cue.Music.Kind.ToString(), 1, 1);
+        Raise(MusicEventKind.Beat, "", bar + 1, beat + 1);
+    }
+
+    private void ApplyWaiting(Cue cue, int bar, int beat, bool anyTime)
+    {
+        if (_nextCue is { } play && (anyTime || Due(play.When, bar, beat)))
+        {
+            Start(play);
+            return;
+        }
+        // The end of a section is also the start of the next phrase, so sections of any length work.
+        if (_nextSection is { } section && (anyTime || Due(section.When, bar, beat))) Jump(section.Section);
+        if (_nextState is { } state && (anyTime || Due(state.When, bar, beat))) Enter(state.State, immediate: false);
+        if (_nextStinger is { } stinger && (anyTime || Due(stinger.When, bar, beat))) Sting(cue, stinger.Kind);
+    }
+
+    private void Jump(SectionKind section)
+    {
+        _nextSection = null;
+        _cue?.Music.Jump(section);
+    }
+
+    private void Sting(Cue cue, StingerKind kind)
+    {
+        _nextStinger = null;
+        cue.Stinger.Play(cue.Stingers[(int)kind][cue.Music.Chord]);
+        cue.Stinger.Bpm = cue.Music.Bpm;
+        _stinging = true;
+
+        var bars = kind == StingerKind.GameOver ? 2 : 1;
+        _duckLevel = 0.35f;
+        _duckFrames = (int)(bars * 4 * 60 / cue.Music.Bpm * SongRenderer.SampleRate);
+        Raise(MusicEventKind.Stinger, kind.ToString(), 0, 0);
     }
 
     private void Enter(GameState state, bool immediate)
     {
         _state = state;
-        _pending = null;
+        _nextState = null;
         _intensity = state.Intensity;
         UpdateLayers(immediate);
-        _renderer?.SetCutoff(state.Cutoff, immediate);
+        _cue?.Music.SetCutoff(state.Cutoff, immediate);
+        Raise(MusicEventKind.State, state.Name, 0, 0);
     }
 
     private void UpdateLayers(bool immediate)
@@ -134,7 +389,15 @@ public sealed class SoundtrackPlayer
         {
             var role = (Role)i;
             _on[i] = _state.Plays(role, _intensity, _on[i] && !immediate);
-            _renderer?.SetLayer(role, _on[i] ? 1 : 0, immediate);
+            _cue?.Music.SetLayer(role, _on[i] ? 1 : 0, immediate);
         }
+    }
+
+    private void Raise(MusicEventKind kind, string name, int bar, int beat)
+    {
+        var delay = OutputLatency.TotalSeconds + (double)_offset / SongRenderer.SampleRate;
+        // Nobody may be calling Update, so the queue is kept short.
+        if (_events.Count > 256) _events.TryDequeue(out _);
+        _events.Enqueue((_blockStart + (long)(delay * Stopwatch.Frequency), new MusicEvent(kind, name, bar, beat)));
     }
 }

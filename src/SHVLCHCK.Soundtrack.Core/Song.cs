@@ -17,7 +17,12 @@ public sealed record Section(string Name, int Bars, IReadOnlyList<int> Chords, I
     public Track this[Role role] => Tracks.First(t => t.Role == role);
 }
 
-/// <summary>A generated song: an intro that plays once, then a loop.</summary>
+/// <summary>The parts of a song.</summary>
+public enum SectionKind { Intro, A, B, Outro }
+
+/// <summary>
+/// A generated song. The intro plays once, A and B then alternate, and the outro ends it on request.
+/// </summary>
 public sealed record Song(
     ulong Seed,
     int GeneratorVersion,
@@ -25,4 +30,15 @@ public sealed record Song(
     Mode Mode,
     int Bpm,
     Section Intro,
-    Section Loop);
+    Section A,
+    Section B,
+    Section Outro)
+{
+    public Section this[SectionKind kind] => kind switch
+    {
+        SectionKind.Intro => Intro,
+        SectionKind.A => A,
+        SectionKind.B => B,
+        _ => Outro,
+    };
+}

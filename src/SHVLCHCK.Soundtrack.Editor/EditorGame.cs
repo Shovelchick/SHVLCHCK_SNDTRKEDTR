@@ -16,10 +16,13 @@ internal sealed class EditorGame : Xna.Game
     [
         (ImGuiKey.Backspace, Keys.Back), (ImGuiKey.Delete, Keys.Delete), (ImGuiKey.Enter, Keys.Enter),
         (ImGuiKey.LeftArrow, Keys.Left), (ImGuiKey.RightArrow, Keys.Right), (ImGuiKey.Tab, Keys.Tab),
-        (ImGuiKey.Escape, Keys.Escape), (ImGuiKey.A, Keys.A), (ImGuiKey.ModCtrl, Keys.LeftControl),
+        (ImGuiKey.Escape, Keys.Escape), (ImGuiKey.A, Keys.A), (ImGuiKey.Z, Keys.Z), (ImGuiKey.Y, Keys.Y),
     ];
 
-    private readonly EditorModel _model = new();
+    private readonly EditorModel _model;
+    private string _name = "my-theme";
+    private float _health = 1;
+    private bool _enemies;
     private readonly string? _smokeScreenshot;
     private ImGuiRenderer _renderer = null!;
     private SoundtrackOutput? _output;
@@ -32,7 +35,12 @@ internal sealed class EditorGame : Xna.Game
     public EditorGame(string? smokeScreenshot = null)
     {
         _smokeScreenshot = smokeScreenshot;
-        _ = new Xna.GraphicsDeviceManager(this) { PreferredBackBufferWidth = 1100, PreferredBackBufferHeight = 640 };
+        // The unattended check must not touch the user's projects or recovery file.
+        var scratch = smokeScreenshot is null ? null : Directory.CreateTempSubdirectory("shvlchck").FullName;
+        _model = new EditorModel(
+            scratch ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SHVLCHCK Soundtrack Engine"),
+            scratch ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SHVLCHCK", "SoundtrackEngine"));
+        _ = new Xna.GraphicsDeviceManager(this) { PreferredBackBufferWidth = 1100, PreferredBackBufferHeight = 760 };
         Window.Title = "SHVLCHCK Soundtrack Engine";
         Window.AllowUserResizing = true;
         IsMouseVisible = true;
@@ -50,11 +58,14 @@ internal sealed class EditorGame : Xna.Game
         Window.TextInput += (_, e) => { if (!char.IsControl(e.Character)) ImGui.GetIO().AddInputCharacter(e.Character); };
         _renderer = new ImGuiRenderer(GraphicsDevice);
         _output = new SoundtrackOutput(_model.Player.Render);
+        // Events should arrive when the sound does: queued blocks plus the system mixer.
+        _model.Player.OutputLatency = TimeSpan.FromMilliseconds(_output.FallbackReason is null ? 110 : 200);
     }
 
     protected override void Update(Xna.GameTime gameTime)
     {
         _output?.Update();
+        _model.Update(gameTime.ElapsedGameTime);
         base.Update(gameTime);
     }
 
@@ -75,12 +86,13 @@ internal sealed class EditorGame : Xna.Game
         _renderer.Render(ImGui.GetDrawData(), width, height);
 
         _frame++;
-        if (_smokeScreenshot is not null && _frame == 240) FinishSmokeRun(width, height);
+        if (_smokeScreenshot is not null && _frame == 280) FinishSmokeRun(width, height);
         base.Draw(gameTime);
     }
 
     protected override void UnloadContent()
     {
+        _model.Autosave();
         _output?.Dispose();
         _output = null;
     }
@@ -104,14 +116,18 @@ internal sealed class EditorGame : Xna.Game
         io.AddMouseWheelEvent(0, (mouse.ScrollWheelValue - _wheel) / 120f);
         _wheel = mouse.ScrollWheelValue;
         foreach (var (key, source) in EditKeys) io.AddKeyEvent(key, IsActive && keyboard.IsKeyDown(source));
+        io.AddKeyEvent(ImGuiKey.ModCtrl,
+            IsActive && (keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl)));
     }
 
     private void Layout(int width, int height)
     {
         var status = _model.Player.Status;
+        Shortcuts();
         ImGui.SetNextWindowPos(Vector2.Zero);
         ImGui.SetNextWindowSize(new Vector2(width, height));
         ImGui.Begin("editor", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove);
+        ProjectBar();
         if (ImGui.BeginTable("columns", 2, ImGuiTableFlags.SizingStretchSame))
         {
             ImGui.TableNextColumn();
@@ -131,6 +147,56 @@ internal sealed class EditorGame : Xna.Game
         ImGui.End();
     }
 
+    private void Shortcuts()
+    {
+        var io = ImGui.GetIO();
+        if (!io.KeyCtrl || io.WantTextInput) return;
+        if (ImGui.IsKeyPressed(ImGuiKey.Z, false)) _model.Undo();
+        if (ImGui.IsKeyPressed(ImGuiKey.Y, false)) _model.Redo();
+    }
+
+    private void ProjectBar()
+    {
+        if (_model.CanRecover)
+        {
+            ImGui.Text("There is unsaved work from last time.");
+            ImGui.SameLine();
+            if (ImGui.Button("Recover")) _model.Recover();
+            ImGui.SameLine();
+            if (ImGui.Button("Discard")) _model.DiscardRecovery();
+        }
+
+        ImGui.SetNextItemWidth(220);
+        ImGui.InputText("##name", ref _name, 80);
+        ImGui.SameLine();
+        if (ImGui.Button("Save")) _model.Save(_name.Trim());
+        ImGui.SameLine();
+        if (ImGui.Button("Open...")) ImGui.OpenPopup("open");
+        if (ImGui.BeginPopup("open"))
+        {
+            var names = _model.ProjectNames();
+            if (names.Count == 0) ImGui.TextDisabled("No saved projects yet");
+            foreach (var name in names)
+                if (ImGui.Selectable(name))
+                {
+                    _name = name;
+                    _model.Open(name);
+                }
+            ImGui.EndPopup();
+        }
+
+        ImGui.SameLine(0, 30);
+        ImGui.BeginDisabled(_model.UndoLabel is null);
+        if (ImGui.Button("Undo")) _model.Undo();
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.BeginDisabled(_model.RedoLabel is null);
+        if (ImGui.Button("Redo")) _model.Redo();
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.TextDisabled(_model.Dirty ? "Unsaved changes" : "");
+    }
+
     private void SongPanel(PlayerStatus status)
     {
         ImGui.SeparatorText("Song");
@@ -144,22 +210,49 @@ internal sealed class EditorGame : Xna.Game
             _model.Generate((ulong)_seed);
         }
 
-        var song = _model.Song;
+        var song = _model.Project.Song;
         string[] notes = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
         ImGui.Text($"Seed {song.Seed}: {notes[song.Tonic]} {song.Mode}, composed at {song.Bpm} BPM");
 
         ImGui.Spacing();
         if (ImGui.Button(status.Playing ? "Restart" : "Play", new Vector2(120, 0))) _model.Play();
         ImGui.SameLine();
-        if (ImGui.Button("Stop", new Vector2(120, 0))) _model.Stop();
-        ImGui.Text(!status.Playing ? "Stopped"
-            : $"{(status.InIntro ? "Intro" : "Loop")}, bar {status.Bar}, beat {status.Beat}");
+        if (ImGui.Button("Stop", new Vector2(120, 0))) _model.Player.Stop();
+        ImGui.SameLine();
+        if (ImGui.Button("End", new Vector2(120, 0))) _model.Player.End();
+        ImGui.Text(!status.Playing ? "Stopped" : $"{status.Section}, bar {status.Bar}");
+        for (var beat = 1; status.Playing && beat <= 4; beat++)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(beat == status.Beat ? Theme.Accent : new Vector4(0.3f, 0.3f, 0.36f, 1), "o");
+        }
 
         ImGui.Spacing();
-        var tempo = _model.Tempo;
+        var tempo = _model.Project.Tempo;
         if (ImGui.SliderInt("Tempo", ref tempo, 60, 200, "%d BPM")) _model.SetTempo(tempo);
-        var octave = _model.Octave;
+        var octave = _model.Project.Octave;
         if (ImGui.SliderInt("Octave", ref octave, -2, 2)) _model.SetOctave(octave);
+
+        ImGui.SeparatorText("Sections");
+        foreach (var section in (SectionKind[])[SectionKind.A, SectionKind.B])
+        {
+            var current = status.Playing && status.Section == section;
+            if (current) ImGui.PushStyleColor(ImGuiCol.Button, Theme.Accent);
+            if (ImGui.Button($"Section {section}", new Vector2(130, 0))) _model.Player.GoTo(section);
+            if (current) ImGui.PopStyleColor();
+            ImGui.SameLine();
+        }
+        ImGui.NewLine();
+        ImGui.Text(status.PendingSection is { } next ? $"{next} starts with the next phrase" : " ");
+
+        ImGui.SeparatorText("Stingers");
+        if (ImGui.Button("Victory")) _model.Player.Stinger(StingerKind.Victory);
+        ImGui.SameLine();
+        if (ImGui.Button("Level up")) _model.Player.Stinger(StingerKind.LevelUp);
+        ImGui.SameLine();
+        if (ImGui.Button("Game over")) _model.Player.Stinger(StingerKind.GameOver);
+        ImGui.SameLine();
+        if (ImGui.Button("Duck")) _model.Player.Duck();
 
         ImGui.Spacing();
         if (ImGui.Button("Export WAV")) _model.Export();
@@ -185,6 +278,15 @@ internal sealed class EditorGame : Xna.Game
         var intensity = status.Intensity;
         if (ImGui.SliderFloat("Intensity", ref intensity, 0, 1, "%.2f")) _model.Player.SetIntensity(intensity);
 
+        ImGui.SeparatorText("Game simulator");
+        var changed = ImGui.SliderFloat("Health", ref _health, 0, 1, "%.2f");
+        changed |= ImGui.Checkbox("Enemies nearby", ref _enemies);
+        if (changed)
+        {
+            var wanted = _health < 0.3f ? GameState.LowHealth : _enemies ? GameState.Combat : GameState.Exploration;
+            if (wanted.Name != (status.PendingState ?? status.State)) _model.SetState(wanted);
+        }
+
         ImGui.SeparatorText("Layers");
         foreach (var role in Enum.GetValues<Role>())
         {
@@ -206,7 +308,7 @@ internal sealed class EditorGame : Xna.Game
         }
 
         var status = _model.Player.Status;
-        Console.WriteLine($"state={status.State} playing={status.Playing} intro={status.InIntro} bar={status.Bar} " +
+        Console.WriteLine($"state={status.State} playing={status.Playing} section={status.Section} bar={status.Bar} " +
             $"fallback={_output?.FallbackReason ?? "none"} error={_output?.Error?.Message ?? "none"}");
         Exit();
     }

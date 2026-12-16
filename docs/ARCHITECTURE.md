@@ -1,6 +1,6 @@
 # SHVLCHCK Soundtrack Engine: architecture and phased plan
 
-Status: phases 0 and 1 done, 2026-12-16. See the [phase 0 results](PHASE0-RESULTS.md). The stinger, section branching and `Quantize.Beat` parts of the design are not built yet, and the game API below is the target; see the README for what exists.
+Status: phases 0 to 2 done, 2026-12-16. See the [phase 0 results](PHASE0-RESULTS.md). The game API below is an early sketch; the README shows the current one.
 
 ## 1. Goal and scope
 

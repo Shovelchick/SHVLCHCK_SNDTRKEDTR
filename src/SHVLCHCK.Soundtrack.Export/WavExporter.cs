@@ -26,7 +26,7 @@ public static class WavExporter
         int Frames(int ticks) =>
             (int)Math.Round(ticks * 60.0 / (renderer.Bpm * Music.TicksPerBeat) * SongRenderer.SampleRate);
         var intro = Frames(song.Intro.LengthTicks);
-        var loop = Frames(song.Loop.LengthTicks);
+        var loop = Frames(song.A.LengthTicks + song.B.LengthTicks);
 
         // Render the loop twice and use the second pass: it already carries the tail of the first,
         // so its end runs straight back into its start.

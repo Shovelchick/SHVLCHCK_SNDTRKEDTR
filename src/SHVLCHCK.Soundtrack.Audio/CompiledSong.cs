@@ -4,27 +4,50 @@ using SHVLCHCK.Soundtrack.Core;
 namespace SHVLCHCK.Soundtrack.Audio;
 
 /// <summary>
-/// A song turned into time-ordered MIDI events, built ahead of time so the audio thread does not
-/// allocate. Give each renderer its own instance.
+/// Sections turned into time-ordered MIDI events, built ahead of time so sequencing does not allocate.
+/// Give each renderer its own instance.
 /// </summary>
 public sealed class CompiledSong
 {
     internal readonly record struct Event(int Tick, Role Role, bool On, int Pitch, NoteEvent Midi);
 
+    internal sealed record Part(Section Section, Event[] Events);
+
+    private readonly Part?[] _parts = new Part?[Enum.GetValues<SectionKind>().Length];
+
     public CompiledSong(Song song)
     {
-        Song = song;
-        Intro = Compile(song.Intro);
-        Loop = Compile(song.Loop);
+        Bpm = song.Bpm;
+        foreach (var kind in Enum.GetValues<SectionKind>()) _parts[(int)kind] = Compile(song[kind]);
     }
 
-    public Song Song { get; }
+    private CompiledSong(Section section, int bpm)
+    {
+        Bpm = bpm;
+        OneShot = true;
+        _parts[(int)SectionKind.Intro] = Compile(section);
+    }
 
-    internal Event[] Intro { get; }
+    /// <summary>A single section that plays once and stops, such as a stinger.</summary>
+    public static CompiledSong Once(Section section, int bpm) => new(section, bpm);
 
-    internal Event[] Loop { get; }
+    public int Bpm { get; }
 
-    private static Event[] Compile(Section section)
+    public bool OneShot { get; }
+
+    internal Part this[SectionKind kind] => _parts[(int)kind]
+        ?? throw new InvalidOperationException($"This song has no {kind} section.");
+
+    /// <summary>What follows a section when nothing else is asked for. Null means the music ends.</summary>
+    internal SectionKind? After(SectionKind kind) => kind switch
+    {
+        _ when OneShot => null,
+        SectionKind.Intro or SectionKind.B => SectionKind.A,
+        SectionKind.A => SectionKind.B,
+        _ => null,
+    };
+
+    private static Part Compile(Section section)
     {
         var events = new List<Event>();
         foreach (var track in section.Tracks)
@@ -40,6 +63,6 @@ public sealed class CompiledSong
             }
         }
         // Offs sort before ons on the same tick, so a repeated pitch is released before it restarts.
-        return [.. events.OrderBy(e => e.Tick).ThenBy(e => e.On)];
+        return new Part(section, [.. events.OrderBy(e => e.Tick).ThenBy(e => e.On)]);
     }
 }

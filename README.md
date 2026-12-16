@@ -2,7 +2,7 @@
 
 A game soundtrack engine in MonoGame, .NET 11 and C#. It composes a theme from a seed and adapts it to what the game is doing.
 
-Phase 1 is in place: a chiptune adventure theme with drums, bass, harmony, melody and combat percussion, three game states that change on the bar, live tempo and octave, and WAV export with loop points.
+Phases 1 and 2 are in place: a chiptune adventure theme with an intro, two sections and an outro; five layers and three game states that change on the bar; crossfades between themes, stingers, ducking and beat events; project files with undo, redo and autosave; live tempo and octave; and WAV export with loop points.
 
 ## Run it
 
@@ -29,7 +29,15 @@ music.Play(AdventureComposer.Compose(seed: 1));
 
 music.SetState(GameState.Combat);   // takes effect on the next bar
 music.SetIntensity(0.7f);
+music.GoTo(SectionKind.B);           // at the next four bar phrase
+music.Stinger(StingerKind.Victory);  // on the next beat, in the current key
+music.Duck();                        // make room for dialogue
+music.Play(otherSong);               // crossfades in on the next bar
+music.End();                         // outro, then silence
 
+music.Event += e => { };             // beats, sections, states, stingers, end
+
+music.Update();                      // once per frame, raises events
 output.Update();                    // once per frame
 output.Dispose();                   // on exit
 ```

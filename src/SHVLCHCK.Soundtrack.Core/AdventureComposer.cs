@@ -1,13 +1,13 @@
 namespace SHVLCHCK.Soundtrack.Core;
 
 /// <summary>
-/// Writes a 4/4 adventure theme from a seed: a two bar intro and an eight bar loop.
+/// Writes a 4/4 adventure theme from a seed: a two bar intro, two eight bar sections and a two bar outro.
 /// Patterns and progressions are authored by hand; the seed chooses and varies them.
 /// </summary>
 public static class AdventureComposer
 {
     /// <summary>Raise this whenever a change would give an old seed different notes.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     private const int Step = Music.TicksPerStep;
     private const int Kick = 36, Snare = 38, Hat = 42, OpenHat = 46, Tom = 45;
@@ -37,14 +37,41 @@ public static class AdventureComposer
         var tonic = setup.Next(12);
         var mode = (Mode)setup.Next(4);
         var bpm = 108 + 4 * setup.Next(8);
-        var (call, answer) = setup.Pick(Progressions[mode]);
+        var progressions = Progressions[mode];
+        var chosen = setup.Next(progressions.Length);
+        var (call, answer) = progressions[chosen];
+        // B takes a different progression, so it sounds like a new part.
+        var (bridge, turn) = progressions[(chosen + 1 + setup.Next(progressions.Length - 1)) % progressions.Length];
 
-        int[] loopChords = [.. call, .. answer];
-        int[] introChords = [0, loopChords[^1]];
+        int[] a = [.. call, .. answer];
+        int[] b = [.. bridge, .. turn];
+        int[] intro = [0, a[^1]];
 
         return new Song(seed, Version, tonic, mode, bpm,
-            Write(seed, "intro", introChords, tonic, mode),
-            Write(seed, "loop", loopChords, tonic, mode));
+            Write(seed, "intro", intro, tonic, mode),
+            Write(seed, "loop", a, tonic, mode),
+            Write(seed, "b", b, tonic, mode),
+            Ending(seed, tonic, mode));
+    }
+
+    // One more bar leading home, then the home chord held.
+    private static Section Ending(ulong seed, int tonic, Mode mode)
+    {
+        var lead = Write(seed, "outro", [mode == Mode.Major ? 4 : 6], tonic, mode);
+        const int Bar = Music.TicksPerBar, Hold = Bar - Music.TicksPerBeat;
+        Note Long(int root, int degree, int velocity) => new(Bar, Hold, Music.Pitch(root + tonic, mode, degree), velocity);
+        return new Section("outro", 2, [lead.Chords[0], 0], [.. lead.Tracks.Select(track => new Track(track.Role,
+        [
+            .. track.Notes,
+            .. track.Role switch
+            {
+                Role.Drums => [Hit(1, 0, Kick, 115), Hit(1, 0, OpenHat, 80)],
+                Role.Bass => [Long(36, 0, 100)],
+                Role.Harmony => [Long(60, 0, 70), Long(60, 2, 70), Long(60, 4, 70)],
+                Role.Melody => [Long(72, 0, 100)],
+                _ => Array.Empty<Note>(),
+            },
+        ]))]);
     }
 
     // Every role in every section has its own random stream, so changing one leaves the others alone.

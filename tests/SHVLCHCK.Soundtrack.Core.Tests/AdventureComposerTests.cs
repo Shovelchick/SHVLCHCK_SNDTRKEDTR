@@ -6,7 +6,7 @@ namespace SHVLCHCK.Soundtrack.Core.Tests;
 public class AdventureComposerTests
 {
     private static string Describe(Song song) => string.Join(';',
-        new[] { song.Intro, song.Loop }.SelectMany(s => s.Tracks).SelectMany(t =>
+        new[] { song.Intro, song.A, song.B, song.Outro }.SelectMany(s => s.Tracks).SelectMany(t =>
             t.Notes.Select(n => $"{t.Role},{n.Start},{n.Length},{n.Pitch},{n.Velocity}")))
         + $"|{song.Tonic},{song.Mode},{song.Bpm}";
 
@@ -22,18 +22,18 @@ public class AdventureComposerTests
 
     // If this fails, old seeds now sound different: raise AdventureComposer.Version and update the hash.
     [Fact]
-    public void Version1OutputHasNotChanged()
+    public void Version2OutputHasNotChanged()
     {
         var all = string.Join('\n', new ulong[] { 1, 2, 3, 1234 }.Select(s => Describe(AdventureComposer.Compose(s))));
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(all)))[..16];
-        Assert.Equal("A6BA3C7ECCA1CC29", hash);
+        Assert.Equal("358BDAD86164AAF3", hash);
     }
 
     [Fact]
     public void PitchedNotesStayInKeyAndEveryNoteFitsItsSection()
     {
         foreach (var song in ManySongs())
-            foreach (var section in new[] { song.Intro, song.Loop })
+            foreach (var section in new[] { song.Intro, song.A, song.B, song.Outro })
                 foreach (var track in section.Tracks)
                 {
                     Assert.NotEmpty(track.Notes);
@@ -49,9 +49,10 @@ public class AdventureComposerTests
     }
 
     [Fact]
-    public void IntroIsTwoBarsAndLoopIsEight()
+    public void SectionsHaveTheirLengthsAndBDiffersFromA()
     {
         var song = AdventureComposer.Compose(7);
-        Assert.Equal((2, 8), (song.Intro.Bars, song.Loop.Bars));
+        Assert.Equal((2, 8, 8, 2), (song.Intro.Bars, song.A.Bars, song.B.Bars, song.Outro.Bars));
+        Assert.All(ManySongs(), s => Assert.NotEqual(s.A.Chords, s.B.Chords));
     }
 }

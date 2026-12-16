@@ -26,19 +26,30 @@ public class SongRendererTests
         Assert.Equal(Render(Renderer(), 8, 512), Render(Renderer(), 8, 441));
 
     [Fact]
-    public void BarsStartOnTheExactSample()
+    public void SectionsFollowEachOtherOnTheExactSample()
     {
         var renderer = Renderer();
         renderer.Bpm = 120; // one bar is 96000 frames
-        var starts = new List<long>();
+        var starts = new List<(SectionKind, long)>();
         long frame = 0;
-        renderer.BarStarted = () => starts.Add(frame);
+        renderer.BeatStarted = (bar, beat) => { if (bar == 0 && beat == 0) starts.Add((renderer.Kind, frame)); };
         var one = new float[2];
-        for (; frame < 96_000 * 12 + 1; frame++) renderer.Render(one);
+        for (; frame < 96_000 * 26 + 1; frame++) renderer.Render(one);
 
-        // Twelve bars: two of intro, eight of loop, two into the second pass.
-        Assert.Equal(Enumerable.Range(0, 13).Select(i => i * 96_000L), starts);
-        Assert.False(renderer.InIntro);
+        Assert.Equal(
+            [(SectionKind.Intro, 0), (SectionKind.A, 192_000), (SectionKind.B, 960_000),
+             (SectionKind.A, 1_728_000), (SectionKind.B, 2_496_000)],
+            starts);
+    }
+
+    [Fact]
+    public void TheOutroEndsTheMusic()
+    {
+        var renderer = Renderer();
+        renderer.Jump(SectionKind.Outro);
+        Render(renderer, 8);
+        Assert.True(renderer.Finished);
+        Assert.All(Render(renderer, 1), sample => Assert.InRange(sample, -0.001f, 0.001f));
     }
 
     [Fact]

@@ -11,4 +11,7 @@
     <PackageReference Include="Hexa.NET.ImGui" />
     <None Include="Assets/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SHVLCHCK.Soundtrack.Editor.Tests" />
+  </ItemGroup>
 </Project>

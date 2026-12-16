@@ -1,0 +1,49 @@
+namespace SHVLCHCK.Soundtrack.Core;
+
+/// <summary>Undo and redo over immutable snapshots.</summary>
+public sealed class History<T>(T initial)
+{
+    private readonly List<(T State, string Label)> _past = [];
+    private readonly List<(T State, string Label)> _future = [];
+    private string _label = "";
+
+    public T Present { get; private set; } = initial;
+
+    public string? UndoLabel => _past.Count > 0 ? _label : null;
+
+    public string? RedoLabel => _future.Count > 0 ? _future[^1].Label : null;
+
+    /// <param name="next">The new state.</param>
+    /// <param name="label">What changed, for menus.</param>
+    /// <param name="merge">
+    /// Folds this change into the previous one with the same label, so dragging a slider is one step.
+    /// </param>
+    public void Apply(T next, string label, bool merge = false)
+    {
+        if (EqualityComparer<T>.Default.Equals(next, Present)) return;
+        if (!merge || label != _label || _past.Count == 0 || _future.Count > 0) _past.Add((Present, _label));
+        _future.Clear();
+        (Present, _label) = (next, label);
+    }
+
+    public bool Undo() => Step(_past, _future);
+
+    public bool Redo() => Step(_future, _past);
+
+    private bool Step(List<(T State, string Label)> from, List<(T State, string Label)> to)
+    {
+        if (from.Count == 0) return false;
+        to.Add((Present, _label));
+        (Present, _label) = from[^1];
+        from.RemoveAt(from.Count - 1);
+        return true;
+    }
+
+    /// <summary>Starts over, for a newly opened project.</summary>
+    public void Reset(T state)
+    {
+        _past.Clear();
+        _future.Clear();
+        (Present, _label) = (state, "");
+    }
+}

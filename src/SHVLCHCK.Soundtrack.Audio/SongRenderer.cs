@@ -4,7 +4,7 @@ using SHVLCHCK.Soundtrack.Core;
 namespace SHVLCHCK.Soundtrack.Audio;
 
 /// <summary>
-/// The section sequencer and mixer: plays the intro once, then the loop, on the exact sample,
+/// The section sequencer and mixer: moves from section to section on the exact sample,
 /// with one layer per <see cref="Role"/>. Live playback and export both use it.
 /// It is not thread-safe; only the thread that renders may change it.
 /// </summary>
@@ -25,9 +25,9 @@ public sealed class SongRenderer
     private readonly BiQuadFilter _rightFilter = BiQuadFilter.LowPassFilter(SampleRate, OpenCutoff, 0.707f);
 
     private CompiledSong _song;
-    private CompiledSong.Event[] _events;
+    private CompiledSong.Part _part;
     private int _next;
-    private int _nextBar;
+    private int _nextBeat;
     private double _tick;
     private float _cutoff = OpenCutoff, _cutoffTarget = OpenCutoff;
 
@@ -40,9 +40,8 @@ public sealed class SongRenderer
         Array.Fill(_gains, 1f);
         Array.Fill(_targets, 1f);
         _song = song;
-        _events = song.Intro;
-        Bpm = song.Song.Bpm;
-        InIntro = true;
+        _part = song[SectionKind.Intro];
+        Bpm = song.Bpm;
     }
 
     public double Bpm { get; set; }
@@ -50,15 +49,22 @@ public sealed class SongRenderer
     /// <summary>Added to pitched parts, in octaves. Applies to notes that start afterwards.</summary>
     public int Octave { get; set; }
 
-    public bool InIntro { get; private set; }
+    public SectionKind Kind { get; private set; }
+
+    /// <summary>True once the last section has played out. Release tails may still be sounding.</summary>
+    public bool Finished { get; private set; }
 
     /// <summary>Position within the current section, in ticks.</summary>
     public double Tick => _tick;
 
+    /// <summary>The scale degree of the chord under the current bar.</summary>
+    public int Chord => _part.Section.Chords[Math.Min((int)(_tick / Music.TicksPerBar), _part.Section.Bars - 1)];
+
     /// <summary>
-    /// Called on the rendering thread on the first sample of every bar, before that bar's notes.
+    /// Called on the rendering thread on the first sample of every beat, before the notes on it, with
+    /// the bar and beat counted from zero within the section. It may call <see cref="Jump"/>.
     /// </summary>
-    public Action? BarStarted { get; set; }
+    public Action<int, int>? BeatStarted { get; set; }
 
     public float Gain(Role role) => _gains[(int)role];
 
@@ -82,21 +88,41 @@ public sealed class SongRenderer
     /// <summary>Starts another song from its intro. Sounding notes are released, not cut.</summary>
     public void Play(CompiledSong song)
     {
-        foreach (var instrument in _instruments) instrument.AllSoundOff();
         _song = song;
-        _events = song.Intro;
-        Bpm = song.Song.Bpm;
-        InIntro = true;
-        _tick = 0;
-        _next = _nextBar = 0;
+        Bpm = song.Bpm;
+        Finished = false;
+        Enter(SectionKind.Intro);
+        _nextBeat = 0;
     }
 
-    /// <summary>Skips the intro. Call it before the first render.</summary>
-    public void StartAtLoop()
+    /// <summary>Moves to the start of a section now. Call it from <see cref="BeatStarted"/> to stay in time.</summary>
+    public void Jump(SectionKind kind)
     {
-        _events = _song.Loop;
-        InIntro = false;
+        Finished = false;
+        Enter(kind);
     }
+
+    private void Enter(SectionKind kind)
+    {
+        foreach (var instrument in _instruments) instrument.AllSoundOff();
+        Kind = kind;
+        _part = _song[kind];
+        _tick = 0;
+        _next = 0;
+        // The beat being announced is the first of the new section.
+        _nextBeat = 1;
+    }
+
+    /// <summary>Handles everything due at the current position. <see cref="Render"/> does this itself.</summary>
+    public void Prepare() => Advance();
+
+    /// <summary>How many frames can be rendered before the next beat begins.</summary>
+    public int FramesToNextBeat =>
+        Finished ? int.MaxValue : FramesUntil(_nextBeat * Music.TicksPerBeat);
+
+    private double TicksPerFrame => Bpm * Music.TicksPerBeat / 60 / SampleRate;
+
+    private int FramesUntil(double tick) => (int)Math.Max(1, Math.Ceiling((tick - _tick) / TicksPerFrame - Slack));
 
     /// <summary>Overwrites <paramref name="buffer"/> with interleaved stereo samples.</summary>
     public void Render(Span<float> buffer)
@@ -107,49 +133,52 @@ public sealed class SongRenderer
         {
             Advance();
 
-            var ticksPerFrame = Bpm * Music.TicksPerBeat / 60 / SampleRate;
-            double boundary = Math.Min(_nextBar * Music.TicksPerBar, Current.LengthTicks);
-            if (_next < _events.Length) boundary = Math.Min(boundary, _events[_next].Tick);
+            var count = Math.Min(frames - done, ChunkFrames);
+            if (!Finished)
+            {
+                double boundary = Math.Min(_nextBeat * Music.TicksPerBeat, _part.Section.LengthTicks);
+                if (_next < _part.Events.Length) boundary = Math.Min(boundary, _part.Events[_next].Tick);
+                count = Math.Min(count, FramesUntil(boundary));
+            }
 
-            var until = (int)Math.Max(1, Math.Ceiling((boundary - _tick) / ticksPerFrame - Slack));
-            var count = Math.Min(Math.Min(until, frames - done), ChunkFrames);
             Mix(buffer.Slice(done * 2, count * 2));
-            _tick += count * ticksPerFrame;
+            if (!Finished) _tick += count * TicksPerFrame;
             done += count;
         }
     }
 
-    private Section Current => InIntro ? _song.Song.Intro : _song.Song.Loop;
-
-    // Handles everything due at the current position: section ends, bar starts, then notes.
+    // Handles everything due at the current position: section ends, beat starts, then notes.
     private void Advance()
     {
-        while (true)
+        while (!Finished)
         {
-            var length = Current.LengthTicks;
+            var events = _part.Events;
+            var length = _part.Section.LengthTicks;
             if (_tick >= length - Slack)
             {
-                while (_next < _events.Length) Dispatch(_events[_next++]);
-                _tick = Math.Max(0, _tick - length);
-                _events = _song.Loop;
-                InIntro = false;
-                _next = _nextBar = 0;
+                while (_next < events.Length) Dispatch(events[_next++]);
+                var over = Math.Max(0, _tick - length);
+                if (_song.After(Kind) is not { } following) { Finished = true; return; }
+                Kind = following;
+                _part = _song[following];
+                _tick = over;
+                _next = _nextBeat = 0;
                 continue;
             }
 
-            if (_tick >= _nextBar * Music.TicksPerBar - Slack)
+            if (_tick >= _nextBeat * Music.TicksPerBeat - Slack)
             {
-                // Notes ending on the bar line are released before anything reacts to the new bar.
-                while (_next < _events.Length && !_events[_next].On && _events[_next].Tick <= _tick + Slack)
-                    Dispatch(_events[_next++]);
-                _nextBar++;
-                BarStarted?.Invoke();
+                // Notes ending on the beat are released before anything reacts to it.
+                while (_next < events.Length && !events[_next].On && events[_next].Tick <= _tick + Slack)
+                    Dispatch(events[_next++]);
+                var beat = _nextBeat++;
+                BeatStarted?.Invoke(beat / 4, beat % 4);
                 continue;
             }
 
-            if (_next < _events.Length && _events[_next].Tick <= _tick + Slack)
+            if (_next < events.Length && events[_next].Tick <= _tick + Slack)
             {
-                Dispatch(_events[_next++]);
+                Dispatch(events[_next++]);
                 continue;
             }
             return;
