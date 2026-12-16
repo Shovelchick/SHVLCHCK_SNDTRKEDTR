@@ -258,8 +258,20 @@ internal sealed class EditorModel
         Message = $"Opened {Path.GetFileNameWithoutExtension(path)}";
     }
 
+    /// <summary>Plays the unsaved work from the previous session, without opening it.</summary>
+    public void Listen() => Try("Listen", () =>
+    {
+        var project = ProjectFile.Load(_autosave);
+        var arranged = Arranger.Arrange(project.Song, project.Mood, project.Remix);
+        Player.SetOctave(project.Octave);
+        // A SoundFont is not loaded for a preview, so the Realistic style is heard on the simple synth.
+        Player.Play(arranged.Song, Quantize.Immediate, bpm: project.Tempo * arranged.TempoScale,
+            sound: new Sound(Catalog.FindStyle(project.Style), project.Mix, null, arranged.Cutoff));
+    });
+
     public void Recover() => Try("Recover", () =>
     {
+        Player.Stop();
         var project = ProjectFile.Load(_autosave);
         CanRecover = false;
         _history.Apply(project, "recover");
@@ -270,6 +282,7 @@ internal sealed class EditorModel
 
     public void DiscardRecovery() => Try("Discard", () =>
     {
+        Player.Stop();
         File.Delete(_autosave);
         CanRecover = false;
     });

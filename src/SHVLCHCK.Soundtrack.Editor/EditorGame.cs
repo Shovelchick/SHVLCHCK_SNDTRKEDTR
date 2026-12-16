@@ -471,16 +471,7 @@ internal sealed partial class EditorGame : Xna.Game
 
     private void ProjectBar()
     {
-        if (_model.CanRecover)
-        {
-            ImGui.Text("There is unsaved work from last time.");
-            ImGui.SameLine();
-            if (ImGui.Button("Recover")) _model.Recover();
-            Tip("Bring back the work that was open when the editor last closed.");
-            ImGui.SameLine();
-            if (ImGui.Button("Discard")) _model.DiscardRecovery();
-            Tip("Delete the unsaved work from last time.");
-        }
+        RecoveryPopup();
 
         ImGui.SetNextItemWidth(220);
         ImGui.InputText("##name", ref _name, 80);
@@ -531,6 +522,41 @@ internal sealed partial class EditorGame : Xna.Game
 
         ImGui.SameLine(0, 30);
         ViewMenu();
+    }
+
+    // Shown on start-up, and again until the person decides, when the last session left unsaved work.
+    private void RecoveryPopup()
+    {
+        if (_model.CanRecover && !ImGui.IsPopupOpen("Unsaved work")) ImGui.OpenPopup("Unsaved work");
+        ImGui.SetNextWindowPos(ImGui.GetIO().DisplaySize / 2, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
+        if (!ImGui.BeginPopupModal("Unsaved work", ImGuiWindowFlags.AlwaysAutoResize)) return;
+        if (!_model.CanRecover)
+        {
+            ImGui.CloseCurrentPopup();
+            ImGui.EndPopup();
+            return;
+        }
+
+        ImGui.Text("There is unsaved work from the previous session.");
+        ImGui.Spacing();
+        if (ImGui.Button("Listen", new Vector2(-1, 0))) _model.Listen();
+        Tip("Play the unsaved work, to help you decide whether to keep it.");
+        ImGui.Spacing();
+        var half = (ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X) / 2;
+        if (ImGui.Button("Recover", new Vector2(half, 0)))
+        {
+            _model.Recover();
+            ImGui.CloseCurrentPopup();
+        }
+        Tip("Open the unsaved work. Save it to keep it.");
+        ImGui.SameLine();
+        if (ImGui.Button("Discard", new Vector2(half, 0)))
+        {
+            _model.DiscardRecovery();
+            ImGui.CloseCurrentPopup();
+        }
+        Tip("Delete the unsaved work for good.");
+        ImGui.EndPopup();
     }
 
     // The dialog is the system's own, so it runs beside the editor and its answer is picked up in Update.
