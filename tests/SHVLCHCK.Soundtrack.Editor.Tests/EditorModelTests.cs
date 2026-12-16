@@ -239,8 +239,10 @@ public sealed class EditorSettingsTests : IDisposable
     {
         var path = Path.Combine(_folder, "settings.json");
         Assert.Equal(new EditorSettings(), EditorSettings.Load(path));
-        new EditorSettings(1.5f, true).Save(path);
-        Assert.Equal(new EditorSettings(1.5f, true), EditorSettings.Load(path));
+        var chosen = new EditorSettings(1.5f, true, "/somewhere/projects") with { Accent = new(0.2f, 0.4f, 0.6f) };
+        chosen.Save(path);
+        Assert.Equal(chosen, EditorSettings.Load(path));
+        Assert.Equal(new(0.2f, 0.4f, 0.6f), EditorSettings.Load(path).Accent);
         File.WriteAllText(path, "{\"Scale\":40}");
         Assert.Equal(1, EditorSettings.Load(path).Scale);
         File.WriteAllText(path, "nonsense");

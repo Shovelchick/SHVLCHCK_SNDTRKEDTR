@@ -149,7 +149,8 @@ internal sealed partial class EditorGame
             var right = new Vector2(X((bar + 1) * Music.TicksPerBar) - 1, origin.Y + Header - 3);
             var locked = _model.Project.Locks.Bar(_shown, bar);
             draw.AddRectFilled(left, right, locked ? ImGui.GetColorU32(Theme.Accent) : Colour(0.18f));
-            draw.AddText(left + new Vector2(6, 1), Colour(0.95f), locked ? $"{bar + 1} locked" : $"{bar + 1}");
+            draw.AddText(left + new Vector2(6, 1), locked ? ImGui.GetColorU32(Theme.OnAccent) : Colour(0.95f),
+                locked ? $"{bar + 1} locked" : $"{bar + 1}");
         }
 
         foreach (var note in notes.Where(n => n.Pitch >= low && n.Pitch <= high))

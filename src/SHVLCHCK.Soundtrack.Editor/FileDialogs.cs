@@ -40,7 +40,14 @@ internal static class FileDialogs
     public static DialogResult Open(string title, string folder, string extension, string kind) =>
         Run(new Request(false, title, folder, "", extension, kind));
 
-    private sealed record Request(bool Save, string Title, string Folder, string FileName, string Extension, string Kind)
+    /// <summary>Asks which folder to use.</summary>
+    /// <param name="title">The dialog's title.</param>
+    /// <param name="folder">The folder to start in. A folder that does not exist is ignored.</param>
+    public static DialogResult PickFolder(string title, string folder) =>
+        Run(new Request(false, title, folder, "", "", "", IsFolder: true));
+
+    private sealed record Request(
+        bool Save, string Title, string Folder, string FileName, string Extension, string Kind, bool IsFolder = false)
     {
         public string StartFolder => Directory.Exists(Folder)
             ? Folder
@@ -79,9 +86,15 @@ internal static class FileDialogs
               return POSIX path of picked
             end run
             """;
+        const string Folder = """
+            on run argv
+              set picked to choose folder with prompt (item 1 of argv) default location ((POSIX file (item 3 of argv)) as alias)
+              return POSIX path of picked
+            end run
+            """;
         var info = Start("osascript");
         info.ArgumentList.Add("-e");
-        info.ArgumentList.Add(request.Save ? Save : Open);
+        info.ArgumentList.Add(request.IsFolder ? Folder : request.Save ? Save : Open);
         info.ArgumentList.Add(request.Title);
         info.ArgumentList.Add(request.Save ? request.FileName : request.Bare);
         info.ArgumentList.Add(request.StartFolder);
@@ -93,6 +106,13 @@ internal static class FileDialogs
         const string Script = """
             Add-Type -AssemblyName System.Windows.Forms
             [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+            if ($env:SHVL_FOLDER_MODE -eq '1') {
+              $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+              $dialog.Description = $env:SHVL_TITLE
+              $dialog.SelectedPath = $env:SHVL_FOLDER
+              if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($dialog.SelectedPath) }
+              exit
+            }
             if ($env:SHVL_SAVE -eq '1') {
               $dialog = New-Object System.Windows.Forms.SaveFileDialog
               $dialog.FileName = $env:SHVL_NAME
@@ -113,6 +133,7 @@ internal static class FileDialogs
             info.ArgumentList.Add(argument);
         info.StandardOutputEncoding = Encoding.UTF8;
         info.Environment["SHVL_SAVE"] = request.Save ? "1" : "0";
+        info.Environment["SHVL_FOLDER_MODE"] = request.IsFolder ? "1" : "0";
         info.Environment["SHVL_TITLE"] = request.Title;
         info.Environment["SHVL_FOLDER"] = request.StartFolder;
         info.Environment["SHVL_NAME"] = request.FileName;
@@ -126,7 +147,8 @@ internal static class FileDialogs
         var start = Path.Combine(request.StartFolder, request.Save ? request.FileName : "");
         var zenity = Start("zenity");
         foreach (var argument in (string[])["--file-selection", $"--title={request.Title}", $"--filename={start}",
-            $"--file-filter={request.Kind} | *{request.Extension}", "--file-filter=All files | *"])
+            .. request.IsFolder ? (string[])["--directory"]
+                : [$"--file-filter={request.Kind} | *{request.Extension}", "--file-filter=All files | *"]])
             zenity.ArgumentList.Add(argument);
         if (request.Save)
         {
@@ -144,9 +166,9 @@ internal static class FileDialogs
         }
 
         var kdialog = Start("kdialog");
-        kdialog.ArgumentList.Add(request.Save ? "--getsavefilename" : "--getopenfilename");
+        kdialog.ArgumentList.Add(request.IsFolder ? "--getexistingdirectory" : request.Save ? "--getsavefilename" : "--getopenfilename");
         kdialog.ArgumentList.Add(start);
-        kdialog.ArgumentList.Add($"*{request.Extension}|{request.Kind}");
+        if (!request.IsFolder) kdialog.ArgumentList.Add($"*{request.Extension}|{request.Kind}");
         kdialog.ArgumentList.Add("--title");
         kdialog.ArgumentList.Add(request.Title);
         return Finish(kdialog, request, cancelledExit: 1);

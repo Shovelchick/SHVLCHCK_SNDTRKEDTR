@@ -39,7 +39,8 @@ internal sealed class EditorModel
 
     public SoundtrackPlayer Player { get; } = new();
 
-    public string ProjectFolder { get; }
+    /// <summary>Where projects and exports go. Changing it affects the next save, load or export.</summary>
+    public string ProjectFolder { get; set; }
 
     public Project Project => _history.Present;
 
