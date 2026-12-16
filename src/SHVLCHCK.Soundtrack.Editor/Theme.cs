@@ -47,8 +47,8 @@ internal static class Theme
         void Set(ImGuiCol colour, Vector4 value) => ImGui.GetStyle().Colors[(int)colour] = value;
         Vector4 Grey(float level) => new(level, level, level, 1);
 
-        // The panels in the middle of the window dim what is behind them by a quarter.
-        Set(ImGuiCol.ModalWindowDimBg, new Vector4(0, 0, 0, 0.25f));
+        // The panels in the middle of the window dim what is behind them by three quarters.
+        Set(ImGuiCol.ModalWindowDimBg, new Vector4(0, 0, 0, 0.75f));
         Set(ImGuiCol.WindowBg, highContrast ? new Vector4(0, 0, 0, 1) : Grey(0.03f));
         Set(ImGuiCol.PopupBg, highContrast ? new Vector4(0, 0, 0, 1) : Grey(0.07f));
         Set(ImGuiCol.FrameBg, highContrast ? new Vector4(0, 0, 0, 1) : Grey(0.13f));

@@ -15,9 +15,10 @@ namespace SHVLCHCK.Soundtrack.Editor;
 /// <param name="AccentRed">The red part of the accent color, 0 to 1.</param>
 /// <param name="AccentGreen">The green part of the accent color, 0 to 1.</param>
 /// <param name="AccentBlue">The blue part of the accent color, 0 to 1.</param>
+/// <param name="Tooltips">Whether hovering over a control explains it.</param>
 internal sealed record EditorSettings(
     float Scale = 1, bool HighContrast = false, string? ProjectFolder = null,
-    float AccentRed = 1, float AccentGreen = 1, float AccentBlue = 1)
+    float AccentRed = 1, float AccentGreen = 1, float AccentBlue = 1, bool Tooltips = true)
 {
     /// <summary>The accent color the editor starts with: white on black.</summary>
     public static readonly Vector3 DefaultAccent = Vector3.One;

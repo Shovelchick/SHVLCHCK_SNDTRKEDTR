@@ -44,6 +44,7 @@ internal sealed partial class EditorGame : Xna.Game
     private SoundtrackOutput? _output;
     private Vector2 _combatButton;
     private int _seed = 1, _wheel, _frame;
+    private static bool _tooltips = true;
     private string? _template;
     private Task<DialogResult>? _dialog;
     private Action<DialogResult>? _dialogDone;
@@ -82,6 +83,7 @@ internal sealed partial class EditorGame : Xna.Game
         io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset | ImGuiBackendFlags.RendererHasTextures;
         io.Fonts.AddFontFromFileTTF(Path.Combine(AppContext.BaseDirectory, "Assets", "Inter.ttf"), 17);
         Theme.Apply(_settings);
+        _tooltips = _settings.Tooltips;
         Window.TextInput += (_, e) => { if (!char.IsControl(e.Character)) ImGui.GetIO().AddInputCharacter(e.Character); };
         _renderer = new ImGuiRenderer(GraphicsDevice);
         _output = new SoundtrackOutput(_model.Player.Render);
@@ -222,9 +224,10 @@ internal sealed partial class EditorGame : Xna.Game
     // The title on the left, and the options and help buttons on the right.
     private void TopBar()
     {
+        const string Title = "SHVLCHCK Soundtrack Engine";
         ImGui.AlignTextToFramePadding();
-        ImGui.Text("SCSE");
-        Tip("SHVLCHCK Soundtrack Engine.");
+        ImGui.SetCursorPosX(ImGui.GetStyle().WindowPadding.X + (_contentWidth - ImGui.CalcTextSize(Title).X) / 2);
+        ImGui.Text(Title);
 
         var side = ImGui.GetFrameHeight() * 1.3f;
         var right = ImGui.GetStyle().WindowPadding.X + _contentWidth - side * 2 - ImGui.GetStyle().ItemSpacing.X;
@@ -261,9 +264,16 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.SeparatorText("Tips");
         ImGui.Text("Hold the pointer over any control to see what it does.");
         ImGui.Spacing();
-        if (ImGui.Button("Close", new Vector2(120, 0))) ImGui.CloseCurrentPopup();
-        Tip("Close this help.");
+        CloseButton("Close this help.");
         ImGui.EndPopup();
+    }
+
+    // A Close button in the middle of the panel.
+    private static void CloseButton(string tip)
+    {
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + (ImGui.GetContentRegionAvail().X - 120) / 2);
+        if (ImGui.Button("Close", new Vector2(120, 0))) ImGui.CloseCurrentPopup();
+        Tip(tip);
     }
 
     private void OptionsPanel()
@@ -271,26 +281,55 @@ internal sealed partial class EditorGame : Xna.Game
         if (!BeginPanel("Options")) return;
         var settings = _settings;
 
-        ImGui.SeparatorText("Text size");
-        foreach (var scale in EditorSettings.Scales)
-        {
-            if (ImGui.RadioButton($"{scale * 100:0}%%", _settings.Scale == scale)) settings = settings with { Scale = scale };
-            Tip($"Show text at {scale * 100:0}% of its normal size.");
-            ImGui.SameLine();
-        }
-        ImGui.NewLine();
-        var contrast = _settings.HighContrast;
-        if (ImGui.Checkbox("High contrast", ref contrast)) settings = settings with { HighContrast = contrast };
-        Tip("Black background, white text and amber highlights, for easier reading.");
-
-        ImGui.SeparatorText("Colors");
+        ImGui.SeparatorText("User Interface");
+        var top = ImGui.GetCursorPosY();
         var accent = _settings.Accent;
+        int red = (int)MathF.Round(accent.X * 255), green = (int)MathF.Round(accent.Y * 255), blue = (int)MathF.Round(accent.Z * 255);
         ImGui.BeginDisabled(_settings.HighContrast);
-        if (ImGui.ColorEdit3("Accent color", ref accent)) settings = settings with { Accent = accent };
-        Tip("The color of highlights, the selected game state and the notes. The default is white on black.");
+        Label("Accent color");
+        if (ImGui.ColorEdit3("##accent", ref accent, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel))
+            settings = settings with { Accent = accent };
+        Tip("Click to pick a color. It is used for highlights, the selected game state and the notes. The default is white.");
+        var edited = false;
+        foreach (var (name, channel) in (ReadOnlySpan<(string, int)>)[("R", 0), ("G", 1), ("B", 2)])
+        {
+            ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
+            ImGui.Text(name);
+            ImGui.SameLine(0, 4);
+            ImGui.SetNextItemWidth(70);
+            ref var value = ref (channel == 0 ? ref red : ref (channel == 1 ? ref green : ref blue));
+            if (ImGui.InputInt($"##{name}", ref value, 0, 0)) edited = true;
+            Tip($"The {(channel == 0 ? "red" : channel == 1 ? "green" : "blue")} part of the accent color, from 0 to 255.");
+        }
+        if (edited)
+            settings = settings with
+            {
+                Accent = new(Math.Clamp(red, 0, 255) / 255f, Math.Clamp(green, 0, 255) / 255f, Math.Clamp(blue, 0, 255) / 255f),
+            };
+        ImGui.EndDisabled();
+
+        // The checkbox is a quarter smaller than the others, and level with the middle of the row.
+        var full = ImGui.GetFrameHeight();
+        ImGui.SameLine(0, 30);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(12, (full * 0.75f - ImGui.GetFontSize()) / 2));
+        ImGui.SetCursorPosY(top + full * 0.125f);
+        var contrast = _settings.HighContrast;
+        if (ImGui.Checkbox("##contrast", ref contrast)) settings = settings with { HighContrast = contrast };
+        ImGui.PopStyleVar();
+        Tip("Black background, white text and amber highlights, for easier reading.");
+        ImGui.SameLine();
+        ImGui.Text("High contrast");
+        Tip("Black background, white text and amber highlights, for easier reading.");
+        ImGui.SetCursorPosY(top + full + ImGui.GetStyle().ItemSpacing.Y);
+
+        ImGui.BeginDisabled(_settings.HighContrast);
         if (ImGui.Button("Black and white")) settings = settings with { Accent = EditorSettings.DefaultAccent };
         Tip("Go back to the default colors.");
         ImGui.EndDisabled();
+        var tooltips = _settings.Tooltips;
+        if (ImGui.Checkbox("Show tooltips", ref tooltips)) settings = settings with { Tooltips = tooltips };
+        Tip("Explain each control when the pointer rests on it.");
 
         ImGui.SeparatorText("Projects");
         ImGui.Text("Save projects in");
@@ -314,12 +353,6 @@ internal sealed partial class EditorGame : Xna.Game
             });
         Tip("Choose a folder on this computer.");
         ImGui.EndDisabled();
-        if (ImGui.Button("Use the usual folder"))
-        {
-            settings = settings with { ProjectFolder = null };
-            _folderText = DefaultProjectFolder;
-        }
-        Tip("Go back to the Documents folder.");
 
         if (settings != _settings) ChangeSettings(settings, save: false);
         // A color drag changes the settings every frame, so the file is written once it is let go.
@@ -330,14 +363,14 @@ internal sealed partial class EditorGame : Xna.Game
         }
 
         ImGui.Spacing();
-        if (ImGui.Button("Close", new Vector2(120, 0))) ImGui.CloseCurrentPopup();
-        Tip("Close the options.");
+        CloseButton("Close the options.");
         ImGui.EndPopup();
     }
 
     private void ChangeSettings(EditorSettings settings, bool save = true)
     {
         _settings = settings;
+        _tooltips = settings.Tooltips;
         Theme.Apply(settings);
         _model.ProjectFolder = settings.ProjectFolder ?? DefaultProjectFolder;
         _settingsChanged = true;
@@ -428,7 +461,7 @@ internal sealed partial class EditorGame : Xna.Game
     // A tooltip for the item just drawn. It also shows on disabled items, so the person can learn why.
     private static void Tip(string text)
     {
-        if (!ImGui.IsItemHovered(ImGuiHoveredFlags.ForTooltip | ImGuiHoveredFlags.AllowWhenDisabled)) return;
+        if (!_tooltips || !ImGui.IsItemHovered(ImGuiHoveredFlags.ForTooltip | ImGuiHoveredFlags.AllowWhenDisabled)) return;
         ImGui.BeginTooltip();
         ImGui.PushTextWrapPos(ImGui.GetFontSize() * 24);
         ImGui.TextUnformatted(text);
