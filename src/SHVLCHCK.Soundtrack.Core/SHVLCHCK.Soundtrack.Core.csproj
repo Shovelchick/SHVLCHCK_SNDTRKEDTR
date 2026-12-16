@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Description>Seeded composition, genres, styles, moods and project files.</Description>
     <IsAotCompatible>true</IsAotCompatible>
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
   </PropertyGroup>

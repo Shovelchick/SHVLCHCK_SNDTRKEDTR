@@ -17,6 +17,9 @@ internal sealed partial class EditorGame : Xna.Game
         (ImGuiKey.Backspace, Keys.Back), (ImGuiKey.Delete, Keys.Delete), (ImGuiKey.Enter, Keys.Enter),
         (ImGuiKey.LeftArrow, Keys.Left), (ImGuiKey.RightArrow, Keys.Right), (ImGuiKey.Tab, Keys.Tab),
         (ImGuiKey.Escape, Keys.Escape), (ImGuiKey.A, Keys.A), (ImGuiKey.Z, Keys.Z), (ImGuiKey.Y, Keys.Y),
+        (ImGuiKey.UpArrow, Keys.Up), (ImGuiKey.DownArrow, Keys.Down), (ImGuiKey.Space, Keys.Space),
+        (ImGuiKey.S, Keys.S), (ImGuiKey.F1, Keys.F1), (ImGuiKey.F2, Keys.F2), (ImGuiKey.F3, Keys.F3),
+        (ImGuiKey.F5, Keys.F5), (ImGuiKey.F6, Keys.F6),
     ];
 
     private readonly EditorModel _model;
@@ -28,6 +31,8 @@ internal sealed partial class EditorGame : Xna.Game
     private float _health = 1;
     private bool _enemies;
     private readonly string? _smokeScreenshot;
+    private readonly string _settingsPath;
+    private EditorSettings _settings;
     private ImGuiRenderer _renderer = null!;
     private SoundtrackOutput? _output;
     private Vector2 _combatButton;
@@ -36,14 +41,18 @@ internal sealed partial class EditorGame : Xna.Game
     /// <param name="smokeScreenshot">
     /// When given, the editor plays, clicks Combat by itself, saves a screenshot to this path and exits.
     /// </param>
-    public EditorGame(string? smokeScreenshot = null)
+    public EditorGame(string? smokeScreenshot = null, EditorSettings? look = null)
     {
         _smokeScreenshot = smokeScreenshot;
         // The unattended check must not touch the user's projects or recovery file.
         var scratch = smokeScreenshot is null ? null : Directory.CreateTempSubdirectory("shvlchck").FullName;
+        var appData = scratch ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SHVLCHCK", "SoundtrackEngine");
+        _settingsPath = Path.Combine(appData, "settings.json");
+        _settings = look ?? EditorSettings.Load(_settingsPath);
         _model = new EditorModel(
             scratch ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SHVLCHCK Soundtrack Engine"),
-            scratch ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SHVLCHCK", "SoundtrackEngine"));
+            appData);
         _ = new Xna.GraphicsDeviceManager(this) { PreferredBackBufferWidth = 1100, PreferredBackBufferHeight = 820 };
         Window.Title = "SHVLCHCK Soundtrack Engine";
         Window.AllowUserResizing = true;
@@ -58,7 +67,7 @@ internal sealed partial class EditorGame : Xna.Game
         io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
         io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset | ImGuiBackendFlags.RendererHasTextures;
         io.Fonts.AddFontFromFileTTF(Path.Combine(AppContext.BaseDirectory, "Assets", "Inter.ttf"), 17);
-        Theme.Apply();
+        Theme.Apply(_settings.HighContrast);
         Window.TextInput += (_, e) => { if (!char.IsControl(e.Character)) ImGui.GetIO().AddInputCharacter(e.Character); };
         _renderer = new ImGuiRenderer(GraphicsDevice);
         _output = new SoundtrackOutput(_model.Player.Render);
@@ -78,16 +87,19 @@ internal sealed partial class EditorGame : Xna.Game
         var width = GraphicsDevice.PresentationParameters.BackBufferWidth;
         var height = GraphicsDevice.PresentationParameters.BackBufferHeight;
         var io = ImGui.GetIO();
-        io.DisplaySize = new Vector2(width, height);
+        // Everything is laid out in units that are Scale pixels wide, and fonts are drawn to match.
+        var scale = _settings.Scale;
+        io.DisplaySize = new Vector2(width / scale, height / scale);
+        io.DisplayFramebufferScale = new Vector2(scale, scale);
         io.DeltaTime = Math.Max((float)gameTime.ElapsedGameTime.TotalSeconds, 1f / 240);
         ReadInput(io);
 
         ImGui.NewFrame();
-        Layout(width, height);
+        Layout((int)(width / scale), (int)(height / scale));
         ImGui.Render();
 
         GraphicsDevice.Clear(new Xna.Color(12, 12, 16));
-        _renderer.Render(ImGui.GetDrawData(), width, height);
+        _renderer.Render(ImGui.GetDrawData(), width, height, scale);
 
         _frame++;
 
@@ -116,6 +128,8 @@ internal sealed partial class EditorGame : Xna.Game
             pressed = _frame is >= 30 and < 34;
         }
 
+        else position /= _settings.Scale;
+
         io.AddMousePosEvent(position.X, position.Y);
         io.AddMouseButtonEvent(0, pressed);
         io.AddMouseWheelEvent(0, (mouse.ScrollWheelValue - _wheel) / 120f);
@@ -123,6 +137,8 @@ internal sealed partial class EditorGame : Xna.Game
         foreach (var (key, source) in EditKeys) io.AddKeyEvent(key, IsActive && keyboard.IsKeyDown(source));
         io.AddKeyEvent(ImGuiKey.ModCtrl,
             IsActive && (keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl)));
+        io.AddKeyEvent(ImGuiKey.ModShift,
+            IsActive && (keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift)));
     }
 
     private void Layout(int width, int height)
@@ -131,7 +147,10 @@ internal sealed partial class EditorGame : Xna.Game
         Shortcuts();
         ImGui.SetNextWindowPos(Vector2.Zero);
         ImGui.SetNextWindowSize(new Vector2(width, height));
-        ImGui.Begin("editor", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove);
+        // Scroll bars appear when a large text size does not fit the window.
+        ImGui.SetNextWindowContentSize(new Vector2(Math.Max(width - 40, 1060), 0));
+        ImGui.Begin("editor", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse
+            | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.HorizontalScrollbar);
         ProjectBar();
         SoundBar();
         if (ImGui.BeginTabBar("tabs"))
@@ -181,6 +200,38 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.End();
     }
 
+    private void ViewMenu()
+    {
+        if (ImGui.Button("View and help")) ImGui.OpenPopup("view");
+        if (!ImGui.BeginPopup("view")) return;
+        var settings = _settings;
+        ImGui.Text("Text size");
+        foreach (var scale in EditorSettings.Scales)
+        {
+            ImGui.SameLine();
+            if (ImGui.RadioButton($"{scale * 100:0}%%", _settings.Scale == scale)) settings = settings with { Scale = scale };
+        }
+        var contrast = _settings.HighContrast;
+        if (ImGui.Checkbox("High contrast", ref contrast)) settings = settings with { HighContrast = contrast };
+        if (settings != _settings)
+        {
+            _settings = settings;
+            Theme.Apply(settings.HighContrast);
+            settings.Save(_settingsPath);
+        }
+
+        ImGui.SeparatorText("Keyboard");
+        foreach (var line in (string[])
+        [
+            "Tab and arrow keys: move between controls. Space or Enter: use one.",
+            "F5: play or restart.  F6: stop.",
+            "F1: exploration.  F2: combat.  F3: low health.",
+            "Ctrl+S: save.  Ctrl+Z: undo.  Ctrl+Y: redo.",
+        ])
+            ImGui.Text(line);
+        ImGui.EndPopup();
+    }
+
     private bool Tab(string label, int index)
     {
         // The flag is only set for the unattended check, which shows the second tab.
@@ -194,7 +245,7 @@ internal sealed partial class EditorGame : Xna.Game
     {
         var project = _model.Project;
         ImGui.SetNextItemWidth(220);
-        if (ImGui.BeginCombo("Preset", "Choose..."))
+        if (ImGui.BeginCombo("Template", "Choose..."))
         {
             foreach (var preset in Catalog.Presets)
                 if (ImGui.Selectable(preset.Name))
@@ -295,7 +346,14 @@ internal sealed partial class EditorGame : Xna.Game
     private void Shortcuts()
     {
         var io = ImGui.GetIO();
-        if (!io.KeyCtrl || io.WantTextInput) return;
+        if (ImGui.IsKeyPressed(ImGuiKey.F5, false)) _model.Play();
+        if (ImGui.IsKeyPressed(ImGuiKey.F6, false)) _model.Player.Stop();
+        for (var i = 0; i < States.Length; i++)
+            if (ImGui.IsKeyPressed(ImGuiKey.F1 + i, false)) _model.SetState(States[i]);
+        if (!io.KeyCtrl) return;
+        if (ImGui.IsKeyPressed(ImGuiKey.S, false)) _model.Save(_name.Trim());
+        // While typing, undo belongs to the text box.
+        if (io.WantTextInput) return;
         if (ImGui.IsKeyPressed(ImGuiKey.Z, false)) _model.Undo();
         if (ImGui.IsKeyPressed(ImGuiKey.Y, false)) _model.Redo();
     }
@@ -340,6 +398,9 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.EndDisabled();
         ImGui.SameLine();
         ImGui.TextDisabled(_model.Dirty ? "Unsaved changes" : "");
+
+        ImGui.SameLine(0, 30);
+        ViewMenu();
     }
 
     private void SongPanel(PlayerStatus status)
@@ -365,7 +426,7 @@ internal sealed partial class EditorGame : Xna.Game
         if (ImGui.Button("Stop", new Vector2(120, 0))) _model.Player.Stop();
         ImGui.SameLine();
         if (ImGui.Button("End", new Vector2(120, 0))) _model.Player.End();
-        ImGui.Text(!status.Playing ? "Stopped" : $"{status.Section}, bar {status.Bar}");
+        ImGui.Text(!status.Playing ? "Stopped" : $"{status.Section}, bar {status.Bar}, beat {status.Beat}");
         for (var beat = 1; status.Playing && beat <= 4; beat++)
         {
             ImGui.SameLine();
@@ -383,7 +444,8 @@ internal sealed partial class EditorGame : Xna.Game
         {
             var current = status.Playing && status.Section == section;
             if (current) ImGui.PushStyleColor(ImGuiCol.Button, Theme.Accent);
-            if (ImGui.Button($"Section {section}", new Vector2(130, 0))) _model.Player.GoTo(section);
+            if (ImGui.Button($"Section {section}{(current ? " (on)" : "")}###{section}", new Vector2(150, 0)))
+                _model.Player.GoTo(section);
             if (current) ImGui.PopStyleColor();
             ImGui.SameLine();
         }
@@ -398,6 +460,7 @@ internal sealed partial class EditorGame : Xna.Game
         if (ImGui.Button("Game over")) _model.Player.Stinger(StingerKind.GameOver);
         ImGui.SameLine();
         if (ImGui.Button("Duck")) _model.Player.Duck();
+        ImGui.SetItemTooltip("Lower the music for two seconds, as for a line of dialogue.");
 
         ImGui.Spacing();
         if (ImGui.Button("Export WAV")) _model.Export();
@@ -410,7 +473,8 @@ internal sealed partial class EditorGame : Xna.Game
         {
             var current = state.Name == status.State;
             if (current) ImGui.PushStyleColor(ImGuiCol.Button, Theme.Accent);
-            if (ImGui.Button(char.ToUpperInvariant(state.Name[0]) + state.Name[1..], new Vector2(130, 40)))
+            var label = char.ToUpperInvariant(state.Name[0]) + state.Name[1..] + (current ? " (on)" : "");
+            if (ImGui.Button($"{label}###{state.Name}", new Vector2(150, 40)))
                 _model.SetState(state);
             if (current) ImGui.PopStyleColor();
             if (state == GameState.Combat)
@@ -422,6 +486,7 @@ internal sealed partial class EditorGame : Xna.Game
 
         var intensity = status.Intensity;
         if (ImGui.SliderFloat("Intensity", ref intensity, 0, 1, "%.2f")) _model.Player.SetIntensity(intensity);
+        ImGui.SetItemTooltip("How many layers play. A change of state sets it again.");
 
         ImGui.SeparatorText("Game simulator");
         var changed = ImGui.SliderFloat("Health", ref _health, 0, 1, "%.2f");

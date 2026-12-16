@@ -84,7 +84,10 @@ internal sealed class EditorModel
         Change(Project with { Style = style, Mix = Catalog.FindStyle(style).Mix }, "style");
 
     public void UsePreset(Preset preset) => Change(
-        Project.FromSeed(preset.Seed, preset.Genre, preset.Style) with { SoundFont = Project.SoundFont }, "preset");
+        Project.FromSeed(preset.Seed, preset.Genre, preset.Style) with
+        {
+            Mood = preset.Mood, Remix = preset.Remix, SoundFont = Project.SoundFont,
+        }, "template");
 
     public void SetMix(Mix mix) => Change(Project with { Mix = mix }, "mixer", merge: true);
 

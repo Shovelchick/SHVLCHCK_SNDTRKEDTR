@@ -1,0 +1,18 @@
+<Project>
+  <Import Project="../Directory.Build.props" />
+
+  <!-- The libraries are NuGet packages. The editor opts out. No license is set: that is the owner's choice. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Authors>SHVLCHCK</Authors>
+    <PackageTags>monogame;music;soundtrack;adaptive-music;procedural;game-audio</PackageTags>
+    <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Public members are documented where the name does not say enough. -->
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)PACKAGE.md;$(MSBuildThisFileDirectory)../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

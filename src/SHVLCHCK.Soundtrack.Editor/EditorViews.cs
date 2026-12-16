@@ -32,8 +32,11 @@ internal sealed partial class EditorGame
             released |= ImGui.IsItemDeactivatedAfterEdit();
         }
         Slider("Energy", ref energy);
+        ImGui.SetItemTooltip("Tempo, loudness and how busy the drums are.");
         Slider("Tension", ref tension);
+        ImGui.SetItemTooltip("Held chords at one end, driving bass and sevenths at the other.");
         Slider("Brightness", ref brightness);
+        ImGui.SetItemTooltip("Minor and muffled, or major and open.");
         _mood = new Mood(energy, tension, brightness);
         if (released) _model.SetMood(_mood);
         if (ImGui.Button("Reset mood")) _model.SetMood(default);

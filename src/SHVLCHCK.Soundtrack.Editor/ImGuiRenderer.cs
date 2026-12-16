@@ -22,7 +22,9 @@ internal sealed unsafe class ImGuiRenderer(GraphicsDevice device)
     private byte[] _vertices = [];
     private short[] _indices = [];
 
-    public void Render(ImDrawDataPtr data, int width, int height)
+    /// <param name="width">Back buffer width in pixels.</param>
+    /// <param name="scale">Pixels per unit of the draw data.</param>
+    public void Render(ImDrawDataPtr data, int width, int height, float scale)
     {
         var textures = data.Textures;
         for (var i = 0; i < textures.Size; i++) Update(textures[i]);
@@ -31,7 +33,7 @@ internal sealed unsafe class ImGuiRenderer(GraphicsDevice device)
         device.DepthStencilState = DepthStencilState.None;
         device.RasterizerState = _scissor;
         device.SamplerStates[0] = SamplerState.LinearClamp;
-        _effect.Projection = Xna.Matrix.CreateOrthographicOffCenter(0, width, height, 0, -1, 1);
+        _effect.Projection = Xna.Matrix.CreateOrthographicOffCenter(0, width / scale, height / scale, 0, -1, 1);
 
         for (var n = 0; n < data.CmdListsCount; n++)
         {
@@ -45,8 +47,9 @@ internal sealed unsafe class ImGuiRenderer(GraphicsDevice device)
             for (var c = 0; c < list.CmdBuffer.Size; c++)
             {
                 var cmd = list.CmdBuffer[c];
-                var clip = new Xna.Rectangle((int)cmd.ClipRect.X, (int)cmd.ClipRect.Y,
-                    (int)(cmd.ClipRect.Z - cmd.ClipRect.X), (int)(cmd.ClipRect.W - cmd.ClipRect.Y));
+                var area = cmd.ClipRect * scale;
+                var clip = new Xna.Rectangle((int)area.X, (int)area.Y,
+                    (int)(area.Z - area.X), (int)(area.W - area.Y));
                 clip = Xna.Rectangle.Intersect(clip, new Xna.Rectangle(0, 0, width, height));
                 if (clip.Width <= 0 || clip.Height <= 0 || cmd.ElemCount == 0) continue;
                 device.ScissorRectangle = clip;

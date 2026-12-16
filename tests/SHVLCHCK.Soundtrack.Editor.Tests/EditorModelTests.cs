@@ -207,3 +207,33 @@ public sealed class EditorFileTests : IDisposable
         Assert.Equal(9UL, model.Project.Song.Seed);
     }
 }
+
+public sealed class EditorSettingsTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("shvlchck").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    [Fact]
+    public void SettingsSurviveARestartAndBadFilesGiveDefaults()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        Assert.Equal(new EditorSettings(), EditorSettings.Load(path));
+        new EditorSettings(1.5f, true).Save(path);
+        Assert.Equal(new EditorSettings(1.5f, true), EditorSettings.Load(path));
+        File.WriteAllText(path, "{\"Scale\":40}");
+        Assert.Equal(1, EditorSettings.Load(path).Scale);
+        File.WriteAllText(path, "nonsense");
+        Assert.Equal(new EditorSettings(), EditorSettings.Load(path));
+    }
+
+    [Fact]
+    public void ATemplateBringsItsMood()
+    {
+        var model = new EditorModel(_folder, _folder);
+        var boss = SHVLCHCK.Soundtrack.Core.Catalog.Presets.Single(p => p.Name == "Boss fight");
+        model.UsePreset(boss);
+        Assert.Equal((boss.Mood, boss.Genre), (model.Project.Mood, model.Project.Song.Genre));
+        Assert.True(model.PlayingTempo > model.Project.Tempo);
+    }
+}

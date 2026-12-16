@@ -42,7 +42,8 @@ public sealed record Style(
     string Name, DrumKit DrumKit, Patch Bass, Patch Harmony, Patch Melody, Mix Mix, bool Sampled = false);
 
 /// <summary>A named starting point.</summary>
-public sealed record Preset(string Name, string Genre, string Style, ulong Seed);
+public sealed record Preset(
+    string Name, string Genre, string Style, ulong Seed, Mood Mood = default, Remix Remix = Remix.None);
 
 /// <summary>The genres, styles and presets that ship with the engine.</summary>
 public static class Catalog
@@ -58,7 +59,9 @@ public static class Catalog
     [
         new("Overworld", "Adventure", "Chiptune", 1),
         new("Night drive", "Pop", "Electronic", 21),
-        new("Boss fight", "Rock", "Electronic", 66),
+        new("Boss fight", "Rock", "Electronic", 66, new Mood(Energy: 0.6f, Tension: 0.8f)),
+        new("Town", "Adventure", "Chiptune", 34, new Mood(Energy: -0.3f, Brightness: 0.6f)),
+        new("Menu", "Pop", "Electronic", 12, new Mood(Energy: -0.6f, Tension: -0.5f), Remix.Simple),
         new("Arcade rush", "Rock", "Chiptune", 8),
         new("Royal court", "Classical", "Chiptune", 5),
         new("Neon dungeon", "Adventure", "Electronic", 13),

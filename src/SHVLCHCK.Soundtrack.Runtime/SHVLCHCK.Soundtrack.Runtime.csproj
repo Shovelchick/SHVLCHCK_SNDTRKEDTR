@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Description>Adaptive music player for games: states, transitions, stingers and stems.</Description>
     <IsAotCompatible>true</IsAotCompatible>
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
   </PropertyGroup>

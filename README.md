@@ -2,7 +2,7 @@
 
 A game soundtrack engine in MonoGame, .NET 11 and C#. It composes a theme from a seed and adapts it to what the game is doing.
 
-Phases 1 to 5 are in place: four genres (adventure, classical, rock, pop) in three styles (chiptune, electronic, and realistic through your own SoundFont); a mixer with volume, pan, mute, solo, reverb and echo; presets; five layers and three game states that change on the bar; crossfades between themes, stingers, ducking and beat events; project files with undo, redo and autosave; live tempo and octave; mood sliders for energy, tension and brightness; simple, complex, slower and sadder remixes; new variations that keep locked parts and bars; a piano roll for editing notes and a waveform view; WAV and OGG export with loop points; game packs with stems and stingers; MIDI export and import; and stem playback for low CPU budgets.
+All six planned phases are in place: four genres (adventure, classical, rock, pop) in three styles (chiptune, electronic, and realistic through your own SoundFont); a mixer with volume, pan, mute, solo, reverb and echo; presets; five layers and three game states that change on the bar; crossfades between themes, stingers, ducking and beat events; project files with undo, redo and autosave; live tempo and octave; mood sliders for energy, tension and brightness; simple, complex, slower and sadder remixes; new variations that keep locked parts and bars; a piano roll for editing notes and a waveform view; WAV and OGG export with loop points; game packs with stems and stingers; MIDI export and import; stem playback for low CPU budgets; templates, text size and high contrast settings; and NuGet packages for the runtime.
 
 No SoundFont is included. Peaks are soft-clipped rather than run through a look-ahead limiter, echo and drive do not apply to SoundFont parts, and single-sample import is not built yet.
 
@@ -63,3 +63,19 @@ var stems = StemPlayer.Load("pack-folder");
 var output = new SoundtrackOutput(stems.Render);
 stems.SetState(GameState.Combat); // on the next bar
 ```
+
+## Using it in your game
+
+```powershell
+dotnet pack SHVLCHCK.Soundtrack.slnx -c Release -o artifacts
+```
+
+Add the `artifacts` folder as a NuGet source, then reference `SHVLCHCK.Soundtrack.MonoGame` next to your platform's MonoGame package. See [src/PACKAGE.md](src/PACKAGE.md). The packages are not published and carry no license yet.
+
+## Keyboard and accessibility
+
+Every control is reachable with Tab and the arrow keys. F5 plays, F6 stops, F1 to F3 switch game state, and Ctrl+S, Ctrl+Z and Ctrl+Y save, undo and redo. **View and help** sets text size (100% to 200%) and high contrast. Screen readers are not supported: the UI library draws its own controls and exposes nothing to them.
+
+## Platforms
+
+Tested on Windows 11 only. The CI workflow builds and tests on Windows, Ubuntu and macOS once pushed. An iOS library using the packages compiles but has not run. An Android build fails on this machine inside MonoGame 3.8.6.1 itself (its OpenAL package carries Linux libraries the Android build rejects), with or without this engine. Consoles are untested; where the dedicated audio stream is unavailable, `SoundtrackOutput` falls back to MonoGame's own, which needs `Update` every frame.
