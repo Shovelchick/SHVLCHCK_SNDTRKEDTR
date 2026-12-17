@@ -102,11 +102,12 @@ internal sealed partial class EditorGame : Xna.Game
 
     protected override void Draw(Xna.GameTime gameTime)
     {
+        var density = HighResolution.Prepare(GraphicsDevice, Window.ClientBounds);
         var width = GraphicsDevice.PresentationParameters.BackBufferWidth;
         var height = GraphicsDevice.PresentationParameters.BackBufferHeight;
         var io = ImGui.GetIO();
-        // Everything is laid out in units that are Scale pixels wide, and fonts are drawn to match.
-        var scale = _settings.Scale;
+        // Everything is laid out in units that are Scale points wide. Fonts are drawn for the real pixels.
+        var scale = _settings.Scale * density;
         io.DisplaySize = new Vector2(width / scale, height / scale);
         io.DisplayFramebufferScale = new Vector2(scale, scale);
         io.DeltaTime = Math.Max((float)gameTime.ElapsedGameTime.TotalSeconds, 1f / 240);
@@ -175,6 +176,8 @@ internal sealed partial class EditorGame : Xna.Game
         TopBar();
         ProjectBar();
         SoundBar();
+        // A quarter more room than usual above the tabs.
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + ImGui.GetStyle().ItemSpacing.Y * 0.25f);
         if (ImGui.BeginTabBar("tabs"))
         {
             if (Tab("Play", 0, "Generate a song, play it and switch game states."))
@@ -221,46 +224,72 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.End();
     }
 
-    // Whether the music is playing, and where, along the bottom of the window.
-    private static void StatusLine(PlayerStatus status)
+    // Whether the music is playing and where, then the song's seed, centered along the bottom of the window.
+    private void StatusLine(PlayerStatus status)
     {
-        ImGui.Text(!status.Playing ? "Stopped" : $"{status.Section}, bar {status.Bar}, beat {status.Beat}");
+        string[] notes = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+        var song = _model.Project.Song;
+        var playing = !status.Playing ? "Stopped" : $"{status.Section}, bar {status.Bar}, beat {status.Beat}";
+        var seed = $"Seed {song.Seed}: {notes[song.Tonic]} {song.Mode}, composed at {song.Bpm} BPM";
+
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var dots = status.Playing ? 4 * (gap + ImGui.CalcTextSize("o").X) : 0;
+        var width = ImGui.CalcTextSize(playing).X + dots + gap + ImGui.CalcTextSize("|").X + gap + ImGui.CalcTextSize(seed).X;
+        ImGui.SetCursorPosX(ImGui.GetStyle().WindowPadding.X + Math.Max(0, (_contentWidth - width) / 2));
+
+        ImGui.Text(playing);
         Tip("What the music is doing now.");
         for (var beat = 1; status.Playing && beat <= 4; beat++)
         {
             ImGui.SameLine();
             ImGui.TextColored(beat == status.Beat ? Theme.Legible : new Vector4(0.3f, 0.3f, 0.36f, 1), "o");
         }
+
+        ImGui.SameLine();
+        ImGui.Text("|");
+        ImGui.SameLine();
+        ImGui.Text(seed);
+        Tip("The seed, key and tempo the song was composed with.");
     }
 
     // The title on the left, and the options and help buttons on the right.
     private void TopBar()
     {
-        const string Title = "SHVLCHCK Soundtrack Engine";
+        const string Name = "SHVLCHCK", Rest = " Soundtrack Engine";
         var rowTop = ImGui.GetCursorPosY();
         var rowHeight = ImGui.GetFrameHeight();
-        // A quarter larger than the rest of the text.
-        ImGui.PushFont(ImGui.GetFont(), ImGui.GetStyle().FontSizeBase * 1.25f);
-        var titleWidth = ImGui.CalcTextSize(Title).X;
+        // A quarter larger than the rest of the text, with the name in bold, centered as one title.
+        var size = ImGui.GetStyle().FontSizeBase * 1.25f;
+        ImGui.PushFont(Theme.Bold, size);
+        var nameWidth = ImGui.CalcTextSize(Name).X;
+        ImGui.PopFont();
+        ImGui.PushFont(ImGui.GetFont(), size);
+        var titleWidth = nameWidth + ImGui.CalcTextSize(Rest).X;
         ImGui.SetCursorPos(new Vector2(
             ImGui.GetStyle().WindowPadding.X + (_contentWidth - titleWidth) / 2,
             rowTop + (rowHeight - ImGui.GetFontSize()) / 2));
-        ImGui.Text(Title);
+        ImGui.PushFont(Theme.Bold, size);
+        ImGui.Text(Name);
+        ImGui.PopFont();
+        ImGui.SameLine(0, 0);
+        ImGui.Text(Rest);
         ImGui.PopFont();
 
         var side = ImGui.GetFrameHeight() * 1.3f;
-        var notices = ImGui.CalcTextSize("Notices").X + ImGui.GetStyle().FramePadding.X * 2;
         var gap = ImGui.GetStyle().ItemSpacing.X;
-        var right = ImGui.GetStyle().WindowPadding.X + _contentWidth - notices - side * 2 - gap * 2;
+        var right = ImGui.GetStyle().WindowPadding.X + _contentWidth - side * 3 - gap * 2;
+        // The title sits a little lower than the buttons, so each button is put back at the top of the row.
         ImGui.SameLine(right, 0);
         ImGui.SetCursorPosY(rowTop);
-        if (ImGui.Button("Notices", new Vector2(notices, ImGui.GetFrameHeight()))) ImGui.OpenPopup("Notices");
-        Tip("Who owns this software, and under what license.");
+        if (NoticeButton("notices", side)) ImGui.OpenPopup("Notices");
+        Tip("Notices: who owns this software, and under what license.");
         ImGui.SameLine();
+        ImGui.SetCursorPosY(rowTop);
         if (GearButton("options", side)) ImGui.OpenPopup("Options");
-        Tip("Options: text size, colors and where projects are saved.");
+        Tip("Options: colors, tooltips and where projects are saved.");
         ImGui.SameLine();
-        if (ImGui.Button("?", new Vector2(side, ImGui.GetFrameHeight()))) ImGui.OpenPopup("Help");
+        ImGui.SetCursorPosY(rowTop);
+        if (HelpButton("help", side)) ImGui.OpenPopup("Help");
         Tip("Help: the keyboard shortcuts.");
 
         HelpPanel();
@@ -551,6 +580,51 @@ internal sealed partial class EditorGame : Xna.Game
         }
         draw.AddCircle(centre, radius * 0.9f, colour, 0, 2.4f);
         draw.AddCircle(centre, radius * 0.35f, colour, 0, 2);
+        return pressed;
+    }
+
+    // A button with a page on it: a folded top corner and three lines of writing.
+    private static bool NoticeButton(string id, float width)
+    {
+        var pressed = ImGui.Button($"##{id}", new Vector2(width, ImGui.GetFrameHeight()));
+        var centre = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
+        var colour = ImGui.GetColorU32(ImGuiCol.Text);
+        var draw = ImGui.GetWindowDrawList();
+        var half = new Vector2(ImGui.GetFrameHeight() * 0.24f, ImGui.GetFrameHeight() * 0.31f);
+        var fold = half.X * 0.75f;
+        Vector2 At(float x, float y) => centre + new Vector2(x, y);
+        draw.PathLineTo(At(half.X - fold, -half.Y));
+        draw.PathLineTo(At(-half.X, -half.Y));
+        draw.PathLineTo(At(-half.X, half.Y));
+        draw.PathLineTo(At(half.X, half.Y));
+        draw.PathLineTo(At(half.X, fold - half.Y));
+        draw.PathLineTo(At(half.X - fold, -half.Y));
+        draw.PathStroke(colour, ImDrawFlags.None, 1.8f);
+        draw.AddLine(At(half.X - fold, -half.Y), At(half.X - fold, fold - half.Y), colour, 1.5f);
+        draw.AddLine(At(half.X - fold, fold - half.Y), At(half.X, fold - half.Y), colour, 1.5f);
+        for (var line = 0; line < 3; line++)
+        {
+            var y = half.Y * (-0.05f + 0.32f * line);
+            draw.AddLine(At(-half.X * 0.55f, y), At(half.X * 0.55f, y), colour, 1.3f);
+        }
+        return pressed;
+    }
+
+    // A button with a question mark in a circle, drawn rather than typed.
+    private static bool HelpButton(string id, float width)
+    {
+        var pressed = ImGui.Button($"##{id}", new Vector2(width, ImGui.GetFrameHeight()));
+        var centre = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
+        var colour = ImGui.GetColorU32(ImGuiCol.Text);
+        var draw = ImGui.GetWindowDrawList();
+        var radius = ImGui.GetFrameHeight() * 0.36f;
+        draw.AddCircle(centre, radius, colour, 0, 1.8f);
+        // The hook runs from the left, over the top and down to the middle, then a short stem and a dot.
+        var hook = centre + new Vector2(0, -radius * 0.22f);
+        draw.PathArcTo(hook, radius * 0.32f, -MathF.PI, MathF.PI / 2);
+        draw.PathLineTo(centre + new Vector2(0, radius * 0.28f));
+        draw.PathStroke(colour, ImDrawFlags.None, 1.8f);
+        draw.AddCircleFilled(centre + new Vector2(0, radius * 0.6f), 1.4f, colour);
         return pressed;
     }
 
@@ -847,7 +921,8 @@ internal sealed partial class EditorGame : Xna.Game
     {
         ImGui.SeparatorText("Song");
         Label("Seed");
-        ImGui.SetNextItemWidth(150);
+        // Wide enough for the largest seed there can be, with a little room at each side.
+        ImGui.SetNextItemWidth(ImGui.CalcTextSize($"{int.MaxValue}").X + ImGui.GetStyle().FramePadding.X * 2 + 8);
         if (ImGui.InputInt("##seed", ref _seed, 0, 0)) _seed = Math.Max(0, _seed);
         Tip("The number the song is composed from. The same seed in the same genre always gives the same song.");
         ImGui.SameLine(0, 6);
@@ -863,10 +938,6 @@ internal sealed partial class EditorGame : Xna.Game
         Tip("Pick a seed at random and compose from it.");
         if (ImGui.Button("Generate")) _model.Generate((ulong)_seed);
         Tip("Compose a song from the seed above.");
-
-        var song = _model.Project.Song;
-        string[] notes = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
-        ImGui.Text($"Seed {song.Seed}: {notes[song.Tonic]} {song.Mode}, composed at {song.Bpm} BPM");
 
         ImGui.Spacing();
         ImGui.BeginDisabled(status.Playing);
@@ -897,7 +968,7 @@ internal sealed partial class EditorGame : Xna.Game
         {
             var current = status.Playing && status.Section == section;
             if (current) Theme.PushOn();
-            if (ImGui.Button($"Section {section}{(current ? " (on)" : "")}###{section}", new Vector2(150, 0)))
+            if (ImGui.Button($"Section {section}###{section}", new Vector2(150, 0)))
                 _model.Player.GoTo(section);
             if (current) Theme.PopOn();
             Tip($"Move to section {section} at the end of the phrase. Sections loop until you move on.");
@@ -938,7 +1009,7 @@ internal sealed partial class EditorGame : Xna.Game
         {
             var current = state.Name == status.State;
             if (current) Theme.PushOn();
-            var label = char.ToUpperInvariant(state.Name[0]) + state.Name[1..] + (current ? " (on)" : "");
+            var label = char.ToUpperInvariant(state.Name[0]) + state.Name[1..];
             if (ImGui.Button($"{label}###{state.Name}", new Vector2(150, 40)))
                 _model.SetState(state);
             if (current) Theme.PopOn();
