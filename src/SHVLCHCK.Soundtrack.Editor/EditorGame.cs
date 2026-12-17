@@ -72,6 +72,7 @@ internal sealed partial class EditorGame : Xna.Game
         Window.Title = "SHVLCHCK Soundtrack Engine";
         Window.AllowUserResizing = true;
         IsMouseVisible = true;
+        _model.Player.Event += OnMusicEvent;
     }
 
     protected override unsafe void LoadContent()
@@ -180,7 +181,7 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + ImGui.GetStyle().ItemSpacing.Y * 0.25f);
         if (ImGui.BeginTabBar("tabs"))
         {
-            if (Tab("Play", 0, "Generate a song, play it and switch game states."))
+            if (Tab("Song", 0, "Generate a song, play it and switch game states."))
             {
                 if (ImGui.BeginTable("columns", 2, ImGuiTableFlags.SizingStretchSame))
                 {
@@ -224,7 +225,7 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.End();
     }
 
-    // Whether the music is playing and where, then the song's seed, centered along the bottom of the window.
+    // The song's seed, then whether the music is playing and where, centered along the bottom of the window.
     private void StatusLine(PlayerStatus status)
     {
         string[] notes = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
@@ -237,6 +238,11 @@ internal sealed partial class EditorGame : Xna.Game
         var width = ImGui.CalcTextSize(playing).X + dots + gap + ImGui.CalcTextSize("|").X + gap + ImGui.CalcTextSize(seed).X;
         ImGui.SetCursorPosX(ImGui.GetStyle().WindowPadding.X + Math.Max(0, (_contentWidth - width) / 2));
 
+        ImGui.Text(seed);
+        Tip("The seed, key and tempo the song was composed with.");
+        ImGui.SameLine();
+        ImGui.Text("|");
+        ImGui.SameLine();
         ImGui.Text(playing);
         Tip("What the music is doing now.");
         for (var beat = 1; status.Playing && beat <= 4; beat++)
@@ -244,12 +250,6 @@ internal sealed partial class EditorGame : Xna.Game
             ImGui.SameLine();
             ImGui.TextColored(beat == status.Beat ? Theme.Legible : new Vector4(0.3f, 0.3f, 0.36f, 1), "o");
         }
-
-        ImGui.SameLine();
-        ImGui.Text("|");
-        ImGui.SameLine();
-        ImGui.Text(seed);
-        Tip("The seed, key and tempo the song was composed with.");
     }
 
     // The title on the left, and the options and help buttons on the right.
@@ -967,10 +967,9 @@ internal sealed partial class EditorGame : Xna.Game
         foreach (var section in (SectionKind[])[SectionKind.A, SectionKind.B])
         {
             var current = status.Playing && status.Section == section;
-            if (current) Theme.PushOn();
-            if (ImGui.Button($"Section {section}###{section}", new Vector2(150, 0)))
+            var played = current ? (float)(status.Position / _model.Arranged.Song[section].LengthTicks) : 0;
+            if (ProgressButton($"Section {section}", $"{section}", new Vector2(150, 0), played, bold: current))
                 _model.Player.GoTo(section);
-            if (current) Theme.PopOn();
             Tip($"Move to section {section} at the end of the phrase. Sections loop until you move on.");
             ImGui.SameLine();
         }
@@ -978,22 +977,27 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.Text(status.PendingSection is { } next ? $"{next} starts with the next phrase" : " ");
 
         ImGui.SeparatorText("Stingers");
-        if (ImGui.Button("Victory")) _model.Player.Stinger(StingerKind.Victory);
+        StingerButton(StingerKind.Victory, "Victory", status);
         Tip("Play a short winning fanfare over the music.");
         ImGui.SameLine();
-        if (ImGui.Button("Level up")) _model.Player.Stinger(StingerKind.LevelUp);
+        StingerButton(StingerKind.LevelUp, "Level up", status);
         Tip("Play a short rising jingle over the music.");
         ImGui.SameLine();
-        if (ImGui.Button("Game over")) _model.Player.Stinger(StingerKind.GameOver);
+        StingerButton(StingerKind.GameOver, "Game over", status);
         Tip("Play a short falling jingle over the music.");
         ImGui.SameLine();
-        if (ImGui.Button("Duck")) _model.Player.Duck();
+        var ducked = status.Playing ? (ImGui.GetTime() - _duckStart) / DuckSeconds : 1;
+        if (ProgressButton("Duck", "Duck", default, ducked < 1 ? (float)ducked : 0))
+        {
+            _model.Player.Duck(seconds: DuckSeconds);
+            _duckStart = ImGui.GetTime();
+        }
         Tip("Lower the music for two seconds, as for a line of dialogue.");
         for (var i = 0; i < MoreStingers.Length; i++)
         {
             var (kind, label, tip) = MoreStingers[i];
             if (i % 5 != 0) ImGui.SameLine();
-            if (ImGui.Button(label)) _model.Player.Stinger(kind);
+            StingerButton(kind, label, status);
             Tip(tip);
         }
 
@@ -1005,14 +1009,15 @@ internal sealed partial class EditorGame : Xna.Game
     private void StatePanel(PlayerStatus status)
     {
         ImGui.SeparatorText("Game state");
+        TrackTransition(status);
         foreach (var state in States)
         {
             var current = state.Name == status.State;
-            if (current) Theme.PushOn();
             var label = char.ToUpperInvariant(state.Name[0]) + state.Name[1..];
-            if (ImGui.Button($"{label}###{state.Name}", new Vector2(150, 40)))
+            var coming = state.Name == _transition;
+            var amount = coming ? (float)((ImGui.GetTime() - _transitionStart) / TransitionSeconds) : current ? 1 : 0;
+            if (ProgressButton(label, state.Name, new Vector2(150, 40), amount, fromRight: coming, bold: current))
                 _model.SetState(state);
-            if (current) Theme.PopOn();
             Tip($"Change the music to {state.Name} on the next bar. Shortcut: F{Array.IndexOf(States, state) + 1}.");
             if (state == GameState.Combat)
                 _combatButton = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;

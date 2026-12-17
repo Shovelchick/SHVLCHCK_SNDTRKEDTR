@@ -22,21 +22,6 @@ internal static class Theme
     /// <summary>The font for the text of a button that shows something is on.</summary>
     public static ImFontPtr Bold { get; set; }
 
-    /// <summary>Starts a button that shows something is on, with bold text. Pair it with <see cref="PopOn"/>.</summary>
-    public static void PushOn()
-    {
-        ImGui.PushStyleColor(ImGuiCol.Button, Accent);
-        ImGui.PushStyleColor(ImGuiCol.Text, OnAccent);
-        ImGui.PushFont(Bold, ImGui.GetStyle().FontSizeBase);
-    }
-
-    /// <summary>Ends <see cref="PushOn"/>.</summary>
-    public static void PopOn()
-    {
-        ImGui.PopFont();
-        ImGui.PopStyleColor(2);
-    }
-
     /// <summary>Gives the sliders drawn next a 1px outline. Pair it with <see cref="PopOutline"/>.</summary>
     public static void PushOutline()
     {
