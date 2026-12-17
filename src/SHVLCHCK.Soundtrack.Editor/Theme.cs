@@ -22,24 +22,6 @@ internal static class Theme
     /// <summary>The font for the text of a button that shows something is on.</summary>
     public static ImFontPtr Bold { get; set; }
 
-    /// <summary>Gives the sliders drawn next a 1px outline. Pair it with <see cref="PopOutline"/>.</summary>
-    public static void PushOutline()
-    {
-        // High contrast already has its own, brighter, border color.
-        var border = ImGui.GetStyle().FrameBorderSize > 0
-            ? ImGui.GetStyle().Colors[(int)ImGuiCol.Border]
-            : new Vector4(0.55f, 0.55f, 0.55f, 1);
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
-        ImGui.PushStyleColor(ImGuiCol.Border, border);
-    }
-
-    /// <summary>Ends <see cref="PushOutline"/>.</summary>
-    public static void PopOutline()
-    {
-        ImGui.PopStyleColor();
-        ImGui.PopStyleVar();
-    }
-
     // How bright a color looks to the eye, from 0 (black) to 1 (white).
     private static float Luminance(Vector4 colour)
     {
@@ -65,7 +47,7 @@ internal static class Theme
         return result;
     }
 
-    /// <summary>High contrast is black with white text, amber highlights and outlined controls.</summary>
+    /// <summary>Controls are outlined in white. High contrast is black with white text and amber highlights.</summary>
     public static void Apply(EditorSettings settings)
     {
         var highContrast = settings.HighContrast;
@@ -78,7 +60,8 @@ internal static class Theme
         style.FramePadding = new Vector2(12, 7);
         style.ItemSpacing = new Vector2(10, 10);
         style.WindowBorderSize = 0;
-        style.FrameBorderSize = highContrast ? 1 : 0;
+        // Every control, tab and panel has a thin white outline.
+        style.FrameBorderSize = style.PopupBorderSize = style.TabBorderSize = 1;
 
         Accent = highContrast ? Amber : new Vector4(settings.Accent, 1);
         // White has the better contrast on anything darker than a middle grey (luminance 0.18), and black on the rest.
@@ -116,11 +99,11 @@ internal static class Theme
         Set(ImGuiCol.TabSelectedOverline, Accent);
         Set(ImGuiCol.TabDimmed, highContrast ? fill : Limit(Accent, 0.05f));
         Set(ImGuiCol.TabDimmedSelected, highContrast ? hover : Limit(Accent, 0.16f));
+        Set(ImGuiCol.Border, new Vector4(1, 1, 1, 1));
         if (!highContrast) return;
 
         Set(ImGuiCol.Text, new Vector4(1, 1, 1, 1));
         Set(ImGuiCol.TextDisabled, new Vector4(0.8f, 0.8f, 0.8f, 1));
-        Set(ImGuiCol.Border, new Vector4(0.75f, 0.75f, 0.75f, 1));
         Set(ImGuiCol.NavCursor, new Vector4(1, 1, 1, 1));
     }
 }

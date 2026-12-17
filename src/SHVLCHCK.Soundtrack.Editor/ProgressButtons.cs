@@ -12,11 +12,10 @@ namespace SHVLCHCK.Soundtrack.Editor;
 // The buttons that fill with the accent color to show how far something has got.
 internal sealed partial class EditorGame
 {
-    private const double TransitionSeconds = 2, DuckSeconds = 2;
+    private const double DuckSeconds = 2;
 
-    private string? _pendingState, _transition;
     private StingerKind? _stinger;
-    private double _transitionStart, _stingerStart, _stingerSeconds, _duckStart = double.MinValue;
+    private double _stingerStart, _stingerSeconds, _duckStart = double.MinValue;
 
     // Raised as the sound is heard, so the fill starts with the stinger and not with the click.
     private void OnMusicEvent(MusicEvent music)
@@ -25,25 +24,6 @@ internal sealed partial class EditorGame
         _stinger = kind;
         _stingerStart = ImGui.GetTime();
         _stingerSeconds = Stingers.Bars(kind) * 4 * 60 / _model.PlayingTempo;
-    }
-
-    // Follows a change of game state that has been asked for, to animate the button it is going to.
-    private void TrackTransition(PlayerStatus status)
-    {
-        if (status.PendingState != _pendingState)
-        {
-            _pendingState = status.PendingState;
-            if (_pendingState is not null)
-            {
-                _transition = _pendingState == status.State ? null : _pendingState;
-                _transitionStart = ImGui.GetTime();
-            }
-        }
-
-        // The fill runs its full time even when the music changes sooner, on the next bar.
-        var over = status.PendingState is null
-            && (status.State != _transition || ImGui.GetTime() - _transitionStart >= TransitionSeconds);
-        if (!status.Playing || over) _transition = null;
     }
 
     private void StingerButton(StingerKind kind, string label, PlayerStatus status)

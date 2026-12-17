@@ -23,8 +23,12 @@ internal sealed partial class EditorGame : Xna.Game
         (ImGuiKey.Escape, Keys.Escape), (ImGuiKey.A, Keys.A), (ImGuiKey.Z, Keys.Z), (ImGuiKey.Y, Keys.Y),
         (ImGuiKey.UpArrow, Keys.Up), (ImGuiKey.DownArrow, Keys.Down), (ImGuiKey.Space, Keys.Space),
         (ImGuiKey.S, Keys.S), (ImGuiKey.F1, Keys.F1), (ImGuiKey.F2, Keys.F2), (ImGuiKey.F3, Keys.F3),
-        (ImGuiKey.F5, Keys.F5), (ImGuiKey.F6, Keys.F6),
+        (ImGuiKey.F5, Keys.F5), (ImGuiKey.F6, Keys.F6), (ImGuiKey.C, Keys.C), (ImGuiKey.V, Keys.V),
+        (ImGuiKey.X, Keys.X), (ImGuiKey.Home, Keys.Home), (ImGuiKey.End, Keys.End),
     ];
+
+    // The key held for shortcuts: ImGui takes the Command key for it on a Mac.
+    private static readonly string Modifier = OperatingSystem.IsMacOS() ? "Cmd" : "Ctrl";
 
     private static string DefaultProjectFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SHVLCHCK Soundtrack Engine");
@@ -85,6 +89,7 @@ internal sealed partial class EditorGame : Xna.Game
         io.Fonts.AddFontFromFileTTF(Path.Combine(AppContext.BaseDirectory, "Assets", "Roboto-Regular.ttf"), 17);
         Theme.Bold = io.Fonts.AddFontFromFileTTF(Path.Combine(AppContext.BaseDirectory, "Assets", "Roboto-Bold.ttf"), 17);
         Theme.Apply(_settings);
+        MacClipboard.Attach();
         _tooltips = _settings.Tooltips;
         Window.TextInput += (_, e) => { if (!char.IsControl(e.Character)) ImGui.GetIO().AddInputCharacter(e.Character); };
         _renderer = new ImGuiRenderer(GraphicsDevice);
@@ -157,6 +162,9 @@ internal sealed partial class EditorGame : Xna.Game
         foreach (var (key, source) in EditKeys) io.AddKeyEvent(key, IsActive && keyboard.IsKeyDown(source));
         io.AddKeyEvent(ImGuiKey.ModCtrl,
             IsActive && (keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl)));
+        // The Command key on a Mac, which ImGui uses there for copy, paste, undo and the like.
+        io.AddKeyEvent(ImGuiKey.ModSuper,
+            IsActive && (keyboard.IsKeyDown(Keys.LeftWindows) || keyboard.IsKeyDown(Keys.RightWindows)));
         io.AddKeyEvent(ImGuiKey.ModShift,
             IsActive && (keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift)));
     }
@@ -165,8 +173,11 @@ internal sealed partial class EditorGame : Xna.Game
     {
         var status = _model.Player.Status;
         Shortcuts();
+        // The strip along the bottom is measured first, and the rest of the editor has what is left above it.
+        var messages = Messages();
+        var strip = StripHeight(messages, width);
         ImGui.SetNextWindowPos(Vector2.Zero);
-        ImGui.SetNextWindowSize(new Vector2(width, height));
+        ImGui.SetNextWindowSize(new Vector2(width, height - strip));
         // Scroll bars appear when a large text size does not fit the window.
         _contentWidth = Math.Max(width - 40, 1060);
         ImGui.SetNextWindowContentSize(new Vector2(_contentWidth, 0));
@@ -177,8 +188,8 @@ internal sealed partial class EditorGame : Xna.Game
         TopBar();
         ProjectBar();
         SoundBar();
-        // A quarter more room than usual above the tabs.
-        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + ImGui.GetStyle().ItemSpacing.Y * 0.25f);
+        // More room than usual above the tabs.
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 6);
         if (ImGui.BeginTabBar("tabs"))
         {
             if (Tab("Song", 0, "Generate a song, play it and switch game states."))
@@ -216,16 +227,64 @@ internal sealed partial class EditorGame : Xna.Game
             ImGui.EndTabBar();
         }
 
-        ImGui.Spacing();
-        ImGui.Separator();
+        ImGui.End();
+        BottomStrip(status, messages, new Vector2(0, height - strip), new Vector2(width, strip));
+    }
+
+    // The space above and below the text in the bottom strip.
+    private const float StripPadding = 12;
+
+    // The bottom strip's text is a quarter larger than the rest.
+    private static void PushStripFont() => ImGui.PushFont(ImGui.GetFont(), ImGui.GetStyle().FontSizeBase * 1.25f);
+
+    private List<string> Messages()
+    {
+        List<string> messages = [];
+        if (_model.Message.Length > 0) messages.Add(_model.Message);
+        if (_output?.FallbackReason is { } reason) messages.Add($"Using fallback audio output: {reason}");
+        if (_output?.Error is { } error) messages.Add($"Audio stopped: {error.Message}");
+        return messages;
+    }
+
+    private static float StripHeight(List<string> messages, int width)
+    {
+        var style = ImGui.GetStyle();
+        var wrap = width - style.WindowPadding.X * 2;
+        PushStripFont();
+        var height = StripPadding * 2 + ImGui.GetTextLineHeight()
+            + messages.Sum(message => style.ItemSpacing.Y + ImGui.CalcTextSize(message, false, wrap).Y);
+        ImGui.PopFont();
+        return MathF.Ceiling(height);
+    }
+
+    // A strip fixed to the bottom of the window, with the status and any messages in the middle of it.
+    private void BottomStrip(PlayerStatus status, List<string> messages, Vector2 position, Vector2 size)
+    {
+        var padding = new Vector2(ImGui.GetStyle().WindowPadding.X, 0);
+        ImGui.SetNextWindowPos(position);
+        ImGui.SetNextWindowSize(size);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, padding);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
+        ImGui.Begin("status", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove
+            | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBringToFrontOnFocus);
+        ImGui.PopStyleVar(2);
+        ImGui.GetWindowDrawList().AddLine(position + new Vector2(padding.X, 0.5f),
+            position + new Vector2(size.X - padding.X, 0.5f), ImGui.GetColorU32(ImGuiCol.Separator));
+
+        PushStripFont();
+        ImGui.SetCursorPosY(StripPadding);
         StatusLine(status);
-        if (_model.Message.Length > 0) ImGui.TextWrapped(_model.Message);
-        if (_output?.FallbackReason is { } reason) ImGui.TextWrapped($"Using fallback audio output: {reason}");
-        if (_output?.Error is { } error) ImGui.TextWrapped($"Audio stopped: {error.Message}");
+        foreach (var message in messages)
+        {
+            var width = ImGui.CalcTextSize(message).X;
+            ImGui.SetCursorPosX(Math.Max(padding.X, (size.X - width) / 2));
+            ImGui.TextWrapped(message);
+        }
+        ImGui.PopFont();
         ImGui.End();
     }
 
-    // The song's seed, then whether the music is playing and where, centered along the bottom of the window.
+    // The song's seed, then whether the music is playing and where, centered across the window.
     private void StatusLine(PlayerStatus status)
     {
         string[] notes = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
@@ -236,7 +295,7 @@ internal sealed partial class EditorGame : Xna.Game
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var dots = status.Playing ? 4 * (gap + ImGui.CalcTextSize("o").X) : 0;
         var width = ImGui.CalcTextSize(playing).X + dots + gap + ImGui.CalcTextSize("|").X + gap + ImGui.CalcTextSize(seed).X;
-        ImGui.SetCursorPosX(ImGui.GetStyle().WindowPadding.X + Math.Max(0, (_contentWidth - width) / 2));
+        ImGui.SetCursorPosX(Math.Max(ImGui.GetStyle().WindowPadding.X, (ImGui.GetWindowWidth() - width) / 2));
 
         ImGui.Text(seed);
         Tip("The seed, key and tempo the song was composed with.");
@@ -324,7 +383,7 @@ internal sealed partial class EditorGame : Xna.Game
             "Tab and arrow keys: move between controls. Space or Enter: use one.",
             "F5: play or restart.  F6: stop.",
             "F1: exploration.  F2: combat.  F3: low health.",
-            "Ctrl+S: save.  Ctrl+Z: undo.  Ctrl+Y: redo.",
+            $"{Modifier}+S: save.  {Modifier}+Z: undo.  {Modifier}+Y: redo.",
         ])
             ImGui.Text(line);
         ImGui.SeparatorText("Tips");
@@ -628,6 +687,34 @@ internal sealed partial class EditorGame : Xna.Game
         return pressed;
     }
 
+    private enum Transport { Play, Stop, End }
+
+    // A square button with a play triangle, a stop square, or a triangle running into a bar for the ending.
+    private static bool TransportButton(string id, Transport symbol)
+    {
+        var side = ImGui.GetFrameHeight();
+        var pressed = ImGui.Button($"###{id}", new Vector2(side, side));
+        var centre = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
+        var colour = ImGui.GetColorU32(ImGuiCol.Text);
+        var draw = ImGui.GetWindowDrawList();
+        var half = ImGui.GetFrameHeight() * 0.25f;
+        Vector2 At(float x, float y) => centre + new Vector2(x, y) * half;
+        switch (symbol)
+        {
+            case Transport.Play:
+                draw.AddTriangleFilled(At(-0.75f, -1), At(1, 0), At(-0.75f, 1), colour);
+                break;
+            case Transport.Stop:
+                draw.AddRectFilled(At(-0.85f, -0.85f), At(0.85f, 0.85f), colour);
+                break;
+            default:
+                draw.AddTriangleFilled(At(-1, -1), At(0.55f, 0), At(-1, 1), colour);
+                draw.AddRectFilled(At(0.65f, -1), At(1.1f, 1), colour);
+                break;
+        }
+        return pressed;
+    }
+
     // A button drawn as a curved arrow: back for undo, forward for redo.
     private static bool ArrowButton(string id, bool forward, string tip)
     {
@@ -730,9 +817,7 @@ internal sealed partial class EditorGame : Xna.Game
     {
         ImGui.TableNextColumn();
         ImGui.SetNextItemWidth(-1);
-        Theme.PushOutline();
         var changed = ImGui.SliderFloat(id, ref value, min, max, "%.2f");
-        Theme.PopOutline();
         Tip(tip);
         return changed;
     }
@@ -764,7 +849,7 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.SameLine();
         ImGui.BeginDisabled(_dialog is not null || !_model.Dirty);
         if (ImGui.Button("Save")) ChooseSaveLocation();
-        Tip(_model.Dirty ? "Choose where to save this project. Shortcut: Ctrl+S." : "Nothing to save yet. Make a change first.");
+        Tip(_model.Dirty ? $"Choose where to save this project. Shortcut: {Modifier}+S." : "Nothing to save yet. Make a change first.");
         ImGui.EndDisabled();
         ImGui.SameLine();
         ImGui.BeginDisabled(_dialog is not null);
@@ -796,12 +881,12 @@ internal sealed partial class EditorGame : Xna.Game
 
         ImGui.SameLine(0, 30);
         ImGui.BeginDisabled(_model.UndoLabel is null);
-        if (ArrowButton("undo", forward: false, _model.UndoLabel is { } undo ? $"Undo {undo}. Shortcut: Ctrl+Z." : "Undo. Nothing to undo yet."))
+        if (ArrowButton("undo", forward: false, _model.UndoLabel is { } undo ? $"Undo {undo}. Shortcut: {Modifier}+Z." : "Undo. Nothing to undo yet."))
             _model.Undo();
         ImGui.EndDisabled();
         ImGui.SameLine();
         ImGui.BeginDisabled(_model.RedoLabel is null);
-        if (ArrowButton("redo", forward: true, _model.RedoLabel is { } redo ? $"Redo {redo}. Shortcut: Ctrl+Y." : "Redo. Nothing to redo."))
+        if (ArrowButton("redo", forward: true, _model.RedoLabel is { } redo ? $"Redo {redo}. Shortcut: {Modifier}+Y." : "Redo. Nothing to redo."))
             _model.Redo();
         ImGui.EndDisabled();
         ImGui.SameLine();
@@ -917,18 +1002,24 @@ internal sealed partial class EditorGame : Xna.Game
         });
     }
 
-    private void SongPanel(PlayerStatus status)
+    private unsafe void SongPanel(PlayerStatus status)
     {
         ImGui.SeparatorText("Song");
-        Label("Seed");
+        if (ImGui.Button("Generate seed")) _model.Generate((ulong)_seed);
+        Tip("Compose a song from the number in the box.");
+        ImGui.SameLine();
         // Wide enough for the largest seed there can be, with a little room at each side.
         ImGui.SetNextItemWidth(ImGui.CalcTextSize($"{int.MaxValue}").X + ImGui.GetStyle().FramePadding.X * 2 + 8);
-        if (ImGui.InputInt("##seed", ref _seed, 0, 0)) _seed = Math.Max(0, _seed);
-        Tip("The number the song is composed from. The same seed in the same genre always gives the same song.");
+        // Read as a long, so that a number too large for a seed stops at the largest instead of wrapping.
+        long typed = _seed;
+        if (ImGui.InputScalar("##seed", ImGuiDataType.S64, &typed, ImGuiInputTextFlags.AutoSelectAll | ImGuiInputTextFlags.CharsDecimal))
+            _seed = (int)Math.Clamp(typed, 0, int.MaxValue);
+        if (ImGui.IsItemDeactivated() && ImGui.IsKeyPressed(ImGuiKey.Enter)) _model.Generate((ulong)_seed);
+        Tip("Type a seed and press Enter. The same seed in the same genre always gives the same song.");
         ImGui.SameLine(0, 6);
         if (SymbolButton("seedDown", plus: false, "Use the seed before this one.")) _seed = Math.Max(0, _seed - 1);
         ImGui.SameLine(0, 6);
-        if (SymbolButton("seedUp", plus: true, "Use the next seed.")) _seed = Math.Min(int.MaxValue - 1, _seed + 1);
+        if (SymbolButton("seedUp", plus: true, "Use the next seed.")) _seed = (int)Math.Min(int.MaxValue, _seed + 1L);
         ImGui.SameLine();
         if (ImGui.Button("Random"))
         {
@@ -936,32 +1027,28 @@ internal sealed partial class EditorGame : Xna.Game
             _model.Generate((ulong)_seed);
         }
         Tip("Pick a seed at random and compose from it.");
-        if (ImGui.Button("Generate")) _model.Generate((ulong)_seed);
-        Tip("Compose a song from the seed above.");
 
         ImGui.Spacing();
         ImGui.BeginDisabled(status.Playing);
-        if (ImGui.Button("Play", new Vector2(120, 0))) _model.Play();
+        if (TransportButton("Play", Transport.Play)) _model.Play();
         Tip(status.Playing ? "The song is already playing. F5 plays it again from the start." : "Play the song from the start. Shortcut: F5.");
         ImGui.EndDisabled();
         ImGui.SameLine();
         ImGui.BeginDisabled(!status.Playing);
-        if (ImGui.Button("Stop", new Vector2(120, 0))) _model.Player.Stop();
+        if (TransportButton("Stop", Transport.Stop)) _model.Player.Stop();
         Tip(status.Playing ? "Stop the music at once. Shortcut: F6." : "Nothing is playing.");
         ImGui.EndDisabled();
         ImGui.SameLine();
-        if (ImGui.Button("End", new Vector2(120, 0))) _model.Player.End();
+        if (TransportButton("End", Transport.End)) _model.Player.End();
         Tip("Finish the phrase, then play the outro and stop.");
 
         ImGui.Spacing();
-        Theme.PushOutline();
         var tempo = _model.Project.Tempo;
         if (ImGui.SliderInt("Tempo", ref tempo, 60, 200, "%d BPM")) _model.SetTempo(tempo);
         Tip("How fast the song plays, in beats per minute.");
         var octave = _model.Project.Octave;
         if (ImGui.SliderInt("Octave", ref octave, -2, 2)) _model.SetOctave(octave);
         Tip("Move the whole song up or down by octaves.");
-        Theme.PopOutline();
 
         ImGui.SeparatorText("Sections");
         foreach (var section in (SectionKind[])[SectionKind.A, SectionKind.B])
@@ -987,7 +1074,7 @@ internal sealed partial class EditorGame : Xna.Game
         Tip("Play a short falling jingle over the music.");
         ImGui.SameLine();
         var ducked = status.Playing ? (ImGui.GetTime() - _duckStart) / DuckSeconds : 1;
-        if (ProgressButton("Duck", "Duck", default, ducked < 1 ? (float)ducked : 0))
+        if (ProgressButton("Dialog", "Dialog", default, ducked < 1 ? (float)ducked : 0))
         {
             _model.Player.Duck(seconds: DuckSeconds);
             _duckStart = ImGui.GetTime();
@@ -1009,13 +1096,15 @@ internal sealed partial class EditorGame : Xna.Game
     private void StatePanel(PlayerStatus status)
     {
         ImGui.SeparatorText("Game state");
-        TrackTransition(status);
+        // A change of state happens at the next bar line, so the bar now playing is the last one before it.
+        var next = status.Playing && status.PendingState != status.State ? status.PendingState : null;
+        var barPlayed = (float)(status.Position % Music.TicksPerBar / Music.TicksPerBar);
         foreach (var state in States)
         {
             var current = state.Name == status.State;
             var label = char.ToUpperInvariant(state.Name[0]) + state.Name[1..];
-            var coming = state.Name == _transition;
-            var amount = coming ? (float)((ImGui.GetTime() - _transitionStart) / TransitionSeconds) : current ? 1 : 0;
+            var coming = state.Name == next;
+            var amount = coming ? barPlayed : current ? 1 : 0;
             if (ProgressButton(label, state.Name, new Vector2(150, 40), amount, fromRight: coming, bold: current))
                 _model.SetState(state);
             Tip($"Change the music to {state.Name} on the next bar. Shortcut: F{Array.IndexOf(States, state) + 1}.");
@@ -1026,17 +1115,13 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.NewLine();
         ImGui.Text(status.PendingState is { } pending ? $"Changing to {pending} on the next bar" : " ");
 
-        Theme.PushOutline();
         var intensity = status.Intensity;
         if (ImGui.SliderFloat("Intensity", ref intensity, 0, 1, "%.2f")) _model.Player.SetIntensity(intensity);
         Tip("How many layers play. A change of state sets it again.");
-        Theme.PopOutline();
 
         ImGui.SeparatorText("Game simulator");
-        Theme.PushOutline();
         var changed = ImGui.SliderFloat("Health", ref _health, 0, 1, "%.2f");
         Tip("The player's health. Below 0.30 the music switches to low health.");
-        Theme.PopOutline();
         changed |= ImGui.Checkbox("Enemies nearby", ref _enemies);
         Tip("Switch the music to combat while enemies are near.");
         if (changed)
@@ -1048,9 +1133,7 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.SeparatorText("Layers");
         foreach (var role in Enum.GetValues<Role>())
         {
-            Theme.PushOutline();
             ImGui.ProgressBar(status.LayerGains[(int)role], new Vector2(260, 0), "");
-            Theme.PopOutline();
             Tip($"How loud the {role.ToString().ToLowerInvariant()} layer is right now. Layers fade in and out with intensity.");
             ImGui.SameLine();
             ImGui.Text(role.ToString());

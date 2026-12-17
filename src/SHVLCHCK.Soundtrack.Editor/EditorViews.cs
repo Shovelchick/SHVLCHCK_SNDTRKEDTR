@@ -161,6 +161,7 @@ internal sealed partial class EditorGame
         if (status.Playing && status.Section == _shown)
             draw.AddLine(new Vector2(X(status.Position), grid.Y), new Vector2(X(status.Position), grid.Y + Height),
                 Colour(0.95f), 2);
+        draw.AddRect(grid, grid + new Vector2(width, Height), ImGui.GetColorU32(ImGuiCol.Border));
 
         if (!clicked) return;
         var mouse = ImGui.GetMousePos();
@@ -200,6 +201,7 @@ internal sealed partial class EditorGame
         var loop = width * wave.LoopStart;
         draw.AddLine(origin + new Vector2(loop, 0), origin + new Vector2(loop, Height), Colour(0.6f));
         draw.AddText(origin + new Vector2(loop + 4, 2), Colour(0.7f), "Loop starts");
+        draw.AddRect(origin, origin + new Vector2(width, Height), ImGui.GetColorU32(ImGuiCol.Border));
 
         if (!status.Playing || status.Section == SectionKind.Outro) return;
         var song = _model.Arranged.Song;
