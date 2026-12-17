@@ -18,7 +18,8 @@ public delegate void AudioSource(Span<float> buffer);
 public sealed class SoundtrackOutput : IDisposable
 {
     private const int BlockFrames = 512;
-    private const int Depth = 3, FallbackDepth = 12;
+    // About 64 ms of queued audio, to ride out a late wake-up.
+    private const int Depth = 6, FallbackDepth = 12;
 
     private readonly AudioSource _source;
     private readonly float[] _samples = new float[BlockFrames * 2];
@@ -26,6 +27,7 @@ public sealed class SoundtrackOutput : IDisposable
     private readonly Thread? _thread;
     private DynamicSoundEffectInstance? _fallback;
     private readonly ManualResetEventSlim _stop = new();
+    private volatile int _underruns;
 
     /// <summary>Starts sending audio to the speakers.</summary>
     /// <param name="source">Called on the audio thread to fill each block.</param>
@@ -64,6 +66,12 @@ public sealed class SoundtrackOutput : IDisposable
     public Exception? Error { get; private set; }
 
     /// <summary>
+    /// How many times the dedicated stream has run out of audio, each heard as a gap. Always zero in the
+    /// fallback.
+    /// </summary>
+    public int Underruns => _underruns;
+
+    /// <summary>
     /// Raised on the audio thread when an error stops it, after which the music is silent. The handler
     /// should only record the error: an exception it throws is ignored.
     /// </summary>
@@ -93,12 +101,14 @@ public sealed class SoundtrackOutput : IDisposable
     {
         try
         {
+            // Without this, macOS wakes the thread late when other apps are busy or in front.
+            if (OperatingSystem.IsMacOS()) MacAudioThread.MakeRealTime(TimeSpan.FromSeconds((double)BlockFrames / SongRenderer.SampleRate));
             while (!_stop.IsSet)
             {
                 while (stream.HasRoom)
                 {
                     Fill();
-                    stream.Submit(_pcm, SongRenderer.SampleRate);
+                    if (stream.Submit(_pcm, SongRenderer.SampleRate)) _underruns++;
                 }
                 // Wakes at once when the output is disposed.
                 _stop.Wait(2);

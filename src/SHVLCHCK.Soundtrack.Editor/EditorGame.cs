@@ -95,7 +95,7 @@ internal sealed partial class EditorGame : Xna.Game
         _renderer = new ImGuiRenderer(GraphicsDevice);
         _output = new SoundtrackOutput(_model.Player.Render);
         // Events should arrive when the sound does: queued blocks plus the system mixer.
-        _model.Player.OutputLatency = TimeSpan.FromMilliseconds(_output.FallbackReason is null ? 110 : 200);
+        _model.Player.OutputLatency = TimeSpan.FromMilliseconds(_output.FallbackReason is null ? 140 : 200);
     }
 
     protected override void Update(Xna.GameTime gameTime)

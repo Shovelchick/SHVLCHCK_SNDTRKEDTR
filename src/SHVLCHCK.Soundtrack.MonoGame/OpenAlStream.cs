@@ -16,6 +16,7 @@ internal sealed unsafe partial class OpenAlStream : IDisposable
     private readonly uint[] _buffers;
 
     private readonly nint _device, _context;
+    private bool _started;
 
     // MonoGame ships OpenAL Soft, under a different file name on each desktop platform.
     static OpenAlStream() => NativeLibrary.SetDllImportResolver(typeof(OpenAlStream).Assembly, Resolve);
@@ -60,15 +61,20 @@ internal sealed unsafe partial class OpenAlStream : IDisposable
         }
     }
 
-    public void Submit(byte[] pcm, int sampleRate)
+    /// <summary>Queues a block, and restarts the source if it had stopped.</summary>
+    /// <returns>True if it had run out of audio since it first started, which is heard as a gap.</returns>
+    public bool Submit(byte[] pcm, int sampleRate)
     {
         var buffer = _free.Dequeue();
         fixed (byte* p = pcm) alBufferData(buffer, Stereo16, p, pcm.Length, sampleRate);
         alSourceQueueBuffers(_source, 1, &buffer);
         int state;
         alGetSourcei(_source, SourceState, &state);
+        var ranDry = state != Playing && _started;
         if (state != Playing) alSourcePlay(_source);
+        _started = true;
         Check();
+        return ranDry;
     }
 
     public void Dispose()

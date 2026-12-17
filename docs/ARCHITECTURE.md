@@ -117,7 +117,7 @@ A game references `MonoGame` (which brings in Runtime, Audio and Core). It never
 ### 4.3 Audio engine
 
 - Internal format: 32-bit float, stereo, 48 kHz, in blocks of about 512 frames.
-- A dedicated render thread mixes, converts to 16-bit PCM and feeds its own OpenAL stream, so a slow game frame does not cause a dropout. Measured latency with 3 blocks queued is about 90 to 130 ms.
+- A dedicated render thread mixes, converts to 16-bit PCM and feeds its own OpenAL stream, so a slow game frame does not cause a dropout. It queues 6 blocks, about 64 ms, and on macOS the thread takes the real-time (time-constraint) policy, without which it is woken late when other apps are busy. Measured latency on Windows with 6 blocks queued is about 115 to 165 ms.
 - The render path does not allocate or take locks, to avoid garbage collection stutter. Game and UI threads send commands through a queue. Volume and filter changes are smoothed.
 - Instruments implement NAudio's `IMidiInstrument`. Phase 1 has a small synth (pulse, triangle, saw, noise, ADSR, one filter). Phase 3 adds NAudio's `SoundFontSampler` for realistic styles.
 - One bus per role, each with volume, pan, mute, solo and an effect chain, then a master chain with a limiter. NAudio already has reverb, delay, chorus, EQ, compressor and limiter effects.
