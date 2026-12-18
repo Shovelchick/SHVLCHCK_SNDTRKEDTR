@@ -1,4 +1,4 @@
-# SHVLCHCK Soundtrack Engine
+# SHVLCHCK Soundtrack Editor
 
 Generated, adaptive music for games.
 
@@ -20,4 +20,4 @@ output.Update();
 player.Update();
 ```
 
-Music you create with the engine is yours. SoundFonts, samples and MIDI files you import keep their own licenses.
+Music you create with SHVLCHCK Soundtrack Editor is yours. SoundFonts, samples and MIDI files you import keep their own licenses.

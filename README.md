@@ -1,6 +1,8 @@
-# SHVLCHCK_SoundEngine
+# SHVLCHCK Soundtrack Editor
 
-A game soundtrack engine in MonoGame, .NET 11 and C#. It composes a theme from a seed and adapts it to what the game is doing.
+**SHVLCHCK_SNDTRKEDTR** · version 0.2.1
+
+A game soundtrack editor and runtime in MonoGame, .NET 11 and C#. It composes a theme from a seed and adapts it to what the game is doing.
 
 All six planned phases are in place: four genres (adventure, classical, rock, pop) in three styles (chiptune, electronic, and realistic through your own SoundFont); a mixer with volume, pan, mute, solo, reverb and echo; presets; five layers and three game states that change on the bar; crossfades between themes, stingers, ducking and beat events; project files with undo, redo and autosave; live tempo and octave; mood sliders for energy, tension and brightness; simple, complex, slower and sadder remixes; new variations that keep locked parts and bars; a piano roll for editing notes and a waveform view; WAV and OGG export with loop points; game packs with stems and stingers; MIDI export and import; stem playback for low CPU budgets; templates, text size and high contrast settings; and NuGet packages for the runtime.
 
@@ -47,7 +49,7 @@ output.Dispose();                   // on exit
 
 ## Your music is yours
 
-Music you create with SHVLCHCK Soundtrack Engine is yours. The engine's authors claim no rights to it and ask for no royalties or credit. Samples, SoundFonts and MIDI files that you import keep their own licenses.
+Music you create with SHVLCHCK Soundtrack Editor is yours. Its authors claim no rights to it and ask for no royalties or credit. Samples, SoundFonts and MIDI files that you import keep their own licenses.
 
 ## More
 

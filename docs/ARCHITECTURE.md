@@ -1,4 +1,4 @@
-# SHVLCHCK Soundtrack Engine: architecture and phased plan
+# SHVLCHCK Soundtrack Editor: architecture and phased plan
 
 Status: phases 0 to 6 done, 2026-12-16. Platform testing is complete for Windows only. Left out of phase 3: single-sample and SFZ import, a look-ahead limiter and LUFS normalization. See the [phase 0 results](PHASE0-RESULTS.md). The game API below is an early sketch; the README shows the current one.
 
@@ -180,7 +180,7 @@ MonoGame has no editor widgets. The editor uses **Dear ImGui through Hexa.NET.Im
 
 Text for the app, the README and export metadata:
 
-> Music you create with SHVLCHCK Soundtrack Engine is yours. The engine's authors claim no rights to it and ask for no royalties or credit. Samples, SoundFonts and MIDI files that you import keep their own licenses.
+> Music you create with SHVLCHCK Soundtrack Editor is yours. Its authors claim no rights to it and ask for no royalties or credit. Samples, SoundFonts and MIDI files that you import keep their own licenses.
 
 Notes:
 

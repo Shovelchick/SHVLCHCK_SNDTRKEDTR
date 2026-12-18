@@ -1,4 +1,4 @@
-// SHVLCHCK Soundtrack Engine
+// SHVLCHCK_SNDTRKEDTR
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
