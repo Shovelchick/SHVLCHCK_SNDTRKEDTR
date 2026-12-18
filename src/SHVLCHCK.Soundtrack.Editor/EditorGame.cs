@@ -380,25 +380,34 @@ internal sealed partial class EditorGame : Xna.Game
         return messages;
     }
 
+    // The room for the text on either side of the buttons, which are in the middle.
+    private static float ZoneWidth(int width, float row)
+    {
+        var style = ImGui.GetStyle();
+        return (width - (row * 3 + style.ItemSpacing.X * 2)) / 2 - style.WindowPadding.X - style.ItemSpacing.X;
+    }
+
     private static float StripHeight(List<string> messages, int width, bool project)
     {
         var style = ImGui.GetStyle();
-        var wrap = width - style.WindowPadding.X * 2;
         PushStripFont();
-        // The first row holds the play and stop buttons. On the PROJECT tab it also holds the message.
+        // The first row holds the buttons. On the PROJECT tab it also holds the messages, to the left of them.
         var row = ImGui.GetFrameHeight();
-        var texts = messages.Sum(message => ImGui.CalcTextSize(message, false, wrap).Y)
-            + style.ItemSpacing.Y * Math.Max(0, messages.Count - 1);
         var height = project
-            ? StripPadding * 2 + Math.Max(row, texts)
-            : StripPadding * 2 + row
-            + messages.Sum(message => style.ItemSpacing.Y + ImGui.CalcTextSize(message, false, wrap).Y);
+            ? StripPadding * 2 + Math.Max(row, MessagesHeight(messages, ZoneWidth(width, row)))
+            : StripPadding * 2 + row + messages.Sum(message =>
+                style.ItemSpacing.Y + ImGui.CalcTextSize(message, false, width - style.WindowPadding.X * 2).Y);
         ImGui.PopFont();
         return MathF.Ceiling(height);
     }
 
-    // A strip fixed to the bottom of the window. The play and stop buttons are at the left of every tab, with the
-    // status in the middle. On the PROJECT tab the middle tells the user what has just been saved or loaded.
+    private static float MessagesHeight(List<string> messages, float wrap) =>
+        messages.Sum(message => ImGui.CalcTextSize(message, false, wrap).Y)
+        + ImGui.GetStyle().ItemSpacing.Y * Math.Max(0, messages.Count - 1);
+
+    // A strip fixed to the bottom of the window: the seed or a message on the left, the play, stop and end buttons
+    // in the middle, and where the music is on the right. On the PROJECT tab the left says what has just been saved
+    // or loaded. Messages about other things go under the row.
     private void BottomStrip(PlayerStatus status, List<string> messages, Vector2 position, Vector2 size)
     {
         var padding = new Vector2(ImGui.GetStyle().WindowPadding.X, 0);
@@ -414,28 +423,82 @@ internal sealed partial class EditorGame : Xna.Game
 
         PushStripFont();
         var row = ImGui.GetFrameHeight();
+        var line = ImGui.GetTextLineHeight();
         var gap = ImGui.GetStyle().ItemSpacing;
         var project = _page == Page.Project;
-        ImGui.SetCursorPos(new Vector2(padding.X, StripPadding));
+        var textTop = StripPadding + (row - line) / 2;
+
+        // In the middle.
+        ImGui.SetCursorPos(new Vector2((size.X - (row * 3 + gap.X * 2)) / 2, StripPadding));
         TransportButtons(status);
-        var textTop = StripPadding + (row - ImGui.GetTextLineHeight()) / 2;
-        var buttonsRight = padding.X + row * 3 + gap.X * 2 + gap.X;
-        if (!project)
+
+        if (project)
         {
-            ImGui.SetCursorPosY(textTop);
-            StatusLine(status);
+            // On the left, wrapped to the room beside the buttons.
+            var zone = ZoneWidth((int)size.X, row);
+            var top = StripPadding + Math.Max(0, (row - MessagesHeight(messages, zone)) / 2);
+            ImGui.PushTextWrapPos(padding.X + zone);
+            ImGui.SetCursorPos(new Vector2(padding.X, top));
+            foreach (var message in messages)
+            {
+                ImGui.SetCursorPosX(padding.X);
+                ImGui.TextUnformatted(message);
+            }
+            ImGui.PopTextWrapPos();
         }
-        var first = true;
-        foreach (var message in messages)
+        else
         {
-            ImGui.SetCursorPosY(first && project ? textTop : first ? StripPadding + row + gap.Y : ImGui.GetCursorPosY());
-            first = false;
-            var width = ImGui.CalcTextSize(message).X;
-            ImGui.SetCursorPosX(Math.Max(project ? buttonsRight : padding.X, (size.X - width) / 2));
-            ImGui.TextWrapped(message);
+            if (_page != Page.Files)
+            {
+                ImGui.SetCursorPos(new Vector2(padding.X, textTop));
+                ImGui.Text($"Seed {_model.Project.Song.Seed}");
+                Tip("The seed the song was composed with. The key and tempo are in the song itself.");
+                BeatText(status, size.X - padding.X, textTop, line);
+            }
+            var below = StripPadding + row + gap.Y;
+            foreach (var message in messages)
+            {
+                ImGui.SetCursorPosY(below);
+                ImGui.SetCursorPosX(Math.Max(padding.X, (size.X - ImGui.CalcTextSize(message).X) / 2));
+                ImGui.TextWrapped(message);
+                below = ImGui.GetCursorPosY() + gap.Y;
+            }
         }
         ImGui.PopFont();
         ImGui.End();
+    }
+
+    // Where the music is, at the right: the section, bar and beat, then a light for each beat of the bar.
+    private void BeatText(PlayerStatus status, float right, float top, float line)
+    {
+        var text = status.Playing ? $"{status.Section}, bar {status.Bar}, beat {status.Beat}" : "Stopped";
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var radius = line * 0.28f;
+        var lights = 4 * radius * 2 + 3 * gap;
+        var textWidth = ImGui.CalcTextSize(text).X;
+        var left = right - lights - gap - textWidth;
+
+        ImGui.SetCursorPos(new Vector2(left, top));
+        ImGui.Text(text);
+        Tip("What the music is doing now.");
+
+        ImGui.SetCursorPos(new Vector2(right - lights, top));
+        var start = ImGui.GetCursorScreenPos();
+        ImGui.Dummy(new Vector2(lights, line));
+        var draw = ImGui.GetWindowDrawList();
+        var white = ImGui.GetColorU32(Vector4.One);
+        var red = ImGui.GetColorU32(new Vector4(0.9f, 0.1f, 0.1f, 1));
+        for (var beat = 1; beat <= 4; beat++)
+        {
+            var centre = start + new Vector2(radius + (beat - 1) * (radius * 2 + gap), line / 2);
+            if (status.Playing) draw.AddCircleFilled(centre, radius, beat == status.Beat ? red : white, 24);
+            else
+            {
+                // Not playing: an empty light, a white ring on black.
+                draw.AddCircleFilled(centre, radius, ImGui.GetColorU32(new Vector4(0, 0, 0, 1)), 24);
+                draw.AddCircle(centre, radius - 0.75f, white, 24, 1.5f);
+            }
+        }
     }
 
     // Play, stop and finish, which are always in reach.
@@ -453,33 +516,6 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.SameLine();
         if (TransportButton("End", Transport.End)) _model.Player.End();
         Tip("Finish the phrase, then play the outro and stop.");
-    }
-
-    // The song's seed, then whether the music is playing and where, centered across the window.
-    private void StatusLine(PlayerStatus status)
-    {
-        string[] notes = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
-        var song = _model.Project.Song;
-        var playing = !status.Playing ? "Stopped" : $"{status.Section}, bar {status.Bar}, beat {status.Beat}";
-        var seed = $"Seed {song.Seed}: {notes[song.Tonic]} {song.Mode}, composed at {song.Bpm} BPM";
-
-        var gap = ImGui.GetStyle().ItemSpacing.X;
-        var dots = status.Playing ? 4 * (gap + ImGui.CalcTextSize("o").X) : 0;
-        var width = ImGui.CalcTextSize(playing).X + dots + gap + ImGui.CalcTextSize("|").X + gap + ImGui.CalcTextSize(seed).X;
-        ImGui.SetCursorPosX(Math.Max(ImGui.GetStyle().WindowPadding.X, (ImGui.GetWindowWidth() - width) / 2));
-
-        ImGui.Text(seed);
-        Tip("The seed, key and tempo the song was composed with.");
-        ImGui.SameLine();
-        ImGui.Text("|");
-        ImGui.SameLine();
-        ImGui.Text(playing);
-        Tip("What the music is doing now.");
-        for (var beat = 1; status.Playing && beat <= 4; beat++)
-        {
-            ImGui.SameLine();
-            ImGui.TextColored(beat == status.Beat ? Theme.Legible : new Vector4(0.3f, 0.3f, 0.36f, 1), "o");
-        }
     }
 
     // The title on the left, and the options and help buttons on the right.
@@ -905,6 +941,16 @@ internal sealed partial class EditorGame : Xna.Game
     {
         var mix = _model.Project.Mix;
         var sampled = Catalog.FindStyle(_model.Project.Style).Sampled && _model.Project.SoundFont is not null;
+        Section("Tempo and octave");
+        var tempo = _model.Project.Tempo;
+        ImGui.SetNextItemWidth(420);
+        if (ImGui.SliderInt("Tempo", ref tempo, 60, 200, "%d BPM")) _model.SetTempo(tempo);
+        Tip("How fast the song plays, in beats per minute.");
+        var octave = _model.Project.Octave;
+        ImGui.SetNextItemWidth(420);
+        if (ImGui.SliderInt("Octave", ref octave, -2, 2)) _model.SetOctave(octave);
+        Tip("Move the whole song up or down by octaves.");
+
         Section("Parts");
         // Fixed widths for the labels and check boxes, and equal shares of the rest for the sliders. Stretch columns
         // sized from their contents kept shrinking, because a slider that fills its column asks for no width of its own.
@@ -1298,16 +1344,6 @@ internal sealed partial class EditorGame : Xna.Game
             _model.Generate((ulong)_seed);
         }
         Tip("Pick a seed at random and compose from it.");
-
-        ImGui.Spacing();
-        var tempo = _model.Project.Tempo;
-        ImGui.SetNextItemWidth(420);
-        if (ImGui.SliderInt("Tempo", ref tempo, 60, 200, "%d BPM")) _model.SetTempo(tempo);
-        Tip("How fast the song plays, in beats per minute.");
-        var octave = _model.Project.Octave;
-        ImGui.SetNextItemWidth(420);
-        if (ImGui.SliderInt("Octave", ref octave, -2, 2)) _model.SetOctave(octave);
-        Tip("Move the whole song up or down by octaves.");
 
         Section("Sections");
         foreach (var section in (SectionKind[])[SectionKind.A, SectionKind.B])

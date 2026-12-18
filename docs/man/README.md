@@ -1,6 +1,6 @@
 # SHVLCHCK Soundtrack Editor manual
 
-**Version:** 0.3.0 · **Product:** SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR) · **Updated 18 December 2026**
+**Version:** 0.3.1 · **Product:** SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR) · **Updated 18 December 2026**
 
 This manual covers the desktop soundtrack editor, music production workflow, adaptive audio
 runtime, and integration into a MonoGame game. It describes the implementation at the source

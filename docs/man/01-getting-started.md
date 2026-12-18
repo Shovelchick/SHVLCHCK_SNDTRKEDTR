@@ -59,14 +59,14 @@ The only color scheme is black and white.
 | --- | --- |
 | Title, upper right | Three icon buttons: Notifications (page icon: who owns the software), Options (gear), Help (question mark) |
 | PROJECT | FILE (project file name, SAVE, LOAD), then NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES, NOTICES and the OWNERSHIP text. A `*` after PROJECT means unsaved changes |
-| SONG | Template, Genre and Style; seed, tempo, octave and sections; a live waveform of the sound as it plays |
-| MIXER | Per-role volume, pan, reverb, echo, mute, solo; shared effects; a note about SoundFonts |
+| SONG | Template, Genre and Style; seed and sections; a live waveform of the sound as it plays |
+| MIXER | Tempo and octave; per-role volume, pan, reverb, echo, mute, solo; shared effects; a note about SoundFonts |
 | EQUALIZER | Five bands for each part and for the whole mix, with a curve showing the result |
 | MOOD | Energy, tension, brightness, remix checkboxes and variation locks |
 | STATES | Game state, intensity, stingers, the game simulator and the layer meters |
 | EDIT | Section and role selector, editable note grid and bar locks |
 | FILES | Waveform of the whole song; audio (WAV/OGG) export; game pack and batch export; MIDI import and export; SoundFont loader; an Open folder button for each export |
-| Bottom strip | Play, stop and end buttons at the left on every tab; then the actual song seed, original key/tempo, playback section/bar/beat, messages and audio errors. On PROJECT the middle shows what has just been saved or loaded |
+| Bottom strip | In the middle, the play, stop and end buttons. On the left, `Seed` and the song's seed number (on PROJECT, the messages about what has just been saved or loaded; on FILES, nothing yet). On the right, the playing section, bar and beat with four round beat lights: red on the current beat, white on the others, and white rings when nothing plays. Other messages, such as export results and audio errors, appear under the row |
 
 There are no undo or redo buttons. Use Ctrl+Z and Ctrl+Y (Cmd on a Mac).
 
@@ -81,8 +81,8 @@ the MOOD tab reports the arranged playing tempo/mode.
 3. Open **STATES** and choose **Combat** (F2). Wait until the bar changes, then watch the layer meters rise and
    listen for the additional drums and percussion.
 4. Choose **Low health** (F3). Listen for the darker sound and reduced melody.
-5. Return to **Exploration** (F1). On **SONG**, set **Tempo** to a comfortable value, such as 100 BPM.
-6. Open **MIXER** and adjust the melody or bass volume. Avoid soloing a muted
+5. Return to **Exploration** (F1). On **MIXER**, set **Tempo** to a comfortable value, such as 100 BPM.
+6. Still on **MIXER**, adjust the melody or bass volume. Avoid soloing a muted
    part while comparing states.
 7. Choose **MOOD**, adjust one control and release it. Press Play if not playing.
 8. Open **PROJECT**, type a file name such as `overworld-demo` under FILE and click **SAVE**.

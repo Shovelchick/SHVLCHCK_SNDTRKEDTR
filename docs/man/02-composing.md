@@ -87,8 +87,8 @@ selection is retained by those operations. To protect notes during rewriting, us
 | Play (F5) | Starts/restarts the arranged song from its intro |
 | Stop (F6) | Stops without the outro |
 | End | Requests the outro and then silence; runtime default is next bar |
-| Tempo | Adjust base tempo, 60–200 BPM in editor |
-| Octave | Shift playback by -2 to +2 octaves |
+| Tempo (MIXER tab) | Adjust base tempo, 60–200 BPM in editor |
+| Octave (MIXER tab) | Shift playback by -2 to +2 octaves |
 | A / B | Request a section change at a four-bar phrase boundary |
 
 The player normally runs Intro → A → B → A → B and so on until ended. Explicit section

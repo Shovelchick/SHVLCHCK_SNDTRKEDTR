@@ -4,6 +4,14 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.3.1 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.3.1.md) for more details.
+
+- The bottom strip has three parts on every tab: the seed (or, on PROJECT, the saved and loaded messages) on the left, the play, stop and end buttons in the middle, and the section, bar and beat on the right.
+- Tempo and Octave moved from SONG to MIXER.
+- The four beat lights are round: red on the beat that is playing, white on the others, and white rings on black when nothing is playing.
+
 ## 0.3.0 (2026-12-18)
 
 > Please see the [release notes](rn/rn0.3.0.md) for more details.
