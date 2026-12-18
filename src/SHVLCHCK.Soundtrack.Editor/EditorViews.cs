@@ -220,15 +220,8 @@ internal sealed partial class EditorGame
         draw.AddLine(origin + new Vector2(at, 0), origin + new Vector2(at, Height), Colour(0.95f), 2);
     }
 
-    // The color of each part, in every place the part is named or drawn. The master is white.
-    private static Vector4 PartColor(Role role) => role switch
-    {
-        Role.Drums => new Vector4(0.95f, 0.30f, 0.30f, 1),
-        Role.Bass => new Vector4(0.97f, 0.85f, 0.25f, 1),
-        Role.Harmony => new Vector4(0.35f, 0.60f, 1.00f, 1),
-        Role.Melody => new Vector4(0.35f, 0.85f, 0.45f, 1),
-        _ => new Vector4(1.00f, 0.60f, 0.20f, 1),
-    };
+    // The color of each part, in every place the part is named or drawn, from config/editor.json. The master is white.
+    private static Vector4 PartColor(Role role) => Config.Color(role);
 
     private static uint Colour(float grey) => ImGui.GetColorU32(new Vector4(grey, grey, grey * 1.08f, 1));
 }

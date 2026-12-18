@@ -62,7 +62,7 @@ ordinary project folder. On a later launch, **Unsaved work** offers:
 - **Recover:** open the saved recovery copy; save it immediately under a useful filename.
 - **Discard:** permanently delete that recovery copy. Do not use this if you might need it.
 
-The `config` folder beside the program contains `autosave.SHVLCHCK_SNDTRK_project` and `settings.json`.
+The `config` folder beside the program contains `autosave.SHVLCHCK_SNDTRK_project`, `settings.json` and `editor.json`.
 Nothing is written to the user profile. It is not a rolling history of all edits.
 If you upgraded from an earlier version, the first launch renames the 0.2.2 `Data` and `Projects`
 folders to `config` and `projects`, copies an old `LocalAppData/SHVLCHCK/SoundtrackEngine` folder

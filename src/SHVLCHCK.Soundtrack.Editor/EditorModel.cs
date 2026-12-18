@@ -12,10 +12,10 @@ namespace SHVLCHCK.Soundtrack.Editor;
 /// <summary>The editor's state and actions, with no UI code.</summary>
 internal sealed class EditorModel
 {
-    private static readonly TimeSpan AutosaveEvery = TimeSpan.FromSeconds(5);
+    private readonly TimeSpan _autosaveEvery;
 
     private readonly string _autosave;
-    private readonly History<Project> _history = new(Project.FromSeed(1));
+    private readonly History<Project> _history;
     private Project _applied, _saved, _autosaved;
     private GameState _requested = GameState.Exploration;
     private SoundBank? _bank;
@@ -28,8 +28,12 @@ internal sealed class EditorModel
 
     /// <param name="projectFolder">Where projects and exports go.</param>
     /// <param name="autosaveFolder">Where unsaved work is kept in case of a crash.</param>
-    public EditorModel(string projectFolder, string autosaveFolder)
+    /// <param name="config">The defaults to start from, or null for the built-in ones.</param>
+    public EditorModel(string projectFolder, string autosaveFolder, EditorConfig? config = null)
     {
+        config ??= new EditorConfig();
+        _autosaveEvery = TimeSpan.FromSeconds(config.Audio.AutosaveSeconds);
+        _history = new(Project.FromSeed((ulong)config.NewProject.Seed, config.NewProject.Genre, config.NewProject.Style));
         ProjectFolder = projectFolder;
         _autosave = Path.Combine(autosaveFolder, "autosave" + ProjectFile.Extension);
         MoveOldAutosave(Path.Combine(autosaveFolder, "autosave" + ProjectFile.LegacyExtension));
@@ -327,7 +331,7 @@ internal sealed class EditorModel
         Player.Update();
         FinishJob();
         _sinceAutosave += elapsed;
-        if (_sinceAutosave >= AutosaveEvery) Autosave();
+        if (_sinceAutosave >= _autosaveEvery) Autosave();
     }
 
     /// <summary>Writes unsaved work aside now, and removes the copy when there is nothing to lose.</summary>

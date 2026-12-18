@@ -33,7 +33,10 @@ internal sealed partial class EditorGame : Xna.Game
     // Beside the program: settings and the recovery file go in config, and projects go in projects by default.
     private static string ConfigFolder => Path.Combine(AppContext.BaseDirectory, "config");
 
-    private static string DefaultProjectFolder => Path.Combine(AppContext.BaseDirectory, "projects");
+    // The defaults that can be edited, from config/editor.json. The built-in ones stand in until it is read.
+    private static EditorConfig Config { get; set; } = new();
+
+    private static string DefaultProjectFolder => Path.Combine(AppContext.BaseDirectory, Config.Folders.Projects);
 
     // Version 0.2.1 and 0.2.2 used the folders Data and Projects. Rename them once, when the new ones are absent.
     private static void MoveOldFolders()
@@ -54,11 +57,11 @@ internal sealed partial class EditorGame : Xna.Game
     }
 
     // Where each kind of export goes by default, beside the program.
-    private static string WavFolder => Path.Combine(AppContext.BaseDirectory, "soundtracks");
+    private static string WavFolder => Path.Combine(AppContext.BaseDirectory, Config.Folders.Soundtracks);
 
-    private static string PackFolder => Path.Combine(AppContext.BaseDirectory, "sndtrk");
+    private static string PackFolder => Path.Combine(AppContext.BaseDirectory, Config.Folders.Packs);
 
-    private static string MidiFolder => Path.Combine(AppContext.BaseDirectory, "midi");
+    private static string MidiFolder => Path.Combine(AppContext.BaseDirectory, Config.Folders.Midi);
 
     // The folders exist from the first start.
     private static void CreateFolders()
@@ -149,6 +152,8 @@ internal sealed partial class EditorGame : Xna.Game
         _smokeScreenshot = smokeScreenshot;
         // The unattended check must not touch the user's projects or recovery file.
         var scratch = smokeScreenshot is null ? null : Directory.CreateTempSubdirectory("shvlchck").FullName;
+        Config = EditorConfig.Load(Path.Combine(ConfigFolder, EditorConfig.FileName), out var configProblem);
+        _seed = Config.NewProject.Seed;
         if (smokeScreenshot is null && look is null)
         {
             MoveOldFolders();
@@ -157,15 +162,20 @@ internal sealed partial class EditorGame : Xna.Game
         // Portable: settings and the recovery file live in a config folder beside the program, not in the user profile.
         var appData = scratch ?? ConfigFolder;
         if (scratch is null) CopyOldAppData(appData);
-        if (scratch is null && look is null) CreateFolders();
+        if (scratch is null && look is null)
+        {
+            CreateFolders();
+            EditorConfig.EnsureFile(Path.Combine(ConfigFolder, EditorConfig.FileName));
+        }
         _settingsPath = Path.Combine(appData, "settings.json");
         _settings = look ?? EditorSettings.Load(_settingsPath);
         _model = new EditorModel(
             scratch ?? _settings.ProjectFolder ?? DefaultProjectFolder,
-            appData);
+            appData, Config);
+        if (configProblem is not null) _model.Tell(configProblem);
         // The unattended check keeps its exports in its scratch folder.
         if (scratch is null) ApplyFolders(_settings);
-        _ = new Xna.GraphicsDeviceManager(this) { PreferredBackBufferWidth = 1100, PreferredBackBufferHeight = 820 };
+        _ = new Xna.GraphicsDeviceManager(this) { PreferredBackBufferWidth = Config.Window.Width, PreferredBackBufferHeight = Config.Window.Height };
         var version = typeof(EditorGame).Assembly.GetName().Version;
         Window.Title = version is null ? "SHVLCHCK_SNDTRKEDTR" : $"SHVLCHCK_SNDTRKEDTR v{version.Major}.{version.Minor}.{version.Build}";
         Window.AllowUserResizing = true;
@@ -181,8 +191,8 @@ internal sealed partial class EditorGame : Xna.Game
         io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
         io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset | ImGuiBackendFlags.RendererHasTextures;
         // The fonts are inside the program, so there is no Assets folder to ship beside it.
-        AddFont(io, "Roboto-Regular.ttf", 17);
-        Theme.Bold = AddFont(io, "Roboto-Bold.ttf", 17);
+        AddFont(io, "Roboto-Regular.ttf", Config.Font.Size);
+        Theme.Bold = AddFont(io, "Roboto-Bold.ttf", Config.Font.Size);
         Theme.Apply();
         MacClipboard.Attach();
         // The window cannot be made narrower than the editor.
@@ -192,7 +202,7 @@ internal sealed partial class EditorGame : Xna.Game
         _renderer = new ImGuiRenderer(GraphicsDevice);
         _output = new SoundtrackOutput(_model.Player.Render);
         // Events should arrive when the sound does: queued blocks plus the system mixer.
-        _model.Player.OutputLatency = TimeSpan.FromMilliseconds(_output.FallbackReason is null ? 140 : 200);
+        _model.Player.OutputLatency = TimeSpan.FromMilliseconds(_output.FallbackReason is null ? Config.Audio.OutputLatencyMs : Config.Audio.FallbackLatencyMs);
     }
 
     // Adds a font stored in the program. Dear ImGui takes the memory and frees it itself, so it comes from its allocator.
@@ -279,7 +289,7 @@ internal sealed partial class EditorGame : Xna.Game
     }
 
     // The widest the editor gets, in the same units as the layout.
-    private const int MaxWidth = 1080;
+    private static int MaxWidth => Config.Window.ContentWidth;
 
     private void Layout(int width, int height)
     {
@@ -647,8 +657,18 @@ internal sealed partial class EditorGame : Xna.Game
     {
         // The flag is only set for the unattended check, which visits each page.
         if (_wantedPage == page) flags |= ImGuiTabItemFlags.SetSelected;
-        var label = page == Page.Project && _model.Dirty ? "PROJECT *###PROJECT" : Caps(page) + "###" + page;
-        var open = ImGui.BeginTabItem(label, flags);
+        // PROJECT always has room for a dot after its name, so the tabs do not move when there is unsaved work.
+        var room = page == Page.Project ? new string(' ', (int)Math.Ceiling(ImGui.GetFontSize() * 0.9f / ImGui.CalcTextSize(" ").X)) : "";
+        var open = ImGui.BeginTabItem(Caps(page) + room + "###" + page, flags);
+        if (page == Page.Project && _model.Dirty)
+        {
+            // A white dot at the right end of the tab.
+            var radius = ImGui.GetFontSize() * 0.2f;
+            var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+            ImGui.GetWindowDrawList().AddCircleFilled(
+                new Vector2(max.X - ImGui.GetStyle().FramePadding.X - radius - 1, (min.Y + max.Y) / 2), radius,
+                ImGui.GetColorU32(Vector4.One), 16);
+        }
         Tip(tip);
         if (open) _page = page;
         return open;
