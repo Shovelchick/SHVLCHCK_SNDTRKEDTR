@@ -4,8 +4,8 @@
 
 ## Project folder and data
 
-By default, the editor uses the operating system's Documents folder plus
-`SHVLCHCK Soundtrack Engine`. In **Options** (gear icon), under **Projects**,
+By default, the editor saves projects in a `Projects` folder beside the program, so the
+editor can be carried between machines. In **Options** (gear icon), under **Projects**,
 change **Save projects in**, either by typing a directory or using Browse. This directory
 controls the default location for dialogs and where exports and batch project discovery run.
 
@@ -42,16 +42,18 @@ system; save separate versions for large changes.
 ## Recover unsaved work
 
 The editor checks for autosave data approximately every five seconds and on normal
-unload. A separate recovery copy is written to the application data folder, not the
+unload. A separate recovery copy is written to the `Data` folder beside the program, not the
 ordinary project folder. On a later launch, **Unsaved work** offers:
 
 - **Listen:** preview the recovery theme without opening it (synth fallback for Realistic).
 - **Recover:** open the saved recovery copy; save it immediately under a useful filename.
 - **Discard:** permanently delete that recovery copy. Do not use this if you might need it.
 
-By source convention, the application data path is the OS LocalApplicationData folder
-plus `SHVLCHCK/SoundtrackEngine`, containing `autosave.shvlproj` and `settings.json`.
-This is resolved by .NET and varies by OS. It is not a rolling history of all edits.
+The `Data` folder beside the program contains `autosave.shvlproj` and `settings.json`.
+Nothing is written to the user profile. It is not a rolling history of all edits.
+If you upgraded from an earlier version, the first launch copies an old
+`LocalAppData/SHVLCHCK/SoundtrackEngine` folder into `Data`, and moves an old
+`Documents/SHVLCHCK Soundtrack Engine` projects folder to `Projects`.
 Keep a backup of project files and licensed SoundFonts; a crash just before autosave can
 lose recent edits.
 
@@ -213,7 +215,7 @@ Keep project files, exported assets, SoundFonts (where their licenses permit), t
 license notices and the exact engine version used for production. A MIDI or WAV file is
 not a replacement for an editable project.
 
-The engine authors claim no rights in the music you create with the engine and request
+The authors claim no rights in the music you create with SHVLCHCK Soundtrack Editor and request
 no royalties or attribution for it. Imported MIDI, samples and SoundFonts retain their
 licenses. Ensure you have rights to use and distribute them. The engine code is Apache
 2.0 licensed; see the repository license and third-party notices when distributing code

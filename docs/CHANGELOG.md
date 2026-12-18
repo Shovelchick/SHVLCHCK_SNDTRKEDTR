@@ -4,6 +4,12 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.2.2 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.2.2.md) for more details.
+
+- Portable: settings, recovery file and default projects live in `Data` and `Projects` beside the program. Source file headers read `// SHVLCHCK_SNDTRKEDTR`. The manual is updated for the new name and folders.
+
 ## 0.2.1 (2026-12-18)
 
 > Please see the [release notes](rn/rn0.2.1.md) for more details.

@@ -30,10 +30,27 @@ internal sealed partial class EditorGame : Xna.Game
     // The key held for shortcuts: ImGui takes the Command key for it on a Mac.
     private static readonly string Modifier = OperatingSystem.IsMacOS() ? "Cmd" : "Ctrl";
 
-    private static string DefaultProjectFolder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SHVLCHCK_SNDTRKEDTR");
+    private static string DefaultProjectFolder => Path.Combine(AppContext.BaseDirectory, "Projects");
 
-    // Projects were kept in a folder named after the product's old name. Move it once, when the new one is absent.
+    // Settings and the recovery file used to be kept in the user profile. Copy them over once so nothing is lost.
+    private static void CopyOldAppData(string appData)
+    {
+        var old = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SHVLCHCK", "SoundtrackEngine");
+        try
+        {
+            if (!Directory.Exists(old) || Directory.Exists(appData)) return;
+            Directory.CreateDirectory(appData);
+            foreach (var file in Directory.EnumerateFiles(old))
+                File.Copy(file, Path.Combine(appData, Path.GetFileName(file)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Starting fresh is better than not starting.
+        }
+    }
+
+    // Projects were kept in Documents under the product's old name. Move that folder here once, when the new one is absent.
     private static void MoveOldProjectFolder()
     {
         var old = Path.Combine(
@@ -82,8 +99,9 @@ internal sealed partial class EditorGame : Xna.Game
         // The unattended check must not touch the user's projects or recovery file.
         var scratch = smokeScreenshot is null ? null : Directory.CreateTempSubdirectory("shvlchck").FullName;
         if (smokeScreenshot is null && look is null) MoveOldProjectFolder();
-        var appData = scratch ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SHVLCHCK", "SoundtrackEngine");
+        // Portable: settings and the recovery file live in a Data folder beside the program, not in the user profile.
+        var appData = scratch ?? Path.Combine(AppContext.BaseDirectory, "Data");
+        if (scratch is null) CopyOldAppData(appData);
         _settingsPath = Path.Combine(appData, "settings.json");
         _settings = look ?? EditorSettings.Load(_settingsPath);
         _model = new EditorModel(

@@ -1,6 +1,6 @@
-# SHVLCHCK Soundtrack Engine manual
+# SHVLCHCK Soundtrack Editor manual
 
-**Engine version:** 0.2.0 · **Source baseline:** `fb275c8` · **16 December 2026**
+**Version:** 0.2.2 · **Product:** SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR) · **Updated 18 December 2026**
 
 This manual covers the desktop soundtrack editor, music production workflow, adaptive audio
 runtime, and integration into a MonoGame game. It describes the implementation at the source

@@ -26,7 +26,7 @@ not established.
 **Options** supports accent color (picker or RGB values 0–255), Black and white reset,
 High contrast (white text on black with amber highlights), Show tooltips, and
 Save projects in. High contrast disables custom accent editing. Options persist in
-`settings.json` under the OS LocalApplicationData folder plus `SHVLCHCK/SoundtrackEngine`.
+`settings.json` in the `Data` folder beside the program.
 
 The settings model supports text scales of 1, 1.25, 1.5 and 2 (100–200%), but the current
 Options panel does not expose a text-size selector. Do not depend on the older README's
@@ -53,7 +53,7 @@ The built-in screenshot command can exercise the supported scales.
 | Save disabled | No project changes are pending. Change a project control or generate a new theme first. |
 | Cannot find project or exports | Check Options > Save projects in; the export folder is not necessarily the last native Save dialog directory. |
 | Native dialog unavailable | Use typed MIDI/SoundFont paths; Save/Load can use project-folder fallbacks. macOS uses osascript, Windows PowerShell/WinForms, Linux zenity or kdialog. |
-| Recovery prompt keeps returning | Recover then save, or discard only if you no longer need the unsaved work. Verify app data folder permissions. |
+| Recovery prompt keeps returning | Recover then save, or discard only if you no longer need the unsaved work. Verify that the `Data` folder beside the program is writable. |
 | Project rejected | Check extension, ZIP integrity, project.json and schema compatibility. Preserve the original and use a compatible version. |
 | Batch export skips files | Only saved .shvlproj files directly in the configured folder are included. Inspect reported failures and bank paths. |
 | Pack overwrites an old version | Use a separate export destination or archive earlier packs before exporting again. |

@@ -1,6 +1,6 @@
 # SHVLCHCK Soundtrack Editor
 
-**SHVLCHCK_SNDTRKEDTR** · version 0.2.1
+**SHVLCHCK_SNDTRKEDTR** · version 0.2.2
 
 A game soundtrack editor and runtime in MonoGame, .NET 11 and C#. It composes a theme from a seed and adapts it to what the game is doing.
 

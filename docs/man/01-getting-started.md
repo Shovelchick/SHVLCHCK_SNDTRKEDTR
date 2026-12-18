@@ -36,7 +36,7 @@ The dotnet commands also work in PowerShell from the repository root. Restore ma
 access. Full solution verification requires SDK/runtime support for both target frameworks;
 install the appropriate SDKs/runtimes through your normal development environment.
 
-Expected result: a resizable window titled **SHVLCHCK Soundtrack Engine**, initially displaying
+Expected result: a resizable window titled **SHVLCHCK Soundtrack Editor**, initially displaying
 the Song tab and a generated Adventure/Chiptune theme with seed 1. If a previous session left
 unsaved work, resolve the recovery dialog first (see [recovery](04-projects-and-exports.md#recover-unsaved-work)).
 The initial song does not start playing until requested.
