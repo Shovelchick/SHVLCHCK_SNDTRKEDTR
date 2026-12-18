@@ -45,8 +45,25 @@ public sealed class EqualizerTests
         Assert.InRange(Math.Abs(Equalizer.ResponseDb(tone, 60)), 0f, 1f);
         Assert.InRange(Math.Abs(Equalizer.ResponseDb(tone, 16_000)), 0f, 1f);
         Assert.Equal(0f, Equalizer.ResponseDb(default, 1000), 3);
-        Assert.InRange(Equalizer.ResponseDb(new Tone(High: -9), 18_000), -9.5f, -7f);
-        Assert.InRange(Equalizer.ResponseDb(new Tone(Low: 9), 30), 7f, 9.5f);
+        Assert.Equal(-9f, Equalizer.ResponseDb(new Tone(High: -9), 10_000), 0.05f);
+        Assert.Equal(9f, Equalizer.ResponseDb(new Tone(Low: 9), 80), 0.05f);
+    }
+
+    [Fact]
+    public void TheCurvePassesThroughEveryValueAndStaysSmoothBetween()
+    {
+        foreach (var gain in new[] { 9f, -9f })
+        {
+            var tone = new Tone(gain, gain, gain, gain, gain);
+            for (var band = 0; band < Tone.Bands; band++)
+                Assert.Equal(gain, Equalizer.ResponseDb(tone, Equalizer.Frequencies[band]), 0.05f);
+            for (var hertz = 80; hertz <= 10_000; hertz += 40)
+                Assert.InRange(Math.Abs(Equalizer.ResponseDb(tone, hertz) - gain), 0f, 2f);
+        }
+
+        foreach (var tone in new[] { new Tone(12, -12, 12, -12, 12), new Tone(-12, -6, 0, 6, 12), new Tone(0, 0, 12, 0, 0) })
+            for (var band = 0; band < Tone.Bands; band++)
+                Assert.Equal(tone[band], Equalizer.ResponseDb(tone, Equalizer.Frequencies[band]), 0.05f);
     }
 
     [Fact]

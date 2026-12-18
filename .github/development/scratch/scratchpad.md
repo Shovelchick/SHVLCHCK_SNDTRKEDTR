@@ -19,6 +19,11 @@ Add the following:
 
 - Template should be renamed "Preset", and doesn't need to be prominent
 
+## EQ
+
+- Lines still aren't flat
+- Should they start/end that way?
+
 ### SONG tab
 
 

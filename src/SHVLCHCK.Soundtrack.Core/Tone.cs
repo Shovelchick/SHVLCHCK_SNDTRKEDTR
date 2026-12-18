@@ -7,15 +7,15 @@ using System.Text.Json.Serialization;
 namespace SHVLCHCK.Soundtrack.Core;
 
 /// <summary>
-/// An equalizer setting: the gain, in decibels, of five bands. The default leaves the sound as it is.
-/// The bands are centered on 80 Hz and 10 kHz (shelves, which lift or cut everything beyond them) and on
-/// 300 Hz, 1 kHz and 3.5 kHz.
+/// An equalizer setting: how much the sound is raised or lowered, in decibels, at five pitches, as on a graphic
+/// equalizer. The default leaves the sound as it is. The curve through the five values is smooth; the filters behind it
+/// are worked out so that it passes through each one.
 /// </summary>
-/// <param name="Low">Gain of the shelf at 80 Hz.</param>
-/// <param name="LowMid">Gain of the band at 300 Hz.</param>
-/// <param name="Mid">Gain of the band at 1 kHz.</param>
-/// <param name="HighMid">Gain of the band at 3.5 kHz.</param>
-/// <param name="High">Gain of the shelf at 10 kHz.</param>
+/// <param name="Low">Change at 80 Hz.</param>
+/// <param name="LowMid">Change at 300 Hz.</param>
+/// <param name="Mid">Change at 1 kHz.</param>
+/// <param name="HighMid">Change at 3.5 kHz.</param>
+/// <param name="High">Change at 10 kHz.</param>
 [method: JsonConstructor]
 public readonly record struct Tone(float Low = 0, float LowMid = 0, float Mid = 0, float HighMid = 0, float High = 0)
 {

@@ -408,11 +408,13 @@ internal sealed partial class EditorGame
     }
 
     private int _eqDragRow = -1;
-    private float _eqDragHertz, _eqDragOffset;
+    private float _eqDragOffset;
+    private int _eqDragBand;
+    private const float EqRange = 15;
 
     // The effect of equalizer settings on every pitch, from low on the left to high on the right, one curve for each
-    // part that is shown. Any curve can be dragged up or down at any point: the point under the pointer follows it,
-    // and the bands near that pitch share the change. Double-clicking a dot puts its band back to zero.
+    // part that is shown. The dots are the setting and the curve passes through them. A curve is dragged up or down: the dot
+    // nearest where it was picked up follows the pointer and the others stay where they are. Double-clicking a dot zeroes it.
     private (int Row, Tone Tone)? EqualizerCurve(List<(int Row, Tone Tone, string Name, Vector4 Colour, bool Editable)> curves)
     {
         const float Height = 150, Margin = 8;
@@ -427,9 +429,10 @@ internal sealed partial class EditorGame
             : "What the equalizer does to each pitch. Drag a curve up or down at any point to change it; double-click a dot to put its band back to zero.");
 
         float X(float hertz) => origin.X + MathF.Log(hertz / 20) / MathF.Log(1000) * width;
+        // The scale has a little room above and below the +-12 dB limit, because the curve can bulge between dots.
         float Y(float decibels) =>
-            origin.Y + Height / 2 - Math.Clamp(decibels, -Tone.MaxGain, Tone.MaxGain) / Tone.MaxGain * (Height / 2 - Margin);
-        float Decibels(float y) => (origin.Y + Height / 2 - y) / (Height / 2 - Margin) * Tone.MaxGain;
+            origin.Y + Height / 2 - Math.Clamp(decibels, -EqRange, EqRange) / EqRange * (Height / 2 - Margin);
+        float Decibels(float y) => (origin.Y + Height / 2 - y) / (Height / 2 - Margin) * EqRange;
 
         var mouse = ImGui.GetMousePos();
         var pointerHertz = 20 * MathF.Pow(1000, Math.Clamp((mouse.X - origin.X) / width, 0, 1));
@@ -446,8 +449,10 @@ internal sealed partial class EditorGame
         if (hovered && ImGui.IsItemActivated() && pointed >= 0)
         {
             (_eqDragRow, _eqRow) = (curves[pointed].Row, curves[pointed].Row);
-            _eqDragHertz = pointerHertz;
-            _eqDragOffset = Equalizer.ResponseDb(curves[pointed].Tone, pointerHertz) - Decibels(mouse.Y);
+            // The band nearest the pitch that was picked up, judged on the log scale the curve is drawn on.
+            _eqDragBand = Enumerable.Range(0, Tone.Bands)
+                .MinBy(band => MathF.Abs(MathF.Log(Equalizer.Frequencies[band] / pointerHertz)));
+            _eqDragOffset = curves[pointed].Tone[_eqDragBand] - Decibels(mouse.Y);
         }
         if (!active) _eqDragRow = -1;
 
@@ -455,16 +460,9 @@ internal sealed partial class EditorGame
         var dragged = curves.FindIndex(curve => curve.Row == _eqDragRow);
         if (dragged >= 0)
         {
-            // Move the pitch that was picked up to where the pointer is, by sharing the change between the bands
-            // in proportion to how much each one affects that pitch.
-            var tone = curves[dragged].Tone;
-            var gap = Decibels(mouse.Y) + _eqDragOffset - Equalizer.ResponseDb(tone, _eqDragHertz);
-            var influence = Enumerable.Range(0, Tone.Bands)
-                .Select(band => Equalizer.ResponseDb(default(Tone).With(band, 1), _eqDragHertz)).ToArray();
-            var total = influence.Sum(value => value * value);
-            if (total > 1e-6f)
-                for (var band = 0; band < Tone.Bands; band++)
-                    tone = tone.With(band, MathF.Round((tone[band] + gap * influence[band] / total) * 10) / 10);
+            // The dot is where the curve is at that band's pitch, so the dot goes where the pointer goes.
+            var wanted = Math.Clamp(MathF.Round((Decibels(mouse.Y) + _eqDragOffset) * 10) / 10, -Tone.MaxGain, Tone.MaxGain);
+            var tone = curves[dragged].Tone.With(_eqDragBand, wanted);
             if (tone != curves[dragged].Tone) change = (_eqDragRow, tone);
         }
         else if (hovered && ImGui.IsMouseDoubleClicked(0))
@@ -473,7 +471,7 @@ internal sealed partial class EditorGame
             var selected = curves.FindIndex(curve => curve.Row == _eqRow && curve.Editable);
             for (var band = 0; selected >= 0 && band < Tone.Bands; band++)
             {
-                var centre = new Vector2(X(Equalizer.Frequencies[band]), Y(curves[selected].Tone[band]));
+                var centre = new Vector2(X(Equalizer.Frequencies[band]), Y(Equalizer.ResponseDb(curves[selected].Tone, Equalizer.Frequencies[band])));
                 if (Vector2.DistanceSquared(mouse, centre) < 18 * 18)
                     change = (curves[selected].Row, curves[selected].Tone.With(band, 0));
             }
@@ -484,7 +482,10 @@ internal sealed partial class EditorGame
         {
             draw.AddLine(new Vector2(origin.X, Y(decibels)), new Vector2(origin.X + width, Y(decibels)),
                 Colour(decibels == 0 ? 0.45f : 0.2f));
-            draw.AddText(new Vector2(origin.X + 4, Y(decibels) - 14), Colour(0.6f), $"{decibels:+0;-0;0} dB");
+            var label = $"{decibels:+0;-0;0} dB";
+            var at = new Vector2(origin.X + 4, Y(decibels) - ImGui.GetTextLineHeight() / 2);
+            draw.AddRectFilled(at - new Vector2(2, 0), at + ImGui.CalcTextSize(label) + new Vector2(2, 0), Colour(0.11f));
+            draw.AddText(at, Colour(0.6f), label);
         }
         foreach (var (hertz, label) in ((float, string)[])[(100, "100 Hz"), (1000, "1 kHz"), (10_000, "10 kHz")])
         {
@@ -507,7 +508,7 @@ internal sealed partial class EditorGame
             if (curve.Row != _eqRow) continue;
             for (var band = 0; band < Tone.Bands; band++)
             {
-                var centre = new Vector2(X(Equalizer.Frequencies[band]), Y(tone[band]));
+                var centre = new Vector2(X(Equalizer.Frequencies[band]), Y(Equalizer.ResponseDb(tone, Equalizer.Frequencies[band])));
                 draw.AddCircleFilled(centre, 5, line);
                 draw.AddCircle(centre, 5, Colour(0.05f), 0, 1.5f);
             }

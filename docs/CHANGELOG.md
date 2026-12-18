@@ -9,7 +9,7 @@ SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [rele
 > Please see the [release notes](rn/rn0.3.4.md) for more details.
 
 - The recovery copy of unsaved work is kept in an `autosave` folder beside the program (moved there from `config`), and Options can change it like the other folders.
-- On EQUALIZER, drag any curve up or down at any point, not just its dots.
+- On EQUALIZER the dots are the setting and the curve passes through them, as on a graphic equalizer: drag a curve and the dot nearest where you picked it up follows the pointer while the others stay put. The curve is smooth between the dots.
 - An exported `.sndtrk` game pack also holds a `README.md` with setup steps for MonoGame (including how to get the runtime libraries) and a `SoundtrackSetup.cs` written for that pack, using its own states and stinger names.
 - A whole-song waveform under the live waveform on SONG is drawn when the song plays and again when the song changes, with a white box showing where the live waveform is. The live waveform is back to its earlier height.
 

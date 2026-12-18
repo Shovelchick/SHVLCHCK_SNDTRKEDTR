@@ -17,7 +17,7 @@ Game packs that come with their own setup instructions and C# file, a whole-song
 
 - The live waveform on SONG is 110 high again, as it was before 0.3.2 doubled it.
 - The recovery copy of unsaved work is kept in an `autosave` folder beside the program. A copy left in `config` by an earlier version is moved there on the first start. The folder's name is `folders.autosave` in `editor.json`, and Options has a "Keep unsaved work in" row with Browse and Default, like the other folders.
-- On EQUALIZER every shown curve can be dragged up or down at any point, not just by its dots: the pitch you pick up follows the pointer, and the bands near it share the change. The curve under the pointer is drawn thicker, and dragging one makes its row the selected one. Double-click a dot to put its band back to zero.
+- On EQUALIZER the dots are the setting, and the curve passes through them. The value of a band is now how much the sound is raised or lowered at that band's pitch, not the gain of one filter. The five filters are all wide bells (Q 0.7), and their gains are worked out so the curve goes through each dot, so a band's filter can be turned up to 24 dB to give a 12 dB dot; the controls still go from -12 to +12. Drag a curve up or down and the dot nearest where you picked it up follows the pointer while the others stay where they are. The curve under the pointer is drawn thicker, and dragging one makes its row the selected one. Double-click a dot to put it back to zero. The dB labels sit on their lines. Equal settings give an almost level curve (within about 2 dB between dots), and the curve fades to flat beyond the outer dots.
 - Version is 0.3.4.
 
 ## Known issues
