@@ -2,7 +2,9 @@
 
   <img src=".github/logo/SHVLCHCK_SNDTRKEDTR.jpg" alt="SHVLCHCK_SNDTRKEDTR">
 
-  ![RELEASE](https://img.shields.io/badge/Version-0.2.3-teal?style=for-the-badge)<br>
+  <br>
+
+  ![VERSION](https://img.shields.io/badge/Version-0.2.3-teal?style=for-the-badge)<br>
   <br>
   ![.NET](https://img.shields.io/badge/.NET-11.0-purple?style=flat-square)&nbsp;&nbsp;
   ![LANGUAGE](https://img.shields.io/badge/Language-C%23-blue?style=flat-square)&nbsp;&nbsp;
