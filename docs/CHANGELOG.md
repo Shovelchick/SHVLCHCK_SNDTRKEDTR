@@ -4,6 +4,14 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.2.3 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.2.3.md) for more details.
+
+- New tab line (PROJECT, SOUND, SONG, SOUND/MIXER, MOOD/REMIX, NOTES, FILES) with Notifications, Options and Help as icon buttons in the upper right; a PROJECT tab with name, version, author, website, description, notes and notices; black and white is the only color scheme; the editor is never wider than 1080 and the window cannot be narrower.
+- Projects are indented JSON in `.SHVLCHCK_SNDTRK_project` files, and game packs are compressed into `.sndtrk` files. The program makes `config`, `projects`, `soundtracks`, `sndtrk` and `midi` folders beside it, and Options can change every one except `config`.
+- Fonts and the app icon are inside the program; text boxes paste from the system clipboard on every platform.
+
 ## 0.2.2 (2026-12-18)
 
 > Please see the [release notes](rn/rn0.2.2.md) for more details.

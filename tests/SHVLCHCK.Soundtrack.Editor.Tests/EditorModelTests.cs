@@ -3,6 +3,7 @@
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
 using SHVLCHCK.Soundtrack.Core;
+using SHVLCHCK.Soundtrack.Runtime;
 
 namespace SHVLCHCK.Soundtrack.Editor.Tests;
 
@@ -14,7 +15,7 @@ public sealed class EditorModelTests : IDisposable
 
     private EditorModel Model() => new(Path.Combine(_folder, "projects"), Path.Combine(_folder, "autosave"));
 
-    private bool HasAutosave => File.Exists(Path.Combine(_folder, "autosave", "autosave.shvlproj"));
+    private bool HasAutosave => File.Exists(Path.Combine(_folder, "autosave", "autosave" + ProjectFile.Extension));
 
     [Fact]
     public void UndoBringsBackTheEarlierSong()
@@ -204,7 +205,7 @@ public sealed class EditorFileTests : IDisposable
 
         Assert.Null(model.Job);
         Assert.StartsWith("Exported 1 of 2 projects", model.Message);
-        Assert.True(File.Exists(Path.Combine(_folder, "pack-one", "manifest.json")));
+        Assert.True(File.Exists(Path.Combine(_folder, "one" + PackManifest.ArchiveExtension)));
     }
 
     [Fact]

@@ -36,8 +36,8 @@ The dotnet commands also work in PowerShell from the repository root. Restore ma
 access. Full solution verification requires SDK/runtime support for both target frameworks;
 install the appropriate SDKs/runtimes through your normal development environment.
 
-Expected result: a resizable window titled **SHVLCHCK Soundtrack Editor**, initially displaying
-the Song tab and a generated Adventure/Chiptune theme with seed 1. If a previous session left
+Expected result: a resizable window titled **SHVLCHCK_SNDTRKEDTR** with the version number, initially displaying
+the SONG tab and a generated Adventure/Chiptune theme with seed 1. If a previous session left
 unsaved work, resolve the recovery dialog first (see [recovery](04-projects-and-exports.md#recover-unsaved-work)).
 The initial song does not start playing until requested.
 
@@ -51,19 +51,23 @@ Use `--no-build` only when matching, up-to-date build outputs exist.
 
 ## Editor orientation
 
-The editor is divided into persistent controls, five task-specific tabs, and a fixed status strip.
+The editor is a title, a line of tabs and a fixed status strip. It is never wider than 1080 points:
+in a wider window, black bars fill the sides. The window cannot be made narrower than 1080.
+The only color scheme is black and white.
 
 | Area | What to find |
 | --- | --- |
-| Header, upper right | Notices (document icon), Options (gear), Help (question mark) |
-| Project row | Project name, Save, Load, undo and redo arrows, unsaved indicator |
-| Sound row | Template, Genre and Style selectors; SoundFont reminder when applicable |
-| Song | Seed, transport, tempo, octave, sections, stingers, WAV export; state and layer simulator |
-| Sound and mixer | Per-role volume, pan, reverb, echo, mute, solo; shared effects; SoundFont loader |
-| Mood and remix | Energy, tension, brightness, remix checkboxes and variation locks |
-| Notes | Section and role selector, editable note grid, bar locks and waveform |
-| Files | WAV/OGG pack format, pack and batch export, MIDI import/export |
+| Title, upper right | Three icon buttons: Notifications (page icon: who owns the software), Options (gear), Help (question mark) |
+| PROJECT | FILE (project file name, SAVE, LOAD), then NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES, NOTICES and the OWNERSHIP text. A `*` after PROJECT means unsaved changes |
+| SOUND | Template, Genre and Style selectors; SoundFont reminder when applicable |
+| SONG | Seed, transport, tempo, octave, sections, stingers, WAV export; state and layer simulator |
+| SOUND/MIXER | Per-role volume, pan, reverb, echo, mute, solo; shared effects; SoundFont loader |
+| MOOD/REMIX | Energy, tension, brightness, remix checkboxes and variation locks |
+| NOTES | Section and role selector, editable note grid, bar locks and waveform |
+| FILES | WAV/OGG pack format, pack and batch export, MIDI import/export |
 | Bottom strip | Actual song seed, original key/tempo, playback section/bar/beat, messages and audio errors |
+
+There are no undo or redo buttons. Use Ctrl+Z and Ctrl+Y (Cmd on a Mac).
 
 Hover over controls to read their tooltips (enabled by default). Scroll horizontally or vertically
 if controls do not fit the window. The status strip shows the **composed** tempo and key;
@@ -71,20 +75,21 @@ the Mood and remix tab reports the arranged playing tempo/mode.
 
 ## Quick start: make an adaptive overworld theme
 
-1. Choose **Overworld** in **Template**. This uses Adventure, Chiptune and seed 1.
-2. Open **Song** and press the Play icon (F5). Listen to the intro and main body.
+1. Open **SOUND** and choose **Overworld** in **Template**. This uses Adventure, Chiptune and seed 1.
+2. Open **SONG** and press the Play icon (F5). Listen to the intro and main body.
 3. Choose **Combat** (F2). Wait until the bar changes, then watch the layer meters rise and
    listen for the additional drums and percussion.
 4. Choose **Low health** (F3). Listen for the darker sound and reduced melody.
 5. Return to **Exploration** (F1). Set **Tempo** to a comfortable value, such as 100 BPM.
-6. Choose **Sound and mixer** and adjust the melody or bass volume. Avoid soloing a muted
+6. Choose **SOUND/MIXER** and adjust the melody or bass volume. Avoid soloing a muted
    part while comparing states.
-7. Choose **Mood and remix**, adjust one control and release it. Press Play if not playing.
-8. Type a project name such as `overworld-demo` and click **Save**. Choose a location for
-   the `.shvlproj` file. Save is enabled after a project change.
-9. Return to **Song**, select Exploration and click **Export WAV**. The status strip should
-   report the two output filenames in the configured projects folder.
-10. For game integration, open **Files**, choose WAV and click **Export game pack**.
+7. Choose **MOOD/REMIX**, adjust one control and release it. Press Play if not playing.
+8. Open **PROJECT**, type a file name such as `overworld-demo` under FILE and click **SAVE**.
+   Choose a location for the `.SHVLCHCK_SNDTRK_project` file. SAVE is enabled after a project
+   change. Fill in NAME and the other fields if you like.
+9. Return to **SONG**, select Exploration and click **Export WAV**. The status strip should
+   report the two output filenames, saved in the `soundtracks` folder.
+10. For game integration, open **FILES**, choose WAV and click **Export game pack**.
     Wait for the success message; do not close the editor while it is exporting.
 
 You now have an editable project and audio assets. A game pack includes synchronized stems,

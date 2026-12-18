@@ -3,6 +3,7 @@
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -13,7 +14,9 @@ namespace SHVLCHCK.Soundtrack.Core;
 /// </summary>
 public sealed record Project(
     Song Song, int Tempo, int Octave, string Style, Mix Mix, string? SoundFont = null,
-    Mood Mood = default, Remix Remix = Remix.None, Locks Locks = default)
+    Mood Mood = default, Remix Remix = Remix.None, Locks Locks = default,
+    string Name = "", string Description = "", string Author = "", string Version = "",
+    string Notes = "", string Notices = "", string Website = "")
 {
     /// <summary>Starts a project from a seed.</summary>
     /// <param name="seed">Chooses the song.</param>
@@ -27,14 +30,20 @@ public sealed record Project(
     }
 }
 
-/// <summary>Reads and writes <c>.shvlproj</c> files: a zip holding <c>project.json</c>.</summary>
+/// <summary>
+/// Reads and writes <c>.SHVLCHCK_SNDTRK_project</c> files: indented JSON that can be read and edited by hand.
+/// Files from earlier versions, a zip holding <c>project.json</c>, are still read.
+/// </summary>
 public static class ProjectFile
 {
     /// <summary>The file layout this version writes.</summary>
     public const int SchemaVersion = 3;
     /// <summary>The file extension, with its dot.</summary>
-    public const string Extension = ".shvlproj";
+    public const string Extension = ".SHVLCHCK_SNDTRK_project";
+    /// <summary>The extension projects had before version 0.2.2. They are still read, and are saved with the new one.</summary>
+    public const string LegacyExtension = ".shvlproj";
     private const string EntryName = "project.json";
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
 
     /// <summary>Writes to a temporary file first, so a crash cannot leave half a project behind.</summary>
@@ -54,10 +63,7 @@ public static class ProjectFile
         var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
         Directory.CreateDirectory(folder);
         var temporary = path + ".tmp";
-        using (var zip = new ZipArchive(File.Create(temporary), ZipArchiveMode.Create))
-        using (var stream = zip.CreateEntry(EntryName).Open())
-        using (var writer = new Utf8JsonWriter(stream))
-            root.WriteTo(writer);
+        File.WriteAllText(temporary, root.ToJsonString(Indented), new UTF8Encoding(false));
         File.Move(temporary, path, overwrite: true);
     }
 
@@ -70,10 +76,7 @@ public static class ProjectFile
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         try
         {
-            using var zip = ZipFile.OpenRead(path);
-            var entry = zip.GetEntry(EntryName) ?? throw new InvalidDataException("The file holds no project.");
-            using var stream = entry.Open();
-            var root = JsonNode.Parse(stream);
+            var root = JsonNode.Parse(ReadJson(path));
             var version = root?["schemaVersion"]?.GetValue<int>() ?? 0;
             if (version > SchemaVersion)
                 throw new InvalidDataException("The project was saved by a newer version of the engine.");
@@ -91,5 +94,18 @@ public static class ProjectFile
         {
             throw new InvalidDataException("The project file is damaged.", e);
         }
+    }
+
+    // A zip begins with the letters PK. Anything else is taken to be the JSON itself.
+    private static byte[] ReadJson(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        if (bytes.Length < 2 || bytes[0] != (byte)'P' || bytes[1] != (byte)'K') return bytes;
+        using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+        var entry = zip.GetEntry(EntryName) ?? throw new InvalidDataException("The file holds no project.");
+        using var stream = entry.Open();
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return copy.ToArray();
     }
 }

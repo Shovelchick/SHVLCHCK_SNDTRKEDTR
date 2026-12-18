@@ -157,7 +157,7 @@ music.Update(gameTime);
 
 ### 4.7 Project file and undo
 
-- A zip file (`.shvlproj`) with `project.json` and any user samples.
+- Plain, indented JSON (`.SHVLCHCK_SNDTRK_project`), so a project can be read and edited by hand. It holds `schemaVersion` and the whole project, with the song's notes stored. Zipped `.shvlproj` files from earlier versions still open. The project also stores its name, description, author, version, website, notes and notices. It holds no samples; a SoundFont is kept as a path.
 - `schemaVersion` with a migration step per version.
 - Autosave to a side file, with recovery on next start.
 - Undo and redo are a stack of model versions with labels.

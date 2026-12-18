@@ -79,6 +79,22 @@ public sealed class PackAndMidiTests : IDisposable
     }
 
     [Fact]
+    public void APackCompressedIntoOneFileHoldsTheSameFilesAndPlays()
+    {
+        var file = At("theme.sndtrk");
+        var written = GamePack.ExportArchive(Composer.Compose(4), file, bpm: 150);
+
+        Assert.False(Directory.Exists(At("theme")));
+        var read = PackManifest.Load(file);
+        Assert.Equal(written.LoopStart, read.LoopStart);
+        Assert.All([.. read.States.Values, .. read.Stems.Values, read.Outro], name =>
+            Assert.True(PackManifest.ReadFile(file, name).Length > 500, name));
+        var samples = new float[4800];
+        StemPlayer.Load(file).Render(samples);
+        Assert.Contains(samples, s => s != 0);
+    }
+
+    [Fact]
     public void APackInOggCannotBePlayedFromStems()
     {
         GamePack.Export(Composer.Compose(4), _folder, AudioFormat.Ogg, bpm: 150);

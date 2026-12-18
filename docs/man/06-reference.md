@@ -4,8 +4,8 @@
 
 ## Keyboard controls and settings
 
-The Help icon (question mark) displays the shortcut list. The Options icon (gear)
-opens appearance and project-folder settings. The Notices icon displays the ownership
+The Help icon (question mark, upper right) displays the shortcut list. The Options icon (gear)
+opens the tooltip and folder settings. The Notifications icon (page) displays the ownership
 notice. Hover tooltips explain individual controls.
 
 | Shortcut | Action |
@@ -18,15 +18,16 @@ notice. Hover tooltips explain individual controls.
 | Cmd+S / Cmd+Z / Cmd+Y | Advertised macOS equivalents in Help |
 | Enter in seed input | Generate the entered seed |
 
-Use the editor's arrow buttons if the OS intercepts keyboard shortcuts. While typing,
+There are no undo or redo buttons. While typing,
 undo belongs to the text input rather than the project. The custom piano roll uses
 pointer clicks; screen-reader accessibility and full keyboard-only note editing are
 not established.
 
-**Options** supports accent color (picker or RGB values 0–255), Black and white reset,
-High contrast (white text on black with amber highlights), Show tooltips, and
-Save projects in. High contrast disables custom accent editing. Options persist in
-`settings.json` in the `Data` folder beside the program.
+**Options** supports Show tooltips and the folders for projects, exported audio, game packs and
+MIDI files (each with Browse and Default). Options persist in `settings.json` in the `config`
+folder beside the program, which cannot be moved. The color scheme is black and white and cannot be
+changed. Settings files from earlier versions that mention an accent color or high contrast still load;
+those values are ignored.
 
 The settings model supports text scales of 1, 1.25, 1.5 and 2 (100–200%), but the current
 Options panel does not expose a text-size selector. Do not depend on the older README's
@@ -51,11 +52,11 @@ The built-in screenshot command can exercise the supported scales.
 | Locked notes changed | Locks affect Vary the rest only, not full generation, genre/templates, manual edits or arrangement transforms. |
 | Waveform out of date | Click Draw/Redraw after changes or choosing a new state. |
 | Save disabled | No project changes are pending. Change a project control or generate a new theme first. |
-| Cannot find project or exports | Check Options > Save projects in; the export folder is not necessarily the last native Save dialog directory. |
+| Cannot find project or exports | Check the Folders in Options; exported audio, game packs and MIDI each have their own folder, which is not necessarily the last native Save dialog directory. |
 | Native dialog unavailable | Use typed MIDI/SoundFont paths; Save/Load can use project-folder fallbacks. macOS uses osascript, Windows PowerShell/WinForms, Linux zenity or kdialog. |
-| Recovery prompt keeps returning | Recover then save, or discard only if you no longer need the unsaved work. Verify that the `Data` folder beside the program is writable. |
-| Project rejected | Check extension, ZIP integrity, project.json and schema compatibility. Preserve the original and use a compatible version. |
-| Batch export skips files | Only saved .shvlproj files directly in the configured folder are included. Inspect reported failures and bank paths. |
+| Recovery prompt keeps returning | Recover then save, or discard only if you no longer need the unsaved work. Verify that the `config` folder beside the program is writable. |
+| Project rejected | Check that the file is readable JSON (or an older zip holding `project.json`) with a compatible schema version. Preserve the original and use a compatible version. |
+| Batch export skips files | Only saved `.SHVLCHCK_SNDTRK_project` and `.shvlproj` files directly in the projects folder are included. Inspect reported failures and bank paths. |
 | Pack overwrites an old version | Use a separate export destination or archive earlier packs before exporting again. |
 | Loop repeats intro / clicks at seam | Check player loop-point support and use manifest frame bounds or the loop-only WAV. Test the actual target decoder. |
 | StemPlayer cannot read pack | Export WAV, not OGG; verify manifest and relative files, 48 kHz and 16-bit stereo format. |

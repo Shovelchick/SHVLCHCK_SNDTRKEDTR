@@ -4,7 +4,7 @@
 
 ## Mix a soundtrack
 
-Open **Sound and mixer**. The five role channels are independent; the mix is stored in
+Open **SOUND/MIXER**. The five role channels are independent; the mix is stored in
 the project. Use headphones or speakers at a moderate level and compare changes at equal
 perceived loudness.
 
@@ -30,7 +30,7 @@ normalization. Use an external audio tool for final loudness measurement if need
 
 1. Obtain a legitimately licensed SoundFont file with the extension `.sf2`.
 2. Choose **Realistic** in the Style selector.
-3. Open **Sound and mixer**, locate **SoundFont for the Realistic style**.
+3. Open **SOUND/MIXER**, locate **SoundFont for the Realistic style**.
 4. Click **Browse...** and choose the file, or enter its absolute path.
 5. Click **Load** on that row. The status strip reports the result.
 6. Confirm that the row displays the selected path and listen to the song.
@@ -72,7 +72,7 @@ determine whether a role is audible.
 
 ### Change states in the editor
 
-1. Open **Song** and play the theme.
+1. Open **SONG** and play the theme.
 2. Click **Combat**. A pending-state message indicates the next bar transition.
 3. Wait until the change has happened and compare the layer meters.
 4. Drag **Intensity** from 1 toward 0. Observe the layers fade as thresholds are crossed.
@@ -85,7 +85,7 @@ settings, not the transient intensity slider.
 
 ### Game simulator exercise
 
-The simulator is in the right side of the Song tab.
+The simulator is in the right side of the SONG tab.
 
 | Health | Enemies nearby | Requested state |
 | --- | --- | --- |

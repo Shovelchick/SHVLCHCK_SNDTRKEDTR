@@ -2,6 +2,8 @@
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
+using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SHVLCHCK.Soundtrack.Core;
@@ -21,6 +23,8 @@ public sealed record PackManifest(
     public const int CurrentVersion = 1;
     /// <summary>The manifest's file name within a pack folder.</summary>
     public const string FileName = "manifest.json";
+    /// <summary>The extension of a pack compressed into one file, with its dot.</summary>
+    public const string ArchiveExtension = ".sndtrk";
 
     /// <summary>Writes the manifest into a pack folder.</summary>
     /// <param name="folder">The pack folder, which must exist.</param>
@@ -32,18 +36,42 @@ public sealed record PackManifest(
             Path.Combine(folder, FileName), JsonSerializer.Serialize(this, PackJson.Default.PackManifest));
     }
 
-    /// <summary>Reads the manifest of a pack folder.</summary>
-    /// <param name="folder">The pack folder.</param>
-    /// <returns>The manifest.</returns>
-    /// <exception cref="ArgumentException"><paramref name="folder"/> is empty.</exception>
-    /// <exception cref="InvalidDataException">The folder holds no pack this version can read.</exception>
-    public static PackManifest Load(string folder)
+    /// <summary>Reads one file of a pack.</summary>
+    /// <param name="pack">The pack folder, or a <c>.sndtrk</c> file.</param>
+    /// <param name="relative">The file's name within the pack, as the manifest gives it.</param>
+    /// <returns>The file's bytes.</returns>
+    /// <exception cref="InvalidDataException">The archive is damaged or holds no such file.</exception>
+    public static byte[] ReadFile(string pack, string relative)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pack);
+        ArgumentException.ThrowIfNullOrWhiteSpace(relative);
+        if (Directory.Exists(pack)) return File.ReadAllBytes(Path.Combine(pack, relative));
+
+        using var zip = ZipFile.OpenRead(pack);
+        // The files sit at the top of the archive, or inside the one folder that was compressed.
+        var entry = zip.Entries.FirstOrDefault(e => Normal(e.FullName) == relative)
+            ?? zip.Entries.FirstOrDefault(e => Normal(e.FullName).Split('/', 2) is [_, var rest] && rest == relative)
+            ?? throw new InvalidDataException($"The pack holds no {relative}.");
+        using var stream = entry.Open();
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return copy.ToArray();
+
+        static string Normal(string name) => name.Replace('\\', '/');
+    }
+
+    /// <summary>Reads the manifest of a pack.</summary>
+    /// <param name="pack">The pack folder, or a <c>.sndtrk</c> file.</param>
+    /// <returns>The manifest.</returns>
+    /// <exception cref="ArgumentException"><paramref name="pack"/> is empty.</exception>
+    /// <exception cref="InvalidDataException">The pack cannot be read by this version.</exception>
+    public static PackManifest Load(string pack)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pack);
         try
         {
             var manifest = JsonSerializer.Deserialize(
-                File.ReadAllText(Path.Combine(folder, FileName)), PackJson.Default.PackManifest);
+                Encoding.UTF8.GetString(ReadFile(pack, FileName)), PackJson.Default.PackManifest);
             return manifest is { Version: CurrentVersion } && manifest.Bpm > 0
                 && manifest.LoopStart >= 0 && manifest.LoopEnd > manifest.LoopStart
                 ? manifest

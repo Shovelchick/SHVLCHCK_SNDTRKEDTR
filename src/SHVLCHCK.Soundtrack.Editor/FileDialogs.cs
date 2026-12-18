@@ -27,7 +27,7 @@ internal static class FileDialogs
     /// <param name="title">The dialog's title.</param>
     /// <param name="folder">The folder to start in. A folder that does not exist is ignored.</param>
     /// <param name="fileName">The suggested file name, with its extension.</param>
-    /// <param name="extension">The extension to offer, with its dot, such as ".shvlproj".</param>
+    /// <param name="extension">The extension to offer, with its dot, such as ".SHVLCHCK_SNDTRK_project".</param>
     /// <param name="kind">What the extension means, such as "Soundtrack project".</param>
     public static DialogResult Save(string title, string folder, string fileName, string extension, string kind) =>
         Run(new Request(true, title, folder, fileName, extension, kind));
@@ -35,10 +35,11 @@ internal static class FileDialogs
     /// <summary>Asks which file to open.</summary>
     /// <param name="title">The dialog's title.</param>
     /// <param name="folder">The folder to start in. A folder that does not exist is ignored.</param>
-    /// <param name="extension">The extension to offer, with its dot, such as ".shvlproj".</param>
+    /// <param name="extension">The extension to offer, with its dot, such as ".SHVLCHCK_SNDTRK_project".</param>
     /// <param name="kind">What the extension means, such as "Soundtrack project".</param>
-    public static DialogResult Open(string title, string folder, string extension, string kind) =>
-        Run(new Request(false, title, folder, "", extension, kind));
+    /// <param name="alsoExtension">Another extension to show, such as one an older version used, or empty.</param>
+    public static DialogResult Open(string title, string folder, string extension, string kind, string alsoExtension = "") =>
+        Run(new Request(false, title, folder, "", extension, kind, Also: alsoExtension));
 
     /// <summary>Asks which folder to use.</summary>
     /// <param name="title">The dialog's title.</param>
@@ -47,13 +48,15 @@ internal static class FileDialogs
         Run(new Request(false, title, folder, "", "", "", IsFolder: true));
 
     private sealed record Request(
-        bool Save, string Title, string Folder, string FileName, string Extension, string Kind, bool IsFolder = false)
+        bool Save, string Title, string Folder, string FileName, string Extension, string Kind, bool IsFolder = false, string Also = "")
     {
         public string StartFolder => Directory.Exists(Folder)
             ? Folder
             : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
 
         public string Bare => Extension.TrimStart('.');
+
+        public string AlsoBare => Also.Length == 0 ? Bare : Also.TrimStart('.');
     }
 
     private static DialogResult Run(Request request)
@@ -82,7 +85,7 @@ internal static class FileDialogs
             """;
         const string Open = """
             on run argv
-              set picked to choose file with prompt (item 1 of argv) of type {item 2 of argv} default location ((POSIX file (item 3 of argv)) as alias)
+              set picked to choose file with prompt (item 1 of argv) of type {item 2 of argv, item 4 of argv} default location ((POSIX file (item 3 of argv)) as alias)
               return POSIX path of picked
             end run
             """;
@@ -98,6 +101,7 @@ internal static class FileDialogs
         info.ArgumentList.Add(request.Title);
         info.ArgumentList.Add(request.Save ? request.FileName : request.Bare);
         info.ArgumentList.Add(request.StartFolder);
+        info.ArgumentList.Add(request.AlsoBare);
         return Finish(info, request, cancelledExit: 1);
     }
 
@@ -124,7 +128,9 @@ internal static class FileDialogs
             $dialog.Title = $env:SHVL_TITLE
             $dialog.InitialDirectory = $env:SHVL_FOLDER
             $dialog.DefaultExt = $env:SHVL_EXT
-            $dialog.Filter = $env:SHVL_KIND + ' (*.' + $env:SHVL_EXT + ')|*.' + $env:SHVL_EXT + '|All files (*.*)|*.*'
+            $patterns = '*.' + $env:SHVL_EXT
+            if ($env:SHVL_ALSO -ne $env:SHVL_EXT) { $patterns = $patterns + ';*.' + $env:SHVL_ALSO }
+            $dialog.Filter = $env:SHVL_KIND + ' (' + $patterns + ')|' + $patterns + '|All files (*.*)|*.*'
             if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($dialog.FileName) }
             """;
         var info = Start("powershell");
@@ -139,6 +145,7 @@ internal static class FileDialogs
         info.Environment["SHVL_NAME"] = request.FileName;
         info.Environment["SHVL_EXT"] = request.Bare;
         info.Environment["SHVL_KIND"] = request.Kind;
+        info.Environment["SHVL_ALSO"] = request.AlsoBare;
         return Finish(info, request, cancelledExit: null);
     }
 
@@ -148,7 +155,7 @@ internal static class FileDialogs
         var zenity = Start("zenity");
         foreach (var argument in (string[])["--file-selection", $"--title={request.Title}", $"--filename={start}",
             .. request.IsFolder ? (string[])["--directory"]
-                : [$"--file-filter={request.Kind} | *{request.Extension}", "--file-filter=All files | *"]])
+                : [$"--file-filter={request.Kind} | *{request.Extension}{(request.Also.Length == 0 ? "" : $" *{request.Also}")}", "--file-filter=All files | *"]])
             zenity.ArgumentList.Add(argument);
         if (request.Save)
         {
@@ -168,7 +175,7 @@ internal static class FileDialogs
         var kdialog = Start("kdialog");
         kdialog.ArgumentList.Add(request.IsFolder ? "--getexistingdirectory" : request.Save ? "--getsavefilename" : "--getopenfilename");
         kdialog.ArgumentList.Add(start);
-        if (!request.IsFolder) kdialog.ArgumentList.Add($"*{request.Extension}|{request.Kind}");
+        if (!request.IsFolder) kdialog.ArgumentList.Add($"*{request.Extension}{(request.Also.Length == 0 ? "" : $" *{request.Also}")}|{request.Kind}");
         kdialog.ArgumentList.Add("--title");
         kdialog.ArgumentList.Add(request.Title);
         return Finish(kdialog, request, cancelledExit: 1);

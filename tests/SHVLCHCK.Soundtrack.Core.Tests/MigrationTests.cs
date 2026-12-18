@@ -16,26 +16,48 @@ public class MigrationTests
         var path = Path.Combine(folder, "old.shvlproj");
         ProjectFile.Save(path, Project.FromSeed(4));
 
-        using (var zip = ZipFile.Open(path, ZipArchiveMode.Update))
-        {
-            var entry = zip.GetEntry("project.json")!;
-            JsonNode root;
-            using (var stream = entry.Open()) root = JsonNode.Parse(stream)!;
-            root["schemaVersion"] = 1;
-            var project = root["project"]!.AsObject();
-            project.Remove("style");
-            project.Remove("mix");
-            project.Remove("soundFont");
-            foreach (var added in (string[])["mood", "remix", "locks"]) project.Remove(added);
-            project["song"]!.AsObject().Remove("genre");
-            entry.Delete();
-            using var writer = new StreamWriter(zip.CreateEntry("project.json").Open());
+        // Written as an earlier version did: a zip holding the JSON.
+        var root = JsonNode.Parse(File.ReadAllText(path))!;
+        root["schemaVersion"] = 1;
+        var project = root["project"]!.AsObject();
+        project.Remove("style");
+        project.Remove("mix");
+        project.Remove("soundFont");
+        foreach (var added in (string[])["mood", "remix", "locks"]) project.Remove(added);
+        project["song"]!.AsObject().Remove("genre");
+        File.Delete(path);
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        using (var writer = new StreamWriter(zip.CreateEntry("project.json").Open()))
             writer.Write(root.ToJsonString());
-        }
 
         var loaded = ProjectFile.Load(path);
         Directory.Delete(folder, recursive: true);
         Assert.Equal(("Adventure", "Chiptune"), (loaded.Song.Genre, loaded.Style));
         Assert.Equal(Catalog.FindStyle("Chiptune").Mix, loaded.Mix);
+    }
+
+    [Fact]
+    public void ProjectsAreSavedAsIndentedJson()
+    {
+        var folder = Directory.CreateTempSubdirectory("shvlchck").FullName;
+        var path = Path.Combine(folder, "new" + ProjectFile.Extension);
+        var project = Project.FromSeed(4) with { Name = "Theme" };
+        ProjectFile.Save(path, project);
+
+        var text = File.ReadAllText(path);
+        var loaded = ProjectFile.Load(path);
+        Directory.Delete(folder, recursive: true);
+        Assert.StartsWith("{", text);
+        Assert.Contains("\n  \"schemaVersion\": ", text);
+        Assert.Equal("Theme", loaded.Name);
+        Assert.Equal(project.Song, loaded.Song);
+    }
+
+    [Fact]
+    public void PlainTextThatIsNotJsonIsInvalidData()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("shvlchck").FullName, "bad" + ProjectFile.Extension);
+        File.WriteAllText(path, "not json");
+        Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
     }
 }

@@ -9,6 +9,8 @@ public static class Ownership
 {
     /// <summary>The statement of ownership.</summary>
     public const string Notice =
-        "Music you create with SHVLCHCK Soundtrack Editor is yours. Its authors claim no rights to it " +
-        "and ask for no royalties or credit. Samples, SoundFonts and MIDI files that you import keep their own licenses.";
+        "The authors claim no rights in the music you create with SHVLCHCK_SNDTRKEDTR and request no royalties or attribution for it.\n\n" +
+        "Imported MIDI, samples and SoundFonts retain their licenses. Ensure you have rights to use and distribute them.\n\n" +
+        "The engine code is Apache 2.0 licensed; see the repository license and third-party notices when distributing code or dependencies.\n\n" +
+        "The ownership notice is not a guarantee of copyright protection for machine-generated output in every jurisdiction.";
 }

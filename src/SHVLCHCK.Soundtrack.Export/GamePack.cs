@@ -2,6 +2,7 @@
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
+using System.IO.Compression;
 using SHVLCHCK.Soundtrack.Audio;
 using SHVLCHCK.Soundtrack.Core;
 using SHVLCHCK.Soundtrack.Runtime;
@@ -90,6 +91,42 @@ public static class GamePack
             mixes, stems, stingers, outro, "song.mid", Ownership.Notice);
         manifest.Save(folder);
         return manifest;
+    }
+
+    /// <summary>
+    /// Writes a pack into a folder named after the file, then compresses that folder into a <c>.sndtrk</c> file.
+    /// The folder is only a working copy; it is removed once the file is written.
+    /// </summary>
+    /// <param name="song">The theme to export.</param>
+    /// <param name="archivePath">The file to write. Its name, without the extension, names the folder inside it.</param>
+    /// <param name="format">The audio format of every file.</param>
+    /// <param name="bpm">The tempo, or null for the song's own.</param>
+    /// <param name="octave">Octaves to shift the music by.</param>
+    /// <param name="sound">The instruments, or null for the synth.</param>
+    /// <param name="states">The states to mix, or null for exploration, combat and low health.</param>
+    /// <returns>The manifest.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="song"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="archivePath"/> is empty.</exception>
+    public static PackManifest ExportArchive(Song song, string archivePath, AudioFormat format = AudioFormat.Wav,
+        double? bpm = null, int octave = 0, Sound? sound = null, IReadOnlyList<GameState>? states = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(archivePath);
+        var staging = Directory.CreateTempSubdirectory("shvlchck-pack");
+        try
+        {
+            var folder = Path.Combine(staging.FullName, Path.GetFileNameWithoutExtension(archivePath));
+            var manifest = Export(song, folder, format, bpm, octave, sound, states);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(archivePath))!);
+            var temporary = archivePath + ".tmp";
+            File.Delete(temporary);
+            ZipFile.CreateFromDirectory(folder, temporary, CompressionLevel.Optimal, includeBaseDirectory: true);
+            File.Move(temporary, archivePath, overwrite: true);
+            return manifest;
+        }
+        finally
+        {
+            staging.Delete(recursive: true);
+        }
     }
 
     // Solos one role, clearing any solo the user had set elsewhere.
