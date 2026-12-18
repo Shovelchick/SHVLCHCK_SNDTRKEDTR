@@ -188,7 +188,7 @@ public static class PackKit
         line("   It is a zip file, and the library reads it as it is. You do not need to unzip it, but you can.");
         line("");
         line("2. **Get the libraries.** They are not in the pack. The pack's music is yours, but the code that plays it is SHVLCHCK's, and it");
-        line("   comes from the SHVLCHCK Soundtrack Editor repository (https://github.com/Shovelchick). Either:");
+        line("   comes from the SHVLCHCK Soundtrack Editor repository (https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR). Either:");
         line("");
         line("   - **Build it.** Clone the repository, and build the solution. Add a project reference to `SHVLCHCK.Soundtrack.MonoGame` from your");
         line("     game; the other SHVLCHCK.Soundtrack projects it needs, and NAudio, come with it:");

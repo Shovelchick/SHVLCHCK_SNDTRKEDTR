@@ -530,7 +530,7 @@ internal sealed partial class EditorGame
     // The sound that has just been played, drawn as it goes by.
     private void LiveWaveform(PlayerStatus status)
     {
-        const float Height = 220;
+        const float Height = 110;
         var width = ImGui.GetContentRegionAvail().X;
         var origin = ImGui.GetCursorScreenPos();
         var draw = ImGui.GetWindowDrawList();
@@ -556,6 +556,62 @@ internal sealed partial class EditorGame
             draw.AddLine(new Vector2(origin.X + x, middle - Math.Clamp(high, -1, 1) * half),
                 new Vector2(origin.X + x, middle - Math.Clamp(low, -1, 1) * half + 1), colour);
         }
+        draw.AddRect(origin, origin + new Vector2(width, Height), ImGui.GetColorU32(ImGuiCol.Border), 4f, ImDrawFlags.None, 1f);
+    }
+
+    // The whole song, built while it plays, with a window marking where the live waveform above is.
+    private void SongWaveform(PlayerStatus status)
+    {
+        const float Height = 110;
+        var wave = _model.SongWaveform(status.Playing);
+        var width = ImGui.GetContentRegionAvail().X;
+        var origin = ImGui.GetCursorScreenPos();
+        var draw = ImGui.GetWindowDrawList();
+        ImGui.Dummy(new Vector2(width, Height));
+        Tip("The loudness of the intro and the loop, drawn when the song plays and again when it changes. The box is where the live waveform is.");
+        draw.AddRectFilled(origin, origin + new Vector2(width, Height), Colour(0.11f), 4f);
+        if (wave is null)
+        {
+            var text = "Play the song to draw it";
+            draw.AddText(origin + new Vector2((width - ImGui.CalcTextSize(text).X) / 2, Height / 2 - ImGui.GetTextLineHeight() / 2),
+                Colour(0.5f), text);
+            draw.AddRect(origin, origin + new Vector2(width, Height), ImGui.GetColorU32(ImGuiCol.Border), 4f, ImDrawFlags.None, 1f);
+            return;
+        }
+
+        var colour = ImGui.GetColorU32(Colour(status.Playing ? 0.8f : 0.5f));
+        for (var x = 0; x < (int)width; x++)
+        {
+            var peak = wave.Peaks[(int)(x / width * wave.Peaks.Length)] * (Height / 2 - 3);
+            draw.AddLine(origin + new Vector2(x, Height / 2 - peak), origin + new Vector2(x, Height / 2 + peak + 1), colour);
+        }
+
+        var loop = width * wave.LoopStart;
+        draw.AddLine(origin + new Vector2(loop, 0), origin + new Vector2(loop, Height), Colour(0.45f));
+        draw.AddText(origin + new Vector2(loop + 4, 2), Colour(0.6f), "Loop starts");
+        if (_model.WaveformIsStale)
+            draw.AddText(origin + new Vector2(width - ImGui.CalcTextSize("Updating").X - 8, 2), Colour(0.6f), "Updating");
+
+        if (status.Playing && status.Section != SectionKind.Outro)
+        {
+            var song = _model.Arranged.Song;
+            var before = status.Section switch
+            {
+                SectionKind.Intro => 0,
+                SectionKind.A => song.Intro.LengthTicks,
+                _ => song.Intro.LengthTicks + song.A.LengthTicks,
+            };
+            var total = song.Intro.LengthTicks + song.A.LengthTicks + song.B.LengthTicks;
+            var at = width * (float)((before + status.Position) / total);
+            // The live view holds the last few thousandths of a second, which end where the song is now.
+            var seconds = _live.Length / 48000f;
+            var span = wave.Frames > 0 ? width * seconds * 48000f / wave.Frames : 0;
+            var left = Math.Clamp(at - Math.Max(span, 8), 0, width - 8);
+            var right = Math.Min(width, left + Math.Max(span, 8));
+            draw.AddRect(origin + new Vector2(left, 1), origin + new Vector2(right, Height - 1),
+                ImGui.GetColorU32(new Vector4(1, 1, 1, 1)), 0f, ImDrawFlags.None, 2f);
+        }
+
         draw.AddRect(origin, origin + new Vector2(width, Height), ImGui.GetColorU32(ImGuiCol.Border), 4f, ImDrawFlags.None, 1f);
     }
 }

@@ -1431,6 +1431,9 @@ internal sealed partial class EditorGame : Xna.Game
 
         Section("Live waveform");
         LiveWaveform(status);
+
+        Section("Whole song");
+        SongWaveform(status);
     }
 
     private void StatePanel(PlayerStatus status)

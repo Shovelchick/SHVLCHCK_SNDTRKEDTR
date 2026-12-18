@@ -4,14 +4,20 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.3.4 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.3.4.md) for more details.
+
+- The recovery copy of unsaved work is kept in an `autosave` folder beside the program (moved there from `config`), and Options can change it like the other folders.
+- On EQUALIZER, drag any curve up or down at any point, not just its dots.
+- An exported `.sndtrk` game pack also holds a `README.md` with setup steps for MonoGame (including how to get the runtime libraries) and a `SoundtrackSetup.cs` written for that pack, using its own states and stinger names.
+- A whole-song waveform under the live waveform on SONG is drawn when the song plays and again when the song changes, with a white box showing where the live waveform is. The live waveform is back to its earlier height.
+
 ## 0.3.3 (2026-12-18)
 
 > Please see the [release notes](rn/rn0.3.3.md) for more details.
 
 - The PROJECT tab keeps its width when there is unsaved work, and shows a white dot in place of the `*`.
-- The recovery copy of unsaved work is kept in an `autosave` folder beside the program (moved there from `config`), and Options can change it like the other folders.
-- On EQUALIZER, drag any curve up or down at any point, not just its dots.
-- An exported `.sndtrk` game pack also holds a `README.md` with setup steps for MonoGame (including how to get the runtime libraries) and a `SoundtrackSetup.cs` written for that pack, using its own states and stinger names.
 - Defaults that were in the code are in `config/editor.json`, which the editor writes on first run: folder names, window and text sizes, timings, the starting song and the part colors.
 
 ## 0.3.2 (2026-12-18)

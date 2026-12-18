@@ -187,6 +187,25 @@ public class EditorShapingTests
     }
 
     [Fact]
+    public async Task TheWholeSongWaveformIsBuiltInTheBackgroundOnlyWhilePlaying()
+    {
+        var model = Model();
+        Assert.Null(model.SongWaveform(playing: false));
+        Assert.Null(model.SongWaveform(playing: true)); // started, not ready yet
+
+        Waveform? wave = null;
+        for (var i = 0; i < 600 && wave is null; i++)
+        {
+            await Task.Delay(50);
+            wave = model.SongWaveform(playing: true);
+        }
+
+        Assert.NotNull(wave);
+        Assert.True(wave.Frames > 0);
+        Assert.False(model.WaveformIsStale);
+    }
+
+    [Fact]
     public void TheWaveformCoversTheIntroAndTheLoop()
     {
         var wave = Model().Waveform();

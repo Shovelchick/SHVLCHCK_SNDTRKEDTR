@@ -21,11 +21,12 @@ Consult [platform notes](06-reference.md#platform-and-deployment-notes) before s
 
 ## Build and launch
 
-Open a terminal at the root of the existing checkout (the directory containing
-`SHVLCHCK.Soundtrack.slnx`). On macOS, for example:
+Get the code from https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR, and open a terminal at the root of the
+checkout (the directory containing `SHVLCHCK.Soundtrack.slnx`). For example:
 
 ```sh
-cd ~/Repositories/SCG/SHVLCHCK_SoundtrackEngine
+git clone https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR.git
+cd SHVLCHCK_SNDTRKEDTR
 dotnet --info
 dotnet restore SHVLCHCK.Soundtrack.slnx
 dotnet build SHVLCHCK.Soundtrack.slnx -c Release
@@ -59,7 +60,7 @@ The only color scheme is black and white.
 | --- | --- |
 | Title, upper right | Three icon buttons: Notifications (page icon: who owns the software), Options (gear), Help (question mark) |
 | PROJECT | FILE (project file name, SAVE, LOAD), then NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES, NOTICES and the OWNERSHIP text. A white dot after PROJECT means unsaved changes |
-| SONG | Template, Genre and Style; seed and sections; a live waveform of the sound as it plays |
+| SONG | Template, Genre and Style; seed and sections; a live waveform of the sound as it plays, and under it the whole song with a box showing where the live waveform is |
 | MIXER | Tempo and octave; per-role volume, pan, reverb, echo, mute, solo; shared effects; a note about SoundFonts |
 | EQUALIZER | Five bands for each part and for the whole mix, with a curve showing the result |
 | MOOD | Energy, tension, brightness, remix checkboxes and variation locks |
