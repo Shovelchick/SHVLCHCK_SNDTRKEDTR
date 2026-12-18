@@ -13,6 +13,7 @@
     <Project Path="tests/SHVLCHCK.Soundtrack.Export.Tests/SHVLCHCK.Soundtrack.Export.Tests.csproj" />
     <Project Path="tests/SHVLCHCK.Soundtrack.Runtime.Tests/SHVLCHCK.Soundtrack.Runtime.Tests.csproj" />
     <Project Path="tests/SHVLCHCK.Soundtrack.Audio.Tests/SHVLCHCK.Soundtrack.Audio.Tests.csproj" />
+    <Project Path="tests/SHVLCHCK.Soundtrack.MonoGame.Tests/SHVLCHCK.Soundtrack.MonoGame.Tests.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/SampleGame/SampleGame.csproj" />

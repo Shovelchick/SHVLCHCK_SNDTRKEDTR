@@ -37,7 +37,7 @@ public sealed class ToneTests : IDisposable
     {
         ProjectFile.Save(At("old"), Project.FromSeed(8));
         var root = JsonNode.Parse(File.ReadAllText(At("old")))!;
-        var mix = root["mix"]!.AsObject();
+        var mix = root["project"]!["mix"]!.AsObject();
         mix.Remove("master");
         foreach (var (_, channel) in mix.ToArray())
             if (channel is JsonObject strip) strip.Remove("eq");

@@ -196,7 +196,7 @@ public class EditorShapingTests
         Waveform? wave = null;
         for (var i = 0; i < 600 && wave is null; i++)
         {
-            await Task.Delay(50);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
             wave = model.SongWaveform(playing: true);
         }
 
@@ -271,10 +271,10 @@ public sealed class EditorSettingsTests : IDisposable
     {
         var path = Path.Combine(_folder, "settings.json");
         Assert.Equal(new EditorSettings(), EditorSettings.Load(path));
-        var chosen = new EditorSettings(1.5f, true, "/somewhere/projects") with { Accent = new(0.2f, 0.4f, 0.6f) };
+        var chosen = new EditorSettings(1.5f, "/somewhere/projects", false, PackFolder: "/somewhere/packs");
         chosen.Save(path);
         Assert.Equal(chosen, EditorSettings.Load(path));
-        Assert.Equal(new(0.2f, 0.4f, 0.6f), EditorSettings.Load(path).Accent);
+        Assert.Equal("/somewhere/packs", EditorSettings.Load(path).PackFolder);
         File.WriteAllText(path, "{\"Scale\":40}");
         Assert.Equal(1, EditorSettings.Load(path).Scale);
         File.WriteAllText(path, "nonsense");
