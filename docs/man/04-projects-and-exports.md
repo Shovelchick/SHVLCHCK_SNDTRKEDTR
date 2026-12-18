@@ -22,7 +22,7 @@ folder beside the program. A folder you choose is made the first time something 
 A project is a `.SHVLCHCK_SNDTRK_project` file: indented JSON that can be read and edited by hand.
 It holds `schemaVersion` (currently 3) and the project. The project stores its NAME, VERSION,
 AUTHOR, WEBSITE, DESCRIPTION, NOTES and NOTICES, the song (including generator version and actual
-notes), base tempo, octave, style, mix, SoundFont path, mood, remixes and locks. Its SoundFont is
+notes), base tempo, octave, style, mix (including each part's equalizer and the master equalizer), SoundFont path, mood, remixes and locks. Its SoundFont is
 external. Playback state, transient intensity, UI preferences and undo history are not stored in
 the project. Files from earlier versions, a `.shvlproj` zip holding `project.json`, still open;
 they are saved with the new extension.
@@ -76,7 +76,7 @@ future versions. Keep the original when migrating or diagnosing a damaged archiv
 
 ## Export a WAV mix
 
-1. Set the desired game state on **ADAPT**, for example Exploration.
+1. Set the desired game state on **STATES**, for example Exploration.
 2. Confirm the composition, tempo, octave, style and mixer.
 3. Open **FILES** and click **Export WAV**. Under the button the editor shows the folder it saves to, with an **Open folder** button.
 4. Locate both files in the `soundtracks` folder (or the exported-audio folder set in Options).

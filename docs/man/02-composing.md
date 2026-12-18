@@ -20,7 +20,7 @@
 Templates are starting points, not audio recordings. Selecting one replaces the current
 composition and its tempo, style, mix, mood, remix and locks, while preserving a loaded
 SoundFont path. Save important work first. Choose a template at the top of the
-**SOUND/MIXER** tab, in **Starting point**, beside Genre and Style.
+**SONG** tab, in **Starting point**, beside Genre and Style.
 
 | Template | Genre | Style | Seed | Extra shaping |
 | --- | --- | --- | ---: | --- |
@@ -98,7 +98,7 @@ can have different section lengths.
 
 ## Shape the mood
 
-On **MOOD/REMIX**, sliders range from -1 to +1. Zero is neutral. Changes apply on
+On **MOOD**, sliders range from -1 to +1. Zero is neutral. Changes apply on
 release and are used to arrange the stored song non-destructively.
 
 | Slider | Negative | Positive |
@@ -126,10 +126,10 @@ tempo to check combined transformations. Runtime tempo updates are clamped to 40
 ## Create a variation without losing a motif
 
 1. Save a copy of the project.
-2. On **MOOD/REMIX**, check **Melody** under **Keep these parts**.
+2. On **MOOD**, check **Melody** under **Keep these parts**.
 3. Optionally check another role, such as Bass.
 4. On **EDIT**, select a section and click the header of any bar to protect it.
-5. Return to **MOOD/REMIX** and click **Vary the rest**.
+5. Return to **MOOD** and click **Vary the rest**.
 6. Listen, then use undo if the result is not preferable.
 
 Variation preserves the underlying harmonic framework and tempo while rewriting unlocked

@@ -118,9 +118,9 @@ internal sealed partial class EditorGame : Xna.Game
     private Page? _wantedPage;
 
     // The tabs along the top.
-    private enum Page { Project, Song, Mixer, Mood, Adapt, Edit, Files }
+    private enum Page { Project, Song, Mixer, Equalizer, Mood, States, Edit, Files }
 
-    private static readonly Page[] TourPages = [Page.Song, Page.Mixer, Page.Mood, Page.Adapt, Page.Edit, Page.Files];
+    private static readonly Page[] TourPages = [Page.Song, Page.Mixer, Page.Equalizer, Page.Mood, Page.States, Page.Edit, Page.Files];
     private Waveform? _waveform;
     private readonly List<Xna.Color[]> _captures = [];
     private float _health = 1;
@@ -313,14 +313,19 @@ internal sealed partial class EditorGame : Xna.Game
                 ProjectBar();
                 ImGui.EndTabItem();
             }
-            if (Tab(Page.Song, "Generate a song from a seed, set its tempo and move between its sections."))
+            if (Tab(Page.Song, "The template, genre and style, then generate a song from a seed, set its tempo and watch it play."))
             {
                 SongPanel(status);
                 ImGui.EndTabItem();
             }
-            if (Tab(Page.Mixer, "The template, genre and style, then volume, pan, reverb and echo for each part, and the SoundFont."))
+            if (Tab(Page.Mixer, "Volume, pan, reverb and echo for each part."))
             {
                 MixerPanel();
+                ImGui.EndTabItem();
+            }
+            if (Tab(Page.Equalizer, "Raise or lower the bass, middle and treble of each part and of the whole mix."))
+            {
+                EqualizerPanel();
                 ImGui.EndTabItem();
             }
             if (Tab(Page.Mood, "Change how the song feels, or play it in another version."))
@@ -328,7 +333,7 @@ internal sealed partial class EditorGame : Xna.Game
                 ShapePanel();
                 ImGui.EndTabItem();
             }
-            if (Tab(Page.Adapt, "Switch game states, play stingers and try the music against a pretend game."))
+            if (Tab(Page.States, "Switch game states, play stingers and try the music against a pretend game."))
             {
                 if (ImGui.BeginTable("columns", 2, ImGuiTableFlags.SizingStretchSame))
                 {
@@ -345,7 +350,7 @@ internal sealed partial class EditorGame : Xna.Game
                 NotesPanel(status);
                 ImGui.EndTabItem();
             }
-            if (Tab(Page.Files, "Draw the waveform, export audio, game packs and MIDI, or import MIDI."))
+            if (Tab(Page.Files, "Draw the waveform, export audio, game packs and MIDI, import MIDI, and load a SoundFont."))
             {
                 FilesPanel(status);
                 ImGui.EndTabItem();
@@ -520,12 +525,7 @@ internal sealed partial class EditorGame : Xna.Game
         if (IconTab("help", Icon.Help, widths[2], "Help: the keyboard shortcuts.")) ImGui.OpenPopup("Help");
     }
 
-    private static string Caps(Page page) => page switch
-    {
-        Page.Mixer => "SOUND/MIXER",
-        Page.Mood => "MOOD/REMIX",
-        _ => page.ToString().ToUpperInvariant(),
-    };
+    private static string Caps(Page page) => page.ToString().ToUpperInvariant();
 
     private enum Icon { Notice, Gear, Help }
 
@@ -621,12 +621,13 @@ internal sealed partial class EditorGame : Xna.Game
     private static string TabHelp(Page page) => page switch
     {
         Page.Project => "Name the project and say who made it, then save it or open another. The notices say what you may do with the music.",
-        Page.Song => "Compose a song from a seed number. The same seed in the same genre always gives the same song. Set the tempo and octave, and move between the sections.",
-        Page.Mixer => "Pick a template, genre and style to start from. Then balance each part, add reverb and echo, and load a SoundFont for the Realistic style.",
+        Page.Song => "Pick a template, genre and style to start from, then compose a song from a seed number. The same seed in the same genre always gives the same song. Set the tempo and octave, move between the sections and watch the sound as it plays.",
+        Page.Mixer => "Balance each part with volume and pan, add reverb and echo, and mute or solo parts.",
+        Page.Equalizer => "Shape the sound of each part, and of the whole mix, with five bands from bass to treble.",
         Page.Mood => "Move the mood sliders, turn on a remix, or keep some parts and write new versions of the rest.",
-        Page.Adapt => "Try what a game would do: change the game state, play stingers, and watch the layers fade in and out.",
+        Page.States => "Try what a game would do: change the game state, play stingers, and watch the layers fade in and out.",
         Page.Edit => "Click in the piano roll to add or remove notes, and click a bar number to keep that bar when you make new variations.",
-        _ => "Draw the waveform, then export audio, a game pack for your game, or MIDI. Each export goes in its own folder.",
+        _ => "Draw the waveform, then export audio, a game pack for your game, or MIDI. Each export goes in its own folder. Load a SoundFont for the Realistic style here too.",
     };
 
     private void HelpPanel()
@@ -810,7 +811,7 @@ internal sealed partial class EditorGame : Xna.Game
         }
         else Tip("The instruments that play the music.");
         if (Catalog.FindStyle(project.Style).Sampled && project.SoundFont is null)
-            ImGui.TextWrapped("Realistic needs a SoundFont (.sf2). Load one on the SOUND/MIXER tab; until then a simple synth plays.");
+            ImGui.TextWrapped("Realistic needs a SoundFont (.sf2). Load one on the FILES tab; until then a simple synth plays.");
     }
 
     // A heading in capitals, centered over the column it is in, like the headings on the PROJECT tab.
@@ -904,15 +905,17 @@ internal sealed partial class EditorGame : Xna.Game
     {
         var mix = _model.Project.Mix;
         var sampled = Catalog.FindStyle(_model.Project.Style).Sampled && _model.Project.SoundFont is not null;
-        Section("Starting point");
-        SoundBar();
         Section("Parts");
-        if (ImGui.BeginTable("mixer", 7, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg))
+        // Fixed widths for the labels and check boxes, and equal shares of the rest for the sliders. Stretch columns
+        // sized from their contents kept shrinking, because a slider that fills its column asks for no width of its own.
+        if (ImGui.BeginTable("mixer", 7, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg | ImGuiTableFlags.NoSavedSettings))
         {
-            foreach (var heading in (string[])["Part", "Volume", "Pan", "Reverb", "Echo"])
-                ImGui.TableSetupColumn(heading, ImGuiTableColumnFlags.WidthStretch, 3);
-            ImGui.TableSetupColumn("Mute", ImGuiTableColumnFlags.WidthStretch, 1);
-            ImGui.TableSetupColumn("Solo", ImGuiTableColumnFlags.WidthStretch, 1);
+            var scale = ImGui.GetFontSize() / 16;
+            ImGui.TableSetupColumn("Part", ImGuiTableColumnFlags.WidthFixed, 110 * scale);
+            foreach (var heading in (string[])["Volume", "Pan", "Reverb", "Echo"])
+                ImGui.TableSetupColumn(heading, ImGuiTableColumnFlags.WidthStretch, 1);
+            ImGui.TableSetupColumn("Mute", ImGuiTableColumnFlags.WidthFixed, 60 * scale);
+            ImGui.TableSetupColumn("Solo", ImGuiTableColumnFlags.WidthFixed, 60 * scale);
             ImGui.TableHeadersRow();
             foreach (var role in Enum.GetValues<Role>())
             {
@@ -958,22 +961,10 @@ internal sealed partial class EditorGame : Xna.Game
         Tip("How many times an echo repeats before it fades.");
         ImGui.EndDisabled();
 
-        Section("SoundFont for the Realistic style");
-        ImGui.SetNextItemWidth(640);
-        ImGui.InputText("##soundfont", ref _soundFont, 500);
-        Tip("The full path of a .sf2 SoundFont file.");
-        ImGui.SameLine();
-        ImGui.BeginDisabled(_dialog is not null);
-        if (ImGui.Button("Browse...##soundfont"))
-            BrowseInto("Choose a SoundFont", _soundFont, ".sf2", "SoundFont", path => _soundFont = path);
-        Tip("Choose a .sf2 file on this computer.");
-        ImGui.EndDisabled();
-        ImGui.SameLine();
-        if (ImGui.Button("Load")) _model.SetSoundFont(_soundFont.Trim().Trim('"'));
-        Tip("Use this SoundFont for the Realistic style.");
-        ImGui.TextWrapped(_model.Project.SoundFont is { } path
-            ? $"Using {path}"
-            : "Paste the full path of a .sf2 file. None is included, and each has its own license.");
+        Section("SoundFonts");
+        ImGui.TextWrapped("The Realistic style plays through a SoundFont. Load one on the FILES tab. With a SoundFont " +
+            "the echo and the per-part equalizer are not used, because every part comes out of one sampler; " +
+            "the master equalizer still works.");
     }
 
     private static bool Cell(string id, ref float value, float min, float max, string tip)
@@ -1282,6 +1273,8 @@ internal sealed partial class EditorGame : Xna.Game
 
     private unsafe void SongPanel(PlayerStatus status)
     {
+        Section("Starting point");
+        SoundBar();
         Section("Song");
         if (ImGui.Button("Generate seed")) _model.Generate((ulong)_seed);
         Tip("Compose a song from the number in the box.");
@@ -1328,6 +1321,9 @@ internal sealed partial class EditorGame : Xna.Game
         }
         ImGui.NewLine();
         ImGui.Text(status.PendingSection is { } next ? $"{next} starts with the next phrase" : " ");
+
+        Section("Live waveform");
+        LiveWaveform(status);
     }
 
     private void StatePanel(PlayerStatus status)
@@ -1412,15 +1408,15 @@ internal sealed partial class EditorGame : Xna.Game
     private void Tour(int width, int height)
     {
         const int First = 280, Each = 30;
-        // The Combat button the run presses is on the ADAPT tab, so that is where it starts.
+        // The Combat button the run presses is on the STATES tab, so that is where it starts.
         if (_frame < First)
         {
-            _wantedPage = _frame is > 0 and < 5 ? Page.Adapt : null;
+            _wantedPage = _frame is > 0 and < 5 ? Page.States : null;
             return;
         }
         var (tab, frame) = Math.DivRem(_frame - First, Each);
         _wantedPage = frame is > 0 and < 4 ? TourPages[tab] : null;
-        if (tab == 5 && frame == 5) _waveform = _model.Waveform();
+        if (tab == TourPages.Length - 1 && frame == 5) _waveform = _model.Waveform();
         if (frame != Each - 1) return;
         _captures.Add(Capture(width, height));
         if (tab == TourPages.Length - 1) FinishSmokeRun(width, height);
@@ -1443,7 +1439,7 @@ internal sealed partial class EditorGame : Xna.Game
 
     private void FinishSmokeRun(int width, int height)
     {
-        string[] names = [".png", ".mixer.png", ".shape.png", ".adapt.png", ".notes.png", ".files.png"];
+        string[] names = [".png", ".mixer.png", ".equalizer.png", ".shape.png", ".states.png", ".notes.png", ".files.png"];
         for (var i = 0; i < names.Length; i++)
             Save(_captures[i], Path.ChangeExtension(_smokeScreenshot!, names[i]), width, height);
         var status = _model.Player.Status;

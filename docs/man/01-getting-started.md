@@ -59,35 +59,36 @@ The only color scheme is black and white.
 | --- | --- |
 | Title, upper right | Three icon buttons: Notifications (page icon: who owns the software), Options (gear), Help (question mark) |
 | PROJECT | FILE (project file name, SAVE, LOAD), then NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES, NOTICES and the OWNERSHIP text. A `*` after PROJECT means unsaved changes |
-| SONG | Seed, tempo, octave and sections |
-| SOUND/MIXER | Template, Genre and Style; per-role volume, pan, reverb, echo, mute, solo; shared effects; SoundFont loader |
-| MOOD/REMIX | Energy, tension, brightness, remix checkboxes and variation locks |
-| ADAPT | Game state, intensity, stingers, the game simulator and the layer meters |
+| SONG | Template, Genre and Style; seed, tempo, octave and sections; a live waveform of the sound as it plays |
+| MIXER | Per-role volume, pan, reverb, echo, mute, solo; shared effects; a note about SoundFonts |
+| EQUALIZER | Five bands for each part and for the whole mix, with a curve showing the result |
+| MOOD | Energy, tension, brightness, remix checkboxes and variation locks |
+| STATES | Game state, intensity, stingers, the game simulator and the layer meters |
 | EDIT | Section and role selector, editable note grid and bar locks |
-| FILES | Waveform; audio (WAV/OGG) export; game pack and batch export; MIDI import and export; an Open folder button for each |
+| FILES | Waveform of the whole song; audio (WAV/OGG) export; game pack and batch export; MIDI import and export; SoundFont loader; an Open folder button for each export |
 | Bottom strip | Play, stop and end buttons at the left on every tab; then the actual song seed, original key/tempo, playback section/bar/beat, messages and audio errors. On PROJECT the middle shows what has just been saved or loaded |
 
 There are no undo or redo buttons. Use Ctrl+Z and Ctrl+Y (Cmd on a Mac).
 
 Hover over controls to read their tooltips (enabled by default). Scroll horizontally or vertically
 if controls do not fit the window. The status strip shows the **composed** tempo and key;
-the MOOD/REMIX tab reports the arranged playing tempo/mode.
+the MOOD tab reports the arranged playing tempo/mode.
 
 ## Quick start: make an adaptive overworld theme
 
-1. Open **SOUND/MIXER** and choose **Overworld** in **Template**. This uses Adventure, Chiptune and seed 1.
+1. On **SONG**, choose **Overworld** in **Template**. This uses Adventure, Chiptune and seed 1.
 2. Press the Play icon at the left of the bottom strip (F5). Listen to the intro and main body.
-3. Open **ADAPT** and choose **Combat** (F2). Wait until the bar changes, then watch the layer meters rise and
+3. Open **STATES** and choose **Combat** (F2). Wait until the bar changes, then watch the layer meters rise and
    listen for the additional drums and percussion.
 4. Choose **Low health** (F3). Listen for the darker sound and reduced melody.
 5. Return to **Exploration** (F1). On **SONG**, set **Tempo** to a comfortable value, such as 100 BPM.
-6. Return to **SOUND/MIXER** and adjust the melody or bass volume. Avoid soloing a muted
+6. Open **MIXER** and adjust the melody or bass volume. Avoid soloing a muted
    part while comparing states.
-7. Choose **MOOD/REMIX**, adjust one control and release it. Press Play if not playing.
+7. Choose **MOOD**, adjust one control and release it. Press Play if not playing.
 8. Open **PROJECT**, type a file name such as `overworld-demo` under FILE and click **SAVE**.
    Choose a location for the `.SHVLCHCK_SNDTRK_project` file. SAVE is enabled after a project
    change. Fill in NAME and the other fields if you like.
-9. On **ADAPT** select Exploration, then open **FILES** and click **Export WAV**. The status strip should
+9. On **STATES** select Exploration, then open **FILES** and click **Export WAV**. The status strip should
    report the two output filenames, saved in the `soundtracks` folder.
 10. For game integration, on **FILES** choose WAV and click **Export game pack**.
     Wait for the success message; do not close the editor while it is exporting.

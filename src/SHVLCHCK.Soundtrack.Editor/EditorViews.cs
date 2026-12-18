@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using Hexa.NET.ImGui;
+using SHVLCHCK.Soundtrack.Audio;
 using SHVLCHCK.Soundtrack.Core;
 using SHVLCHCK.Soundtrack.Export;
 using SHVLCHCK.Soundtrack.Runtime;
@@ -272,6 +273,22 @@ internal sealed partial class EditorGame
         Tip("Replace the song with the notes in this MIDI file.");
         ImGui.TextWrapped("Paste the full path of a .mid file to import it. It is read as 4/4, " +
             "and its key and chords are estimated.");
+
+        Section("SoundFont");
+        ImGui.SetNextItemWidth(-1);
+        ImGui.InputText("##soundfont", ref _soundFont, 500);
+        Tip("The full path of a .sf2 SoundFont file.");
+        ImGui.BeginDisabled(_dialog is not null);
+        if (ImGui.Button("Browse...##soundfont"))
+            BrowseInto("Choose a SoundFont", _soundFont, ".sf2", "SoundFont", path => _soundFont = path);
+        Tip("Choose a .sf2 file on this computer.");
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        if (ImGui.Button("Load")) _model.SetSoundFont(_soundFont.Trim().Trim('"'));
+        Tip("Use this SoundFont for the Realistic style.");
+        ImGui.TextWrapped(_model.Project.SoundFont is { } font
+            ? $"Using {font}"
+            : "The Realistic style plays through a SoundFont. Paste the full path of a .sf2 file. None is included, and each has its own license.");
         ImGui.EndTable();
     }
 
@@ -301,5 +318,133 @@ internal sealed partial class EditorGame
         {
             _model.Tell($"Could not open {folder}: {e.Message}");
         }
+    }
+
+    private int _eqRow;
+
+    private void EqualizerPanel()
+    {
+        var mix = _model.Project.Mix;
+        var sampled = Catalog.FindStyle(_model.Project.Style).Sampled && _model.Project.SoundFont is not null;
+        Role[] roles = Enum.GetValues<Role>();
+        string[] names = ["Master", .. roles.Select(role => role.ToString())];
+        Tone Of(int row) => row == 0 ? mix.Master : mix[roles[row - 1]].Eq;
+
+        Section("Response");
+        EqualizerCurve(Of(_eqRow), names[_eqRow]);
+
+        Section("Bands");
+        if (ImGui.BeginTable("equalizer", Tone.Bands + 2, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg
+            | ImGuiTableFlags.NoSavedSettings))
+        {
+            var scale = ImGui.GetFontSize() / 16;
+            ImGui.TableSetupColumn("Part", ImGuiTableColumnFlags.WidthFixed, 110 * scale);
+            foreach (var name in Equalizer.Names) ImGui.TableSetupColumn(name, ImGuiTableColumnFlags.WidthStretch, 1);
+            ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, 70 * scale);
+            ImGui.TableHeadersRow();
+            for (var row = 0; row < names.Length; row++)
+            {
+                var (tone, before) = (Of(row), Of(row));
+                ImGui.PushID(row);
+                ImGui.TableNextColumn();
+                if (ImGui.Selectable(names[row], _eqRow == row)) _eqRow = row;
+                Tip(row == 0
+                    ? "The whole mix. Click to see its response above."
+                    : $"The {names[row].ToLowerInvariant()} part. Click to see its response above.");
+                ImGui.BeginDisabled(row > 0 && sampled);
+                for (var band = 0; band < Tone.Bands; band++)
+                {
+                    ImGui.TableNextColumn();
+                    ImGui.SetNextItemWidth(-1);
+                    var gain = tone[band];
+                    if (ImGui.SliderFloat($"##band{band}", ref gain, -Tone.MaxGain, Tone.MaxGain, "%.1f dB"))
+                        tone = tone.With(band, gain);
+                    Tip($"Raise or lower the sound around {Equalizer.Names[band]}, in decibels.");
+                }
+                ImGui.TableNextColumn();
+                if (ImGui.Button("Flat")) tone = default;
+                Tip("Put every band back to zero.");
+                ImGui.EndDisabled();
+                ImGui.PopID();
+                if (tone == before) continue;
+                _model.SetMix(row == 0
+                    ? mix with { Master = tone }
+                    : mix.With(roles[row - 1], mix[roles[row - 1]] with { Eq = tone }));
+            }
+            ImGui.EndTable();
+        }
+        ImGui.TextWrapped(sampled
+            ? "A SoundFont plays every part through one sampler, so only the master equalizer works while one is in use."
+            : "The master equalizer shapes the whole mix, after the reverb and echo. A part's own equalizer is applied before its pan and effects.");
+    }
+
+    // The effect of an equalizer setting on every pitch, from low on the left to high on the right.
+    private static void EqualizerCurve(Tone tone, string name)
+    {
+        const float Height = 150, Margin = 8;
+        var width = ImGui.GetContentRegionAvail().X;
+        var origin = ImGui.GetCursorScreenPos();
+        var draw = ImGui.GetWindowDrawList();
+        ImGui.Dummy(new Vector2(width, Height));
+        Tip("What the equalizer does to each pitch. A line above the middle raises that pitch; below it lowers it.");
+        draw.AddRectFilled(origin, origin + new Vector2(width, Height), Colour(0.11f), 4f);
+
+        float X(float hertz) => origin.X + MathF.Log(hertz / 20) / MathF.Log(1000) * width;
+        float Y(float decibels) =>
+            origin.Y + Height / 2 - Math.Clamp(decibels, -Tone.MaxGain, Tone.MaxGain) / Tone.MaxGain * (Height / 2 - Margin);
+
+        foreach (var decibels in (float[])[-12, -6, 0, 6, 12])
+        {
+            draw.AddLine(new Vector2(origin.X, Y(decibels)), new Vector2(origin.X + width, Y(decibels)),
+                Colour(decibels == 0 ? 0.45f : 0.2f));
+            draw.AddText(new Vector2(origin.X + 4, Y(decibels) - 14), Colour(0.6f), $"{decibels:+0;-0;0} dB");
+        }
+        foreach (var (hertz, label) in ((float, string)[])[(100, "100 Hz"), (1000, "1 kHz"), (10_000, "10 kHz")])
+        {
+            draw.AddLine(new Vector2(X(hertz), origin.Y), new Vector2(X(hertz), origin.Y + Height), Colour(0.2f));
+            draw.AddText(new Vector2(X(hertz) + 4, origin.Y + Height - 18), Colour(0.6f), label);
+        }
+
+        for (var x = 0; x <= (int)width; x += 2)
+            draw.PathLineTo(new Vector2(origin.X + x, Y(Equalizer.ResponseDb(tone, 20 * MathF.Pow(1000, x / width)))));
+        draw.PathStroke(ImGui.GetColorU32(Theme.Accent), ImDrawFlags.None, 2f);
+        for (var band = 0; band < Tone.Bands; band++)
+            draw.AddCircleFilled(new Vector2(X(Equalizer.Frequencies[band]), Y(tone[band])), 4, Colour(0.95f));
+        draw.AddText(new Vector2(origin.X + width - ImGui.CalcTextSize(name).X - 8, origin.Y + 4), Colour(0.8f), name);
+        draw.AddRect(origin, origin + new Vector2(width, Height), ImGui.GetColorU32(ImGuiCol.Border), 4f, ImDrawFlags.None, 1f);
+    }
+
+    private readonly float[] _live = new float[4096];
+
+    // The sound that has just been played, drawn as it goes by.
+    private void LiveWaveform(PlayerStatus status)
+    {
+        const float Height = 110;
+        var width = ImGui.GetContentRegionAvail().X;
+        var origin = ImGui.GetCursorScreenPos();
+        var draw = ImGui.GetWindowDrawList();
+        _model.Player.CopyRecent(_live);
+        ImGui.Dummy(new Vector2(width, Height));
+        Tip("The sound as it plays right now, a few thousandths of a second at a time.");
+        draw.AddRectFilled(origin, origin + new Vector2(width, Height), Colour(0.11f), 4f);
+        var middle = origin.Y + Height / 2;
+        draw.AddLine(new Vector2(origin.X, middle), new Vector2(origin.X + width, middle), Colour(0.25f));
+
+        var colour = Colour(status.Playing ? 0.95f : 0.5f);
+        var columns = Math.Max(1, (int)width);
+        for (var x = 0; x < columns; x++)
+        {
+            int from = x * _live.Length / columns, to = Math.Max(from + 1, (x + 1) * _live.Length / columns);
+            float low = 0, high = 0;
+            for (var i = from; i < to; i++)
+            {
+                low = Math.Min(low, _live[i]);
+                high = Math.Max(high, _live[i]);
+            }
+            var half = Height / 2 - 3;
+            draw.AddLine(new Vector2(origin.X + x, middle - Math.Clamp(high, -1, 1) * half),
+                new Vector2(origin.X + x, middle - Math.Clamp(low, -1, 1) * half + 1), colour);
+        }
+        draw.AddRect(origin, origin + new Vector2(width, Height), ImGui.GetColorU32(ImGuiCol.Border), 4f, ImDrawFlags.None, 1f);
     }
 }

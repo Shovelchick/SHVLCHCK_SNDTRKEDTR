@@ -8,8 +8,9 @@ SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [rele
 
 > Please see the [release notes](rn/rn0.3.0.md) for more details.
 
-- Tabs reorganized: PROJECT, SONG, SOUND/MIXER, MOOD/REMIX, ADAPT, EDIT and FILES. SOUND is merged into SOUND/MIXER; game states, stingers and the simulator moved to the new ADAPT tab; NOTES is now EDIT; the waveform moved to FILES.
-- Play, stop and end buttons are in the bottom strip on every tab. On PROJECT the strip shows what has just been saved or loaded instead of the seed.
+- Tabs reorganized: PROJECT, SONG, MIXER, EQUALIZER, MOOD, STATES, EDIT and FILES. Template, Genre and Style are on SONG; the SoundFont loader is on FILES; game states, stingers and the simulator are on STATES; NOTES is now EDIT; the waveform is on FILES.
+- New five-band equalizer for each part and for the whole mix, stored in the project and used by the editor, exports and game packs.
+- New live waveform on SONG. Play, stop and end buttons are in the bottom strip on every tab, and on PROJECT the strip shows what has just been saved or loaded.
 - FILES is two columns, shows where each export goes and has Open folder buttons. Help explains the tab you are on. Headings match the PROJECT tab.
 
 ## 0.2.3 (2026-12-18)

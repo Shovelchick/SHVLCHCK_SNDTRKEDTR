@@ -4,14 +4,21 @@
 
 namespace SHVLCHCK.Soundtrack.Core;
 
-/// <summary>One role's strip on the mixer. Volume 1 leaves the part as the style made it.</summary>
+/// <summary>
+/// One role's strip on the mixer. Volume 1 leaves the part as the style made it. <c>Eq</c> is the part's own
+/// equalizer, which a SoundFont style does not use.
+/// </summary>
 public sealed record Channel(
-    float Volume = 1, float Pan = 0, float Reverb = 0, float Echo = 0, bool Mute = false, bool Solo = false);
+    float Volume = 1, float Pan = 0, float Reverb = 0, float Echo = 0, bool Mute = false, bool Solo = false,
+    Tone Eq = default);
 
-/// <summary>The mixer: a strip per role, and the shared reverb and echo they send to.</summary>
+/// <summary>
+/// The mixer: a strip per role, the shared reverb and echo they send to, and the equalizer for the
+/// whole mix (<c>Master</c>).
+/// </summary>
 public sealed record Mix(
     Channel Drums, Channel Bass, Channel Harmony, Channel Melody, Channel Percussion,
-    float RoomSize = 0.5f, float EchoBeats = 0.75f, float EchoFeedback = 0.3f)
+    float RoomSize = 0.5f, float EchoBeats = 0.75f, float EchoFeedback = 0.3f, Tone Master = default)
 {
     /// <summary>The strip of one role.</summary>
     /// <param name="role">The role.</param>
