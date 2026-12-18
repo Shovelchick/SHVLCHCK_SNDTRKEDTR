@@ -2,26 +2,39 @@
 
 [Manual contents](README.md) · [Previous](03-sound-and-adaptation.md) · [Next: Game integration](05-game-integration.md)
 
-## Project folder and data
+## Folders and data
 
-By default, the editor saves projects in a `Projects` folder beside the program, so the
-editor can be carried between machines. In **Options** (gear icon), under **Projects**,
-change **Save projects in**, either by typing a directory or using Browse. This directory
-controls the default location for dialogs and where exports and batch project discovery run.
+The program makes these folders beside itself when it starts, so the editor can be carried between
+machines. Nothing is written to the user profile.
 
-A project is a `.shvlproj` ZIP archive containing `project.json`. Schema version 3 stores the
-song (including generator version and actual notes), base tempo, octave, style, mix,
-SoundFont path, mood, remixes and locks. Its SoundFont is external. Playback state,
-transient intensity, UI preferences and undo history are not stored in the project.
+| Folder | What goes there |
+| --- | --- |
+| `config` | `settings.json` and the recovery copy `autosave.SHVLCHCK_SNDTRK_project`. This folder cannot be moved |
+| `projects` | Saved projects. The default place that Save and Load open |
+| `soundtracks` | Exported WAV files |
+| `sndtrk` | Exported game packs, one `.sndtrk` file each |
+| `midi` | Exported MIDI files |
+
+In **Options** (gear icon), under **Folders**, change the folder for projects, exported audio, game
+packs or MIDI files, either by typing a directory or using Browse. **Default** goes back to the
+folder beside the program. A folder you choose is made the first time something is saved in it.
+
+A project is a `.SHVLCHCK_SNDTRK_project` file: indented JSON that can be read and edited by hand.
+It holds `schemaVersion` (currently 3) and the project. The project stores its NAME, VERSION,
+AUTHOR, WEBSITE, DESCRIPTION, NOTES and NOTICES, the song (including generator version and actual
+notes), base tempo, octave, style, mix, SoundFont path, mood, remixes and locks. Its SoundFont is
+external. Playback state, transient intensity, UI preferences and undo history are not stored in
+the project. Files from earlier versions, a `.shvlproj` zip holding `project.json`, still open;
+they are saved with the new extension.
 
 ## Create, save and reopen
 
 1. Make a change to the theme; the **Unsaved changes** text appears in the Project row.
 2. Enter a descriptive name, such as `dungeon-combat-v01`.
-3. Click **Save** or use the save shortcut. Choose a filename and location in the
+3. On **PROJECT**, click **SAVE** or use the save shortcut. Choose a filename and location in the
    operating system's dialog.
-4. Confirm the success message. Save is disabled when there are no project changes.
-5. To reopen, click **Load** and select the saved `.shvlproj`.
+4. Confirm the success message. SAVE is disabled when there are no project changes.
+5. To reopen, click **LOAD** and select the saved `.SHVLCHCK_SNDTRK_project` (or an older `.shvlproj`).
 
 Every Save opens a location dialog; the project name is a suggested filename, not an
 automatic link to the previously saved path. If the native dialog is unavailable, Save
@@ -42,18 +55,19 @@ system; save separate versions for large changes.
 ## Recover unsaved work
 
 The editor checks for autosave data approximately every five seconds and on normal
-unload. A separate recovery copy is written to the `Data` folder beside the program, not the
+unload. A separate recovery copy is written to the `config` folder beside the program, not the
 ordinary project folder. On a later launch, **Unsaved work** offers:
 
 - **Listen:** preview the recovery theme without opening it (synth fallback for Realistic).
 - **Recover:** open the saved recovery copy; save it immediately under a useful filename.
 - **Discard:** permanently delete that recovery copy. Do not use this if you might need it.
 
-The `Data` folder beside the program contains `autosave.shvlproj` and `settings.json`.
+The `config` folder beside the program contains `autosave.SHVLCHCK_SNDTRK_project` and `settings.json`.
 Nothing is written to the user profile. It is not a rolling history of all edits.
-If you upgraded from an earlier version, the first launch copies an old
-`LocalAppData/SHVLCHCK/SoundtrackEngine` folder into `Data`, and moves an old
-`Documents/SHVLCHCK Soundtrack Engine` projects folder to `Projects`.
+If you upgraded from an earlier version, the first launch renames the 0.2.2 `Data` and `Projects`
+folders to `config` and `projects`, copies an old `LocalAppData/SHVLCHCK/SoundtrackEngine` folder
+into `config`, and moves an old `Documents/SHVLCHCK Soundtrack Engine` projects folder to
+`projects`. An `autosave.shvlproj` left by an earlier version is renamed so it can still be recovered.
 Keep a backup of project files and licensed SoundFonts; a crash just before autosave can
 lose recent edits.
 
@@ -65,7 +79,7 @@ future versions. Keep the original when migrating or diagnosing a damaged archiv
 1. Set the desired game state on **Song**, for example Exploration.
 2. Confirm the composition, tempo, octave, style and mixer.
 3. Click **Export WAV** on the Song tab.
-4. Locate both files in the configured projects folder.
+4. Locate both files in the `soundtracks` folder (or the exported-audio folder set in Options).
 
 For example, Adventure seed 1 in Chiptune/Exploration generates:
 ```text
@@ -91,12 +105,17 @@ properly prepared loop without checking its seam.
    **OGG** (compressed Ogg Vorbis).
 3. Click **Export game pack**.
 4. Wait for the background job's status message; keep the editor open.
-5. Open the resulting folder. For a current Adventure/Chiptune theme with seed 1, the
-   folder is `pack-adventure-1-chiptune` within the configured projects folder.
+5. Find the resulting file in the `sndtrk` folder (or the game-pack folder set in Options).
+   It is named after the project: the NAME on the PROJECT tab, or, if that is empty, the
+   theme, such as `adventure-1-chiptune.sndtrk`.
 
-Example WAV pack layout:
+The editor builds the pack in a folder with the project's name, compresses that folder into the
+`.sndtrk` file (a zip), and removes the working folder. Unzip a `.sndtrk` to see the layout, or
+let the runtime read it directly (see [game integration](05-game-integration.md)).
+
+Example WAV pack layout, inside the archive:
 ```text
-pack-adventure-1-chiptune/
+adventure-1-chiptune/
   manifest.json
   song.mid
   outro.wav
@@ -166,10 +185,10 @@ the same embedded tags; verify the target decoder and loop seam.
 
 ## Batch export
 
-1. Ensure every project to export is saved directly in the configured project folder;
+1. Ensure every project to export is saved directly in the projects folder;
    nested folders are not searched.
 2. Open **Files**, select WAV or OGG and click **Export all saved projects**.
-3. The editor creates a `pack-<project-filename-without-extension>` directory for each
+3. The editor makes a `<project NAME or file name>.sndtrk` file in the game-pack folder for each
    saved project. It does not include unsaved work in this batch.
 4. Wait for the reported exported count and any failure details. Keep the editor open.
    Correct failed paths or unreadable project/SoundFont files and retry as necessary.
@@ -184,7 +203,7 @@ MIDI stores musical events, not recorded audio, effects, mixer levels or SoundFo
 ### Export
 
 1. Open **Files**, click **Export MIDI**.
-2. Find `<genre>-<seed>-<style>.mid` in the project folder.
+2. Find `<genre>-<seed>-<style>.mid` in the `midi` folder (or the MIDI folder set in Options).
 3. Open the file in a MIDI-compatible DAW to edit or render with its own instruments.
 
 The exported MIDI is based on the arranged notes and playing tempo; it includes tracks

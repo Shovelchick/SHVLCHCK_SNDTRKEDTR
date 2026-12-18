@@ -2,7 +2,9 @@
 
   <img src=".github/logo/SHVLCHCK_SNDTRKEDTR.jpg" alt="SHVLCHCK_SNDTRKEDTR">
 
-  ![RELEASE](https://img.shields.io/badge/Version-0.2.3-teal?style=for-the-badge)<br>
+  <br>
+
+  ![VERSION](https://img.shields.io/badge/Version-0.2.3-teal?style=for-the-badge)<br>
   <br>
   ![.NET](https://img.shields.io/badge/.NET-11.0-purple?style=flat-square)&nbsp;&nbsp;
   ![LANGUAGE](https://img.shields.io/badge/Language-C%23-blue?style=flat-square)&nbsp;&nbsp;
@@ -12,11 +14,11 @@
 
 </div>
 
-**SHVLCHCK_SNDTRKEDTR** · version 0.2.2
+**SHVLCHCK_SNDTRKEDTR** · version 0.2.3
 
 A game soundtrack editor and runtime in MonoGame, .NET 11 and C#. It composes a theme from a seed and adapts it to what the game is doing.
 
-All six planned phases are in place: four genres (adventure, classical, rock, pop) in three styles (chiptune, electronic, and realistic through your own SoundFont); a mixer with volume, pan, mute, solo, reverb and echo; presets; five layers and three game states that change on the bar; crossfades between themes, stingers, ducking and beat events; project files with undo, redo and autosave; live tempo and octave; mood sliders for energy, tension and brightness; simple, complex, slower and sadder remixes; new variations that keep locked parts and bars; a piano roll for editing notes and a waveform view; WAV and OGG export with loop points; game packs with stems and stingers; MIDI export and import; stem playback for low CPU budgets; templates, text size and high contrast settings; and NuGet packages for the runtime.
+All six planned phases are in place: four genres (adventure, classical, rock, pop) in three styles (chiptune, electronic, and realistic through your own SoundFont); a mixer with volume, pan, mute, solo, reverb and echo; presets; five layers and three game states that change on the bar; crossfades between themes, stingers, ducking and beat events; project files with undo, redo and autosave; live tempo and octave; mood sliders for energy, tension and brightness; simple, complex, slower and sadder remixes; new variations that keep locked parts and bars; a piano roll for editing notes and a waveform view; WAV and OGG export with loop points; game packs with stems and stingers; MIDI export and import; stem playback for low CPU budgets; templates and a black-and-white interface that is never wider than 1080 points; and NuGet packages for the runtime.
 
 No SoundFont is included. Peaks are soft-clipped rather than run through a look-ahead limiter, echo and drive do not apply to SoundFont parts, and single-sample import is not built yet.
 
@@ -70,10 +72,10 @@ Music you create with SHVLCHCK Soundtrack Editor is yours. Its authors claim no 
 
 ## Playing an exported pack on a slow machine
 
-`StemPlayer` plays the WAV stems of a game pack instead of synthesising. States still fade layers; tempo, key and notes are fixed.
+`StemPlayer` plays the WAV stems of a game pack (a `.sndtrk` file, which is a compressed folder) instead of synthesising. States still fade layers; tempo, key and notes are fixed.
 
 ```csharp
-var stems = StemPlayer.Load("pack-folder");
+var stems = StemPlayer.Load("theme.sndtrk"); // or the folder of an unpacked pack
 var output = new SoundtrackOutput(stems.Render);
 stems.SetState(GameState.Combat); // on the next bar
 ```
@@ -88,7 +90,7 @@ Add the `artifacts` folder as a NuGet source, then reference `SHVLCHCK.Soundtrac
 
 ## Keyboard and accessibility
 
-Every control is reachable with Tab and the arrow keys. F5 plays, F6 stops, F1 to F3 switch game state, and Ctrl+S, Ctrl+Z and Ctrl+Y save, undo and redo. **View and help** sets text size (100% to 200%) and high contrast. Screen readers are not supported: the UI library draws its own controls and exposes nothing to them.
+Every control is reachable with Tab and the arrow keys. F5 plays, F6 stops, F1 to F3 switch game state, and Ctrl+S, Ctrl+Z and Ctrl+Y save, undo and redo. The Options button (gear, upper right) sets tooltips and the folders for projects, exported audio, game packs and MIDI files. Screen readers are not supported: the UI library draws its own controls and exposes nothing to them.
 
 ## Platforms
 

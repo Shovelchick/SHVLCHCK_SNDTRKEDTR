@@ -60,7 +60,7 @@ existing mix, save a separate project before switching.
 
 ## Generate and audition a seed
 
-1. Under **Song**, enter a whole number between 0 and 2,147,483,647.
+1. On **SONG**, enter a whole number between 0 and 2,147,483,647.
 2. Click **Generate seed**, or press Enter in the seed field. The plus/minus buttons change
    the candidate number only; generate to apply it.
 3. Alternatively, click **Random**. It chooses a number in 0–999,999 and immediately composes.
@@ -97,7 +97,7 @@ can have different section lengths.
 
 ## Shape the mood
 
-In **Mood and remix**, sliders range from -1 to +1. Zero is neutral. Changes apply on
+On **MOOD/REMIX**, sliders range from -1 to +1. Zero is neutral. Changes apply on
 release and are used to arrange the stored song non-destructively.
 
 | Slider | Negative | Positive |
@@ -125,10 +125,10 @@ tempo to check combined transformations. Runtime tempo updates are clamped to 40
 ## Create a variation without losing a motif
 
 1. Save a copy of the project.
-2. On **Mood and remix**, check **Melody** under **Keep these parts**.
+2. On **MOOD/REMIX**, check **Melody** under **Keep these parts**.
 3. Optionally check another role, such as Bass.
-4. On **Notes**, select a section and click the header of any bar to protect it.
-5. Return to **Mood and remix** and click **Vary the rest**.
+4. On **NOTES**, select a section and click the header of any bar to protect it.
+5. Return to **MOOD/REMIX** and click **Vary the rest**.
 6. Listen, then use undo if the result is not preferable.
 
 Variation preserves the underlying harmonic framework and tempo while rewriting unlocked
@@ -140,7 +140,7 @@ the exact result with ordinary Generate seed.
 
 ## Edit the notes
 
-1. Open **Notes**.
+1. Open **NOTES**.
 2. Select Intro, A, B or Outro, then a role: Drums, Bass, Harmony, Melody, Percussion.
 3. The note grid has time increasing left to right and pitch increasing bottom to top.
    Strong vertical lines divide bars; smaller lines divide beats.

@@ -32,15 +32,40 @@ internal sealed class EditorModel
     {
         ProjectFolder = projectFolder;
         _autosave = Path.Combine(autosaveFolder, "autosave" + ProjectFile.Extension);
+        MoveOldAutosave(Path.Combine(autosaveFolder, "autosave" + ProjectFile.LegacyExtension));
         _applied = _saved = _autosaved = _history.Present;
         _appliedArrangement = Arranged;
         CanRecover = File.Exists(_autosave);
+    }
+
+    // Unsaved work kept by an earlier version has the old extension. Rename it so that it can still be recovered.
+    private void MoveOldAutosave(string old)
+    {
+        try
+        {
+            if (File.Exists(old) && !File.Exists(_autosave)) File.Move(old, _autosave);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The old file stays; the work in it is not offered for recovery.
+        }
     }
 
     public SoundtrackPlayer Player { get; } = new();
 
     /// <summary>Where projects and exports go. Changing it affects the next save, load or export.</summary>
     public string ProjectFolder { get; set; }
+
+    private string? _wavFolder, _packFolder, _midiFolder;
+
+    /// <summary>Where exported audio goes. The project folder, unless set.</summary>
+    public string WavFolder { get => _wavFolder ?? ProjectFolder; set => _wavFolder = value; }
+
+    /// <summary>Where game packs go. The project folder, unless set.</summary>
+    public string PackFolder { get => _packFolder ?? ProjectFolder; set => _packFolder = value; }
+
+    /// <summary>Where exported MIDI files go. The project folder, unless set.</summary>
+    public string MidiFolder { get => _midiFolder ?? ProjectFolder; set => _midiFolder = value; }
 
     public Project Project => _history.Present;
 
@@ -98,6 +123,13 @@ internal sealed class EditorModel
             Remix = preset.Remix,
             SoundFont = Project.SoundFont,
         }, "template");
+
+    /// <summary>Sets the project's name, description, author, version, website, notes and notices.</summary>
+    public void SetDetails(string name, string description, string author, string version, string notes, string notices, string website) =>
+        Change(Project with
+        {
+            Name = name, Description = description, Author = author, Version = version, Notes = notes, Notices = notices, Website = website,
+        }, "details", merge: true);
 
     public void SetMix(Mix mix) => Change(Project with { Mix = mix }, "mixer", merge: true);
 
@@ -227,7 +259,8 @@ internal sealed class EditorModel
 
     public IReadOnlyList<string> ProjectNames() => Directory.Exists(ProjectFolder)
         ? [.. Directory.EnumerateFiles(ProjectFolder, "*" + ProjectFile.Extension)
-            .Select(f => Path.GetFileNameWithoutExtension(f)).Order()]
+            .Concat(Directory.EnumerateFiles(ProjectFolder, "*" + ProjectFile.LegacyExtension))
+            .Select(f => Path.GetFileNameWithoutExtension(f)).Distinct().Order()]
         : [];
 
     /// <summary>Saves the project in the projects folder under this name.</summary>
@@ -237,7 +270,7 @@ internal sealed class EditorModel
     public void SaveTo(string path) => Try("Save", () => Write(path));
 
     /// <summary>Opens a project from the projects folder by name.</summary>
-    public void Open(string name) => Try("Open", () => Read(PathOf(name)));
+    public void Open(string name) => Try("Open", () => Read(ExistingPathOf(name)));
 
     /// <summary>Opens a project from a file the user chose.</summary>
     public void OpenFrom(string path) => Try("Open", () => Read(path));
@@ -320,37 +353,45 @@ internal sealed class EditorModel
         var name = $"{Project.Song.Genre}-{Project.Song.Seed}-{Project.Style}-{_requested.Name}"
             .ToLowerInvariant().Replace(' ', '-');
         var files = WavExporter.Export(
-            Arranged.Song, _requested, ProjectFolder, name, PlayingTempo, Project.Octave, CurrentSound());
-        Message = $"Saved {Path.GetFileName(files.FullPath)} and {Path.GetFileName(files.LoopPath)} in {ProjectFolder}";
+            Arranged.Song, _requested, WavFolder, name, PlayingTempo, Project.Octave, CurrentSound());
+        Message = $"Saved {Path.GetFileName(files.FullPath)} and {Path.GetFileName(files.LoopPath)} in {WavFolder}";
     });
 
-    /// <summary>Everything a game needs from this theme, in a folder of its own.</summary>
+    // A pack is a file named after the project, or after the fallback when the project has no name.
+    private static string PackPath(string folder, string projectName, string fallback)
+    {
+        var name = string.Concat((projectName.Trim().Length > 0 ? projectName.Trim() : fallback)
+            .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c));
+        return Path.Combine(folder, name + PackManifest.ArchiveExtension);
+    }
+
+    /// <summary>Everything a game needs from this theme, compressed into one file named after the project.</summary>
     public void ExportPack()
     {
         var (song, tempo, octave, sound) = (Arranged.Song, PlayingTempo, Project.Octave, CurrentSound());
-        var (format, folder) = (Format, Path.Combine(ProjectFolder, $"pack-{ThemeName}"));
+        var (format, file) = (Format, PackPath(PackFolder, Project.Name, ThemeName));
         Start("Export pack", () =>
         {
-            GamePack.Export(song, folder, format, tempo, octave, sound);
-            return $"Saved the game pack in {folder}";
+            GamePack.ExportArchive(song, file, format, tempo, octave, sound);
+            return $"Saved the game pack {file}";
         });
     }
 
     /// <summary>A game pack for every saved project.</summary>
     public void ExportAllPacks()
     {
-        var (names, format, folder) = (ProjectNames(), Format, ProjectFolder);
+        var (names, format, folder, packs) = (ProjectNames(), Format, ProjectFolder, PackFolder);
         Start("Batch export", () =>
         {
             var failed = new List<string>();
             foreach (var name in names)
                 try
                 {
-                    var project = ProjectFile.Load(Path.Combine(folder, name + ProjectFile.Extension));
+                    var project = ProjectFile.Load(ExistingPath(folder, name));
                     var arranged = Arranger.Arrange(project.Song, project.Mood, project.Remix);
                     var bank = project.SoundFont is { } path ? SoundBank.Load(path) : null;
                     var sound = new Sound(Catalog.FindStyle(project.Style), project.Mix, bank, arranged.Cutoff);
-                    GamePack.Export(arranged.Song, Path.Combine(folder, $"pack-{name}"), format,
+                    GamePack.ExportArchive(arranged.Song, PackPath(packs, project.Name, name), format,
                         project.Tempo * arranged.TempoScale, project.Octave, sound);
                 }
                 // One bad project should not stop the rest.
@@ -358,15 +399,15 @@ internal sealed class EditorModel
                 {
                     failed.Add($"{name} ({e.Message})");
                 }
-            var done = $"Exported {names.Count - failed.Count} of {names.Count} projects into {folder}";
+            var done = $"Exported {names.Count - failed.Count} of {names.Count} projects into {packs}";
             return failed.Count == 0 ? done : $"{done}. Failed: {string.Join(", ", failed)}";
         });
     }
 
     public void ExportMidi() => Try("Export MIDI", () =>
     {
-        Directory.CreateDirectory(ProjectFolder);
-        var path = Path.Combine(ProjectFolder, ThemeName + ".mid");
+        Directory.CreateDirectory(MidiFolder);
+        var path = Path.Combine(MidiFolder, ThemeName + ".mid");
         MidiFiles.Write(path, Arranged.Song, PlayingTempo);
         Message = $"Saved {path}";
     });
@@ -435,6 +476,20 @@ internal sealed class EditorModel
     private static bool SameFrame(Song a, Song b) =>
         a.Genre == b.Genre && a.Tonic == b.Tonic && a.Mode == b.Mode
         && a.A.Chords.SequenceEqual(b.A.Chords) && a.B.Chords.SequenceEqual(b.B.Chords);
+
+    // The file of a saved project: the new extension, or the old one for a project saved by an earlier version.
+    private static string ExistingPath(string folder, string name)
+    {
+        var path = Path.Combine(folder, name + ProjectFile.Extension);
+        var old = Path.Combine(folder, name + ProjectFile.LegacyExtension);
+        return !File.Exists(path) && File.Exists(old) ? old : path;
+    }
+
+    private string ExistingPathOf(string name)
+    {
+        PathOf(name);
+        return ExistingPath(ProjectFolder, name);
+    }
 
     private string PathOf(string name)
     {

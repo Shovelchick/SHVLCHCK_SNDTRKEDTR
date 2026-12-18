@@ -17,7 +17,7 @@ project to audio is not required to use the live player.
 
 The engine's libraries target `net10.0;net11.0`. Add the correct MonoGame package for
 your target platform alongside the adapter. The editor is not required by a game.
-The current repository packages are version 0.2.2 and are not published according to
+The current repository packages are version 0.2.3 and are not published according to
 the project README.
 
 Build the packages from the engine repository root:
@@ -32,7 +32,7 @@ For a separate non-centrally-managed game project, add a reference such as:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SHVLCHCK.Soundtrack.MonoGame" Version="0.2.2" />
+  <PackageReference Include="SHVLCHCK.Soundtrack.MonoGame" Version="0.2.3" />
 </ItemGroup>
 ```
 
@@ -183,7 +183,7 @@ _music.Play(
     sound: sound);
 ```
 
-Here `projectPath` is an existing `.shvlproj` file path provided by your game.
+Here `projectPath` is an existing `.SHVLCHCK_SNDTRK_project` file path (or an older `.shvlproj`) provided by your game.
 Handle missing/corrupt files and bank loading errors, and choose an appropriate fallback
 theme if needed. For a shipped Chiptune or Electronic project, no bank is needed.
 
@@ -255,7 +255,7 @@ through its optional `states` argument.
 
 ## Play pre-rendered stems
 
-Export a WAV game pack first and keep the entire directory structure intact. Use the
+Export a WAV game pack first. Pass the `.sndtrk` file to `StemPlayer.Load`, or an unpacked
 pack folder (the directory containing `manifest.json`), not the manifest file itself.
 
 ```csharp
@@ -263,7 +263,7 @@ private StemPlayer? _stems;
 private SoundtrackOutput? _stemOutput;
 
 // In LoadContent (or when replacing a soundtrack):
-_stems = StemPlayer.Load(packFolder);
+_stems = StemPlayer.Load("sndtrk/adventure-1-chiptune.sndtrk"); // or a pack folder
 _stemOutput = new SoundtrackOutput(_stems.Render);
 
 // When game state changes:

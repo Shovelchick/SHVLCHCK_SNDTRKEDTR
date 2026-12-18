@@ -28,11 +28,11 @@ public sealed class StemPlayer
     private volatile Change? _pending;
     private int _position;
 
-    private StemPlayer(PackManifest manifest, string folder, GameState state)
+    private StemPlayer(PackManifest manifest, string pack, GameState state)
     {
         foreach (var (name, file) in manifest.Stems)
             if (Enum.TryParse<Role>(name, out var role))
-                _stems[(int)role] = ReadWav(Path.Combine(folder, file));
+                _stems[(int)role] = ReadWav(PackManifest.ReadFile(pack, file), file);
 
         var lengths = _stems.OfType<short[]>().Select(s => s.Length / 2).ToList();
         if (lengths.Count == 0) throw new InvalidDataException("The pack has no stems.");
@@ -50,14 +50,16 @@ public sealed class StemPlayer
     }
 
     /// <summary>Reads a pack into memory.</summary>
+    /// <param name="pack">The pack folder, or a <c>.sndtrk</c> file.</param>
+    /// <param name="initialState">The state to start in, or null for exploration.</param>
     /// <exception cref="InvalidDataException">The pack cannot be played from stems.</exception>
-    public static StemPlayer Load(string folder, GameState? initialState = null)
+    public static StemPlayer Load(string pack, GameState? initialState = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
-        var manifest = PackManifest.Load(folder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pack);
+        var manifest = PackManifest.Load(pack);
         if (manifest.SampleRate != SongRenderer.SampleRate)
             throw new InvalidDataException($"Stems must be {SongRenderer.SampleRate} Hz.");
-        return new StemPlayer(manifest, folder, initialState ?? GameState.Exploration);
+        return new StemPlayer(manifest, pack, initialState ?? GameState.Exploration);
     }
 
     /// <summary>The state in effect, which a requested change replaces once it takes hold.</summary>
@@ -112,9 +114,8 @@ public sealed class StemPlayer
     }
 
     // Reads the 16 bit stereo WAV files the exporter writes.
-    private static short[] ReadWav(string path)
+    private static short[] ReadWav(byte[] bytes, string name)
     {
-        var bytes = File.ReadAllBytes(path);
         ReadOnlySpan<byte> file = bytes;
         if (file.Length >= 12 && file[..4].SequenceEqual("RIFF"u8) && file[8..12].SequenceEqual("WAVE"u8))
         {
@@ -139,6 +140,6 @@ public sealed class StemPlayer
                 at += 8 + size + (size & 1);
             }
         }
-        throw new InvalidDataException($"{Path.GetFileName(path)} is not a 16 bit stereo WAV file.");
+        throw new InvalidDataException($"{Path.GetFileName(name)} is not a 16 bit stereo WAV file.");
     }
 }
