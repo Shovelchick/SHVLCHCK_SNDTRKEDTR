@@ -72,7 +72,7 @@ determine whether a role is audible.
 
 ### Change states in the editor
 
-1. Open **SONG** and play the theme.
+1. Open **ADAPT** and play the theme (the Play icon is at the left of the bottom strip).
 2. Click **Combat**. A pending-state message indicates the next bar transition.
 3. Wait until the change has happened and compare the layer meters.
 4. Drag **Intensity** from 1 toward 0. Observe the layers fade as thresholds are crossed.
@@ -85,7 +85,7 @@ settings, not the transient intensity slider.
 
 ### Game simulator exercise
 
-The simulator is in the right side of the SONG tab.
+The simulator is in the right side of the ADAPT tab.
 
 | Health | Enemies nearby | Requested state |
 | --- | --- | --- |
@@ -114,6 +114,7 @@ briefly). There is no pause/resume button in this editor.
 
 Stingers are short event cues built from the live theme's key, chord, tempo and sound.
 The runtime schedules them at the next beat by default and dips the underlying music.
+In the editor the stinger buttons are on the **ADAPT** tab, under Game state.
 
 | Button | Runtime enum | Suggested use |
 | --- | --- | --- |

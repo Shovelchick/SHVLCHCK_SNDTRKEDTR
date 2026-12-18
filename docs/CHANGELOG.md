@@ -4,6 +4,14 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.3.0 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.3.0.md) for more details.
+
+- Tabs reorganized: PROJECT, SONG, SOUND/MIXER, MOOD/REMIX, ADAPT, EDIT and FILES. SOUND is merged into SOUND/MIXER; game states, stingers and the simulator moved to the new ADAPT tab; NOTES is now EDIT; the waveform moved to FILES.
+- Play, stop and end buttons are in the bottom strip on every tab. On PROJECT the strip shows what has just been saved or loaded instead of the seed.
+- FILES is two columns, shows where each export goes and has Open folder buttons. Help explains the tab you are on. Headings match the PROJECT tab.
+
 ## 0.2.3 (2026-12-18)
 
 > Please see the [release notes](rn/rn0.2.3.md) for more details.

@@ -1,6 +1,6 @@
 # SHVLCHCK Soundtrack Editor manual
 
-**Version:** 0.2.3 · **Product:** SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR) · **Updated 18 December 2026**
+**Version:** 0.3.0 · **Product:** SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR) · **Updated 18 December 2026**
 
 This manual covers the desktop soundtrack editor, music production workflow, adaptive audio
 runtime, and integration into a MonoGame game. It describes the implementation at the source
@@ -17,7 +17,7 @@ required for the editor; the integration guide assumes familiarity with C# and M
 | [4. Projects and exports](04-projects-and-exports.md) | Save, recovery, file formats, packs, batch export, MIDI, loops, ownership |
 | [5. Game integration](05-game-integration.md) | Packages, sample game, runtime lifecycle, API, project playback, stems, custom state |
 | [6. Reference and troubleshooting](06-reference.md) | Settings, shortcuts, diagnostics, architecture, limitations, verification |
-| [Screenshot guide](screenshots.md) | Capture the five actual editor tabs and verify them before adding images |
+| [Screenshot guide](screenshots.md) | Capture the actual editor tabs and verify them before adding images |
 
 ## Which workflow should I use?
 

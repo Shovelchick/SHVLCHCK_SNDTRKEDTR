@@ -2,13 +2,11 @@
 
 ## General
 
-- Rename to "SHVLCHCK Soundtrack Editor"
-- Application icon
-- The main UI should not exceed 1080. Ultrawide screen will center that with black bars, for now.
 - The manifest file has "\u" characters. Check other files, and for other characters
 - Export as other formats?
 - Add section to README and manual about projects that were referenced
 
+- put what belongs in config files
 
 ## Tab bar
 
@@ -48,7 +46,6 @@ Add the following:
 ## Questions
 
 - Why is `adventure-1-chiptune-exploration-loop.wav` smaller than `adventure-1-chiptune-exploration.wav
-- What format is `.shvlproj`?
 - Why only export as WAV?
 - Why are seeds named "Seed 21: C# Mixolydian", etc.?
 - When the "Sound and Mixer" tab is clicked, the "Pan" control shrinks. Why?

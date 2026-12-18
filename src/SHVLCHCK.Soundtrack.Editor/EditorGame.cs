@@ -118,9 +118,9 @@ internal sealed partial class EditorGame : Xna.Game
     private Page? _wantedPage;
 
     // The tabs along the top.
-    private enum Page { Project, Sound, Song, Mixer, Mood, Notes, Files }
+    private enum Page { Project, Song, Mixer, Mood, Adapt, Edit, Files }
 
-    private static readonly Page[] TourPages = [Page.Song, Page.Mixer, Page.Mood, Page.Notes, Page.Files];
+    private static readonly Page[] TourPages = [Page.Song, Page.Mixer, Page.Mood, Page.Adapt, Page.Edit, Page.Files];
     private Waveform? _waveform;
     private readonly List<Xna.Color[]> _captures = [];
     private float _health = 1;
@@ -290,7 +290,7 @@ internal sealed partial class EditorGame : Xna.Game
         // The editor is never wider than MaxWidth. A wider window shows black bars on either side of it.
         var shown = Math.Min(width, MaxWidth);
         var left = (width - shown) / 2;
-        var strip = StripHeight(messages, shown);
+        var strip = StripHeight(messages, shown, _page == Page.Project);
         ImGui.SetNextWindowPos(new Vector2(left, 0));
         ImGui.SetNextWindowSize(new Vector2(shown, height - strip));
         // Scroll bars appear when a large text size does not fit the window.
@@ -308,29 +308,17 @@ internal sealed partial class EditorGame : Xna.Game
         if (ImGui.BeginTabBar("tabs"))
         {
             // PROJECT is pinned to the left, and the last three tabs are pinned to the right.
-            if (Tab(Page.Project, "The project's name, saving, loading, undo and redo.", ImGuiTabItemFlags.Leading))
+            if (Tab(Page.Project, "The project's name, author and notices, and saving and loading.", ImGuiTabItemFlags.Leading))
             {
                 ProjectBar();
                 ImGui.EndTabItem();
             }
-            if (Tab(Page.Sound, "The template, genre and style the music is made with."))
+            if (Tab(Page.Song, "Generate a song from a seed, set its tempo and move between its sections."))
             {
-                SoundBar();
+                SongPanel(status);
                 ImGui.EndTabItem();
             }
-            if (Tab(Page.Song, "Generate a song, play it and switch game states."))
-            {
-                if (ImGui.BeginTable("columns", 2, ImGuiTableFlags.SizingStretchSame))
-                {
-                    ImGui.TableNextColumn();
-                    SongPanel(status);
-                    ImGui.TableNextColumn();
-                    StatePanel(status);
-                    ImGui.EndTable();
-                }
-                ImGui.EndTabItem();
-            }
-            if (Tab(Page.Mixer, "Volume, pan, reverb and echo for each part, and the SoundFont."))
+            if (Tab(Page.Mixer, "The template, genre and style, then volume, pan, reverb and echo for each part, and the SoundFont."))
             {
                 MixerPanel();
                 ImGui.EndTabItem();
@@ -340,14 +328,26 @@ internal sealed partial class EditorGame : Xna.Game
                 ShapePanel();
                 ImGui.EndTabItem();
             }
-            if (Tab(Page.Notes, "See and edit the notes, and draw the waveform."))
+            if (Tab(Page.Adapt, "Switch game states, play stingers and try the music against a pretend game."))
+            {
+                if (ImGui.BeginTable("columns", 2, ImGuiTableFlags.SizingStretchSame))
+                {
+                    ImGui.TableNextColumn();
+                    StatePanel(status);
+                    ImGui.TableNextColumn();
+                    SimulatorPanel(status);
+                    ImGui.EndTable();
+                }
+                ImGui.EndTabItem();
+            }
+            if (Tab(Page.Edit, "See and edit the notes of each part."))
             {
                 NotesPanel(status);
                 ImGui.EndTabItem();
             }
-            if (Tab(Page.Files, "Export audio, game packs and MIDI, or import MIDI."))
+            if (Tab(Page.Files, "Draw the waveform, export audio, game packs and MIDI, or import MIDI."))
             {
-                FilesPanel();
+                FilesPanel(status);
                 ImGui.EndTabItem();
             }
             ImGui.EndTabBar();
@@ -375,23 +375,25 @@ internal sealed partial class EditorGame : Xna.Game
         return messages;
     }
 
-    private static float StripHeight(List<string> messages, int width)
+    private static float StripHeight(List<string> messages, int width, bool project)
     {
         var style = ImGui.GetStyle();
         var wrap = width - style.WindowPadding.X * 2;
         PushStripFont();
-        // On the PROJECT tab the strip has no status line: it keeps one line free, and tells the user what happened.
+        // The first row holds the play and stop buttons. On the PROJECT tab it also holds the message.
+        var row = ImGui.GetFrameHeight();
         var texts = messages.Sum(message => ImGui.CalcTextSize(message, false, wrap).Y)
             + style.ItemSpacing.Y * Math.Max(0, messages.Count - 1);
-        var height = _page == Page.Project
-            ? StripPadding * 2 + Math.Max(ImGui.GetTextLineHeight(), texts)
-            : StripPadding * 2 + ImGui.GetTextLineHeight()
+        var height = project
+            ? StripPadding * 2 + Math.Max(row, texts)
+            : StripPadding * 2 + row
             + messages.Sum(message => style.ItemSpacing.Y + ImGui.CalcTextSize(message, false, wrap).Y);
         ImGui.PopFont();
         return MathF.Ceiling(height);
     }
 
-    // A strip fixed to the bottom of the window, with the status and any messages in the middle of it.
+    // A strip fixed to the bottom of the window. The play and stop buttons are at the left of every tab, with the
+    // status in the middle. On the PROJECT tab the middle tells the user what has just been saved or loaded.
     private void BottomStrip(PlayerStatus status, List<string> messages, Vector2 position, Vector2 size)
     {
         var padding = new Vector2(ImGui.GetStyle().WindowPadding.X, 0);
@@ -406,16 +408,46 @@ internal sealed partial class EditorGame : Xna.Game
             position + new Vector2(size.X - padding.X, 0.5f), ImGui.GetColorU32(ImGuiCol.Separator));
 
         PushStripFont();
-        ImGui.SetCursorPosY(StripPadding);
-        if (_page != Page.Project) StatusLine(status);
+        var row = ImGui.GetFrameHeight();
+        var gap = ImGui.GetStyle().ItemSpacing;
+        var project = _page == Page.Project;
+        ImGui.SetCursorPos(new Vector2(padding.X, StripPadding));
+        TransportButtons(status);
+        var textTop = StripPadding + (row - ImGui.GetTextLineHeight()) / 2;
+        var buttonsRight = padding.X + row * 3 + gap.X * 2 + gap.X;
+        if (!project)
+        {
+            ImGui.SetCursorPosY(textTop);
+            StatusLine(status);
+        }
+        var first = true;
         foreach (var message in messages)
         {
+            ImGui.SetCursorPosY(first && project ? textTop : first ? StripPadding + row + gap.Y : ImGui.GetCursorPosY());
+            first = false;
             var width = ImGui.CalcTextSize(message).X;
-            ImGui.SetCursorPosX(Math.Max(padding.X, (size.X - width) / 2));
+            ImGui.SetCursorPosX(Math.Max(project ? buttonsRight : padding.X, (size.X - width) / 2));
             ImGui.TextWrapped(message);
         }
         ImGui.PopFont();
         ImGui.End();
+    }
+
+    // Play, stop and finish, which are always in reach.
+    private void TransportButtons(PlayerStatus status)
+    {
+        ImGui.BeginDisabled(status.Playing);
+        if (TransportButton("Play", Transport.Play)) _model.Play();
+        Tip(status.Playing ? "The song is already playing. F5 plays it again from the start." : "Play the song from the start. Shortcut: F5.");
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.BeginDisabled(!status.Playing);
+        if (TransportButton("Stop", Transport.Stop)) _model.Player.Stop();
+        Tip(status.Playing ? "Stop the music at once. Shortcut: F6." : "Nothing is playing.");
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        if (TransportButton("End", Transport.End)) _model.Player.End();
+        Tip("Finish the phrase, then play the outro and stop.");
     }
 
     // The song's seed, then whether the music is playing and where, centered across the window.
@@ -585,9 +617,25 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.EndPopup();
     }
 
-    private static void HelpPanel()
+    // What each tab is for, shown at the top of the help.
+    private static string TabHelp(Page page) => page switch
+    {
+        Page.Project => "Name the project and say who made it, then save it or open another. The notices say what you may do with the music.",
+        Page.Song => "Compose a song from a seed number. The same seed in the same genre always gives the same song. Set the tempo and octave, and move between the sections.",
+        Page.Mixer => "Pick a template, genre and style to start from. Then balance each part, add reverb and echo, and load a SoundFont for the Realistic style.",
+        Page.Mood => "Move the mood sliders, turn on a remix, or keep some parts and write new versions of the rest.",
+        Page.Adapt => "Try what a game would do: change the game state, play stingers, and watch the layers fade in and out.",
+        Page.Edit => "Click in the piano roll to add or remove notes, and click a bar number to keep that bar when you make new variations.",
+        _ => "Draw the waveform, then export audio, a game pack for your game, or MIDI. Each export goes in its own folder.",
+    };
+
+    private void HelpPanel()
     {
         if (!BeginPanel("Help")) return;
+        ImGui.SeparatorText($"This tab: {Caps(_page)}");
+        ImGui.PushTextWrapPos(ImGui.GetFontSize() * 32);
+        ImGui.TextUnformatted(TabHelp(_page));
+        ImGui.PopTextWrapPos();
         ImGui.SeparatorText("Keyboard");
         foreach (var line in (string[])
         [
@@ -765,6 +813,16 @@ internal sealed partial class EditorGame : Xna.Game
             ImGui.TextWrapped("Realistic needs a SoundFont (.sf2). Load one on the SOUND/MIXER tab; until then a simple synth plays.");
     }
 
+    // A heading in capitals, centered over the column it is in, like the headings on the PROJECT tab.
+    private static void Section(string text)
+    {
+        text = text.ToUpperInvariant();
+        ImGui.Spacing();
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0, (ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(text).X) / 2));
+        ImGui.Text(text);
+        ImGui.Spacing();
+    }
+
     // Text that sits to the left of the control after it.
     private static void Label(string text)
     {
@@ -846,6 +904,9 @@ internal sealed partial class EditorGame : Xna.Game
     {
         var mix = _model.Project.Mix;
         var sampled = Catalog.FindStyle(_model.Project.Style).Sampled && _model.Project.SoundFont is not null;
+        Section("Starting point");
+        SoundBar();
+        Section("Parts");
         if (ImGui.BeginTable("mixer", 7, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg))
         {
             foreach (var heading in (string[])["Part", "Volume", "Pan", "Reverb", "Echo"])
@@ -883,7 +944,7 @@ internal sealed partial class EditorGame : Xna.Game
         }
 
         mix = _model.Project.Mix;
-        ImGui.SeparatorText("Shared effects");
+        Section("Shared effects");
         float room = mix.RoomSize, beats = mix.EchoBeats, feedback = mix.EchoFeedback;
         ImGui.SetNextItemWidth(320);
         if (ImGui.SliderFloat("Reverb room size", ref room, 0, 1, "%.2f")) _model.SetMix(mix with { RoomSize = room });
@@ -897,7 +958,7 @@ internal sealed partial class EditorGame : Xna.Game
         Tip("How many times an echo repeats before it fades.");
         ImGui.EndDisabled();
 
-        ImGui.SeparatorText("SoundFont for the Realistic style");
+        Section("SoundFont for the Realistic style");
         ImGui.SetNextItemWidth(640);
         ImGui.InputText("##soundfont", ref _soundFont, 500);
         Tip("The full path of a .sf2 SoundFont file.");
@@ -1221,7 +1282,7 @@ internal sealed partial class EditorGame : Xna.Game
 
     private unsafe void SongPanel(PlayerStatus status)
     {
-        ImGui.SeparatorText("Song");
+        Section("Song");
         if (ImGui.Button("Generate seed")) _model.Generate((ulong)_seed);
         Tip("Compose a song from the number in the box.");
         ImGui.SameLine();
@@ -1246,28 +1307,16 @@ internal sealed partial class EditorGame : Xna.Game
         Tip("Pick a seed at random and compose from it.");
 
         ImGui.Spacing();
-        ImGui.BeginDisabled(status.Playing);
-        if (TransportButton("Play", Transport.Play)) _model.Play();
-        Tip(status.Playing ? "The song is already playing. F5 plays it again from the start." : "Play the song from the start. Shortcut: F5.");
-        ImGui.EndDisabled();
-        ImGui.SameLine();
-        ImGui.BeginDisabled(!status.Playing);
-        if (TransportButton("Stop", Transport.Stop)) _model.Player.Stop();
-        Tip(status.Playing ? "Stop the music at once. Shortcut: F6." : "Nothing is playing.");
-        ImGui.EndDisabled();
-        ImGui.SameLine();
-        if (TransportButton("End", Transport.End)) _model.Player.End();
-        Tip("Finish the phrase, then play the outro and stop.");
-
-        ImGui.Spacing();
         var tempo = _model.Project.Tempo;
+        ImGui.SetNextItemWidth(420);
         if (ImGui.SliderInt("Tempo", ref tempo, 60, 200, "%d BPM")) _model.SetTempo(tempo);
         Tip("How fast the song plays, in beats per minute.");
         var octave = _model.Project.Octave;
+        ImGui.SetNextItemWidth(420);
         if (ImGui.SliderInt("Octave", ref octave, -2, 2)) _model.SetOctave(octave);
         Tip("Move the whole song up or down by octaves.");
 
-        ImGui.SeparatorText("Sections");
+        Section("Sections");
         foreach (var section in (SectionKind[])[SectionKind.A, SectionKind.B])
         {
             var current = status.Playing && status.Section == section;
@@ -1279,8 +1328,36 @@ internal sealed partial class EditorGame : Xna.Game
         }
         ImGui.NewLine();
         ImGui.Text(status.PendingSection is { } next ? $"{next} starts with the next phrase" : " ");
+    }
 
-        ImGui.SeparatorText("Stingers");
+    private void StatePanel(PlayerStatus status)
+    {
+        Section("Game state");
+        // A change of state happens at the next bar line, so the bar now playing is the last one before it.
+        var next = status.Playing && status.PendingState != status.State ? status.PendingState : null;
+        var barPlayed = (float)(status.Position % Music.TicksPerBar / Music.TicksPerBar);
+        foreach (var state in States)
+        {
+            var current = state.Name == status.State;
+            var label = char.ToUpperInvariant(state.Name[0]) + state.Name[1..];
+            var coming = state.Name == next;
+            var amount = coming ? barPlayed : current ? 1 : 0;
+            if (ProgressButton(label, state.Name, new Vector2(150, 40), amount, fromRight: coming, bold: current))
+                _model.SetState(state);
+            Tip($"Change the music to {state.Name} on the next bar. Shortcut: F{Array.IndexOf(States, state) + 1}.");
+            if (state == GameState.Combat)
+                _combatButton = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
+            ImGui.SameLine();
+        }
+        ImGui.NewLine();
+        ImGui.Text(status.PendingState is { } pending ? $"Changing to {pending} on the next bar" : " ");
+
+        var intensity = status.Intensity;
+        ImGui.SetNextItemWidth(300);
+        if (ImGui.SliderFloat("Intensity", ref intensity, 0, 1, "%.2f")) _model.Player.SetIntensity(intensity);
+        Tip("How many layers play. A change of state sets it again.");
+
+        Section("Stingers");
         StingerButton(StingerKind.Victory, "Victory", status);
         Tip("Play a short winning fanfare over the music.");
         ImGui.SameLine();
@@ -1304,39 +1381,12 @@ internal sealed partial class EditorGame : Xna.Game
             StingerButton(kind, label, status);
             Tip(tip);
         }
-
-        ImGui.Spacing();
-        if (ImGui.Button("Export WAV")) _model.Export();
-        Tip("Save the current game state's mix as a WAV file, with a version that loops.");
     }
 
-    private void StatePanel(PlayerStatus status)
+    private void SimulatorPanel(PlayerStatus status)
     {
-        ImGui.SeparatorText("Game state");
-        // A change of state happens at the next bar line, so the bar now playing is the last one before it.
-        var next = status.Playing && status.PendingState != status.State ? status.PendingState : null;
-        var barPlayed = (float)(status.Position % Music.TicksPerBar / Music.TicksPerBar);
-        foreach (var state in States)
-        {
-            var current = state.Name == status.State;
-            var label = char.ToUpperInvariant(state.Name[0]) + state.Name[1..];
-            var coming = state.Name == next;
-            var amount = coming ? barPlayed : current ? 1 : 0;
-            if (ProgressButton(label, state.Name, new Vector2(150, 40), amount, fromRight: coming, bold: current))
-                _model.SetState(state);
-            Tip($"Change the music to {state.Name} on the next bar. Shortcut: F{Array.IndexOf(States, state) + 1}.");
-            if (state == GameState.Combat)
-                _combatButton = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
-            ImGui.SameLine();
-        }
-        ImGui.NewLine();
-        ImGui.Text(status.PendingState is { } pending ? $"Changing to {pending} on the next bar" : " ");
-
-        var intensity = status.Intensity;
-        if (ImGui.SliderFloat("Intensity", ref intensity, 0, 1, "%.2f")) _model.Player.SetIntensity(intensity);
-        Tip("How many layers play. A change of state sets it again.");
-
-        ImGui.SeparatorText("Game simulator");
+        Section("Game simulator");
+        ImGui.SetNextItemWidth(300);
         var changed = ImGui.SliderFloat("Health", ref _health, 0, 1, "%.2f");
         Tip("The player's health. Below 0.30 the music switches to low health.");
         changed |= ImGui.Checkbox("Enemies nearby", ref _enemies);
@@ -1347,7 +1397,7 @@ internal sealed partial class EditorGame : Xna.Game
             if (wanted.Name != (status.PendingState ?? status.State)) _model.SetState(wanted);
         }
 
-        ImGui.SeparatorText("Layers");
+        Section("Layers");
         foreach (var role in Enum.GetValues<Role>())
         {
             ImGui.ProgressBar(status.LayerGains[(int)role], new Vector2(260, 0), "");
@@ -1362,13 +1412,18 @@ internal sealed partial class EditorGame : Xna.Game
     private void Tour(int width, int height)
     {
         const int First = 280, Each = 30;
-        if (_frame < First) return;
+        // The Combat button the run presses is on the ADAPT tab, so that is where it starts.
+        if (_frame < First)
+        {
+            _wantedPage = _frame is > 0 and < 5 ? Page.Adapt : null;
+            return;
+        }
         var (tab, frame) = Math.DivRem(_frame - First, Each);
         _wantedPage = frame is > 0 and < 4 ? TourPages[tab] : null;
-        if (tab == 3 && frame == 5) _waveform = _model.Waveform();
+        if (tab == 5 && frame == 5) _waveform = _model.Waveform();
         if (frame != Each - 1) return;
         _captures.Add(Capture(width, height));
-        if (tab == 4) FinishSmokeRun(width, height);
+        if (tab == TourPages.Length - 1) FinishSmokeRun(width, height);
     }
 
     private Xna.Color[] Capture(int width, int height)
@@ -1388,7 +1443,7 @@ internal sealed partial class EditorGame : Xna.Game
 
     private void FinishSmokeRun(int width, int height)
     {
-        string[] names = [".png", ".mixer.png", ".shape.png", ".notes.png", ".files.png"];
+        string[] names = [".png", ".mixer.png", ".shape.png", ".adapt.png", ".notes.png", ".files.png"];
         for (var i = 0; i < names.Length; i++)
             Save(_captures[i], Path.ChangeExtension(_smokeScreenshot!, names[i]), width, height);
         var status = _model.Player.Status;

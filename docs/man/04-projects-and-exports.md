@@ -76,9 +76,9 @@ future versions. Keep the original when migrating or diagnosing a damaged archiv
 
 ## Export a WAV mix
 
-1. Set the desired game state on **Song**, for example Exploration.
+1. Set the desired game state on **ADAPT**, for example Exploration.
 2. Confirm the composition, tempo, octave, style and mixer.
-3. Click **Export WAV** on the Song tab.
+3. Open **FILES** and click **Export WAV**. Under the button the editor shows the folder it saves to, with an **Open folder** button.
 4. Locate both files in the `soundtracks` folder (or the exported-audio folder set in Options).
 
 For example, Adventure seed 1 in Chiptune/Exploration generates:
@@ -216,7 +216,7 @@ audio effects are not baked into MIDI.
 2. On **Files**, click **Browse...** in the MIDI row or paste an absolute `.mid` path.
 3. Click **Import**. The composition is replaced, tempo is taken from the import,
    mood/remixes and locks are reset; current style, mix and octave remain.
-4. Open **Notes** and check each role. Adjust sound and save a new project.
+4. Open **EDIT** and check each role. Adjust sound and save a new project.
 
 Import treats music as 4/4 and uses the first tempo (or 120 BPM if omitted); it estimates
 key and chords. It uses named role tracks when recognizable, identifies channel 10

@@ -19,7 +19,8 @@
 
 Templates are starting points, not audio recordings. Selecting one replaces the current
 composition and its tempo, style, mix, mood, remix and locks, while preserving a loaded
-SoundFont path. Save important work first.
+SoundFont path. Save important work first. Choose a template at the top of the
+**SOUND/MIXER** tab, in **Starting point**, beside Genre and Style.
 
 | Template | Genre | Style | Seed | Extra shaping |
 | --- | --- | --- | ---: | --- |
@@ -127,7 +128,7 @@ tempo to check combined transformations. Runtime tempo updates are clamped to 40
 1. Save a copy of the project.
 2. On **MOOD/REMIX**, check **Melody** under **Keep these parts**.
 3. Optionally check another role, such as Bass.
-4. On **NOTES**, select a section and click the header of any bar to protect it.
+4. On **EDIT**, select a section and click the header of any bar to protect it.
 5. Return to **MOOD/REMIX** and click **Vary the rest**.
 6. Listen, then use undo if the result is not preferable.
 
@@ -140,7 +141,7 @@ the exact result with ordinary Generate seed.
 
 ## Edit the notes
 
-1. Open **NOTES**.
+1. Open **EDIT**.
 2. Select Intro, A, B or Outro, then a role: Drums, Bass, Harmony, Melody, Percussion.
 3. The note grid has time increasing left to right and pitch increasing bottom to top.
    Strong vertical lines divide bars; smaller lines divide beats.

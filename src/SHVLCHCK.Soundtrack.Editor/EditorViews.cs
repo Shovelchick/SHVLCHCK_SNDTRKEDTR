@@ -2,6 +2,7 @@
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
+using System.Diagnostics;
 using System.Numerics;
 using Hexa.NET.ImGui;
 using SHVLCHCK.Soundtrack.Core;
@@ -23,7 +24,7 @@ internal sealed partial class EditorGame
     private void ShapePanel()
     {
         var project = _model.Project;
-        ImGui.SeparatorText("Mood");
+        Section("Mood");
         if (!_moodHeld) _mood = project.Mood;
         float energy = _mood.Energy, tension = _mood.Tension, brightness = _mood.Brightness;
         var released = false;
@@ -47,7 +48,7 @@ internal sealed partial class EditorGame
         Tip("Put energy, tension and brightness back to the middle.");
         ImGui.Text($"Plays at {_model.PlayingTempo:0} BPM in {PitchNames[project.Song.Tonic]} {_model.Arranged.Song.Mode}");
 
-        ImGui.SeparatorText("Remix");
+        Section("Remix");
         foreach (var remix in (Remix[])[Remix.Simple, Remix.Complex, Remix.Slower, Remix.Sadder])
         {
             var on = project.Remix.HasFlag(remix);
@@ -63,7 +64,7 @@ internal sealed partial class EditorGame
         }
         ImGui.NewLine();
 
-        ImGui.SeparatorText("New variation");
+        Section("New variation");
         ImGui.Text("Keep these parts:");
         foreach (var role in Enum.GetValues<Role>())
         {
@@ -74,7 +75,7 @@ internal sealed partial class EditorGame
         }
         if (ImGui.Button("Vary the rest")) _model.Vary((ulong)Random.Shared.Next(1_000_000));
         Tip("Write new versions of the parts that are not kept.");
-        ImGui.TextDisabled("Key, tempo and chords stay. Bars can be locked on the Notes tab.");
+        ImGui.TextDisabled("Key, tempo and chords stay. Bars can be locked on the EDIT tab.");
     }
 
     private void NotesPanel(PlayerStatus status)
@@ -105,7 +106,6 @@ internal sealed partial class EditorGame
         }
 
         PianoRoll(status);
-        WaveformView(status);
     }
 
     private void PianoRoll(PlayerStatus status)
@@ -173,7 +173,6 @@ internal sealed partial class EditorGame
 
     private void WaveformView(PlayerStatus status)
     {
-        ImGui.SeparatorText("Waveform: intro and loop");
         // Rendering takes a moment, so it is redone on request rather than on every change.
         if (ImGui.Button(_model.WaveformIsStale ? "Draw" : "Redraw")) _waveform = _model.Waveform();
         Tip("Render the song and draw its loudness over time. It takes a moment.");
@@ -223,9 +222,14 @@ internal sealed partial class EditorGame
 {
     private string _midiPath = "";
 
-    private void FilesPanel()
+    private void FilesPanel(PlayerStatus status)
     {
-        ImGui.SeparatorText("Audio");
+        Section("Waveform: intro and loop");
+        WaveformView(status);
+        if (!ImGui.BeginTable("files", 2, ImGuiTableFlags.SizingStretchSame)) return;
+
+        ImGui.TableNextColumn();
+        Section("Audio");
         foreach (var format in Enum.GetValues<AudioFormat>())
         {
             if (ImGui.RadioButton(format.ToString().ToUpperInvariant(), _model.Format == format)) _model.Format = format;
@@ -233,23 +237,31 @@ internal sealed partial class EditorGame
             ImGui.SameLine();
         }
         ImGui.NewLine();
+        if (ImGui.Button("Export WAV")) _model.Export();
+        Tip("Save the current game state's mix as a WAV file, with a version that loops.");
+        FolderLine(_model.WavFolder, "audio");
+
+        Section("Game pack");
         ImGui.BeginDisabled(_model.Job is not null);
         if (ImGui.Button("Export game pack")) _model.ExportPack();
-        Tip("Save everything a game needs from this theme in a folder of its own.");
+        Tip("Save everything a game needs from this theme in one compressed .sndtrk file.");
         ImGui.SameLine();
         if (ImGui.Button("Export all saved projects")) _model.ExportAllPacks();
         Tip("Save a game pack for every project in the projects folder.");
         ImGui.EndDisabled();
+        FolderLine(_model.PackFolder, "pack");
         ImGui.TextWrapped("A pack has a mix for each game state, a stem for each part, the stingers, the outro, " +
             "a MIDI file and a manifest. Low-CPU playback needs WAV stems.");
 
-        ImGui.SeparatorText("MIDI");
+        ImGui.TableNextColumn();
+        Section("MIDI");
         if (ImGui.Button("Export MIDI")) _model.ExportMidi();
         Tip("Save the song as a MIDI file.");
-        ImGui.SetNextItemWidth(640);
+        FolderLine(_model.MidiFolder, "midi");
+        ImGui.Spacing();
+        ImGui.SetNextItemWidth(-1);
         ImGui.InputText("##midi", ref _midiPath, 500);
         Tip("The full path of a .mid file to import.");
-        ImGui.SameLine();
         ImGui.BeginDisabled(_dialog is not null);
         if (ImGui.Button("Browse...##midi"))
             BrowseInto("Choose a MIDI file", _midiPath, ".mid", "MIDI file", path => _midiPath = path);
@@ -260,5 +272,34 @@ internal sealed partial class EditorGame
         Tip("Replace the song with the notes in this MIDI file.");
         ImGui.TextWrapped("Paste the full path of a .mid file to import it. It is read as 4/4, " +
             "and its key and chords are estimated.");
+        ImGui.EndTable();
+    }
+
+    // Where an export goes, with a button that opens the folder.
+    private void FolderLine(string folder, string id)
+    {
+        ImGui.PushTextWrapPos(0);
+        ImGui.TextDisabled($"Saved in {Path.GetFullPath(folder)}");
+        ImGui.PopTextWrapPos();
+        if (ImGui.Button($"Open folder##{id}")) OpenFolder(folder);
+        Tip("Show this folder in the file manager.");
+    }
+
+    private void OpenFolder(string folder)
+    {
+        try
+        {
+            folder = Path.GetFullPath(folder);
+            Directory.CreateDirectory(folder);
+            var info = OperatingSystem.IsWindows()
+                ? new ProcessStartInfo(folder) { UseShellExecute = true }
+                : new ProcessStartInfo(OperatingSystem.IsMacOS() ? "open" : "xdg-open") { ArgumentList = { folder } };
+            Process.Start(info)?.Dispose();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException
+            or System.ComponentModel.Win32Exception)
+        {
+            _model.Tell($"Could not open {folder}: {e.Message}");
+        }
     }
 }
