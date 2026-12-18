@@ -1,4 +1,16 @@
-# SHVLCHCK Soundtrack Editor
+<div align="center">
+
+  <img src=".github/logo/SHVLCHCK_SNDTRKEDTR.jpg" alt="SHVLCHCK_SNDTRKEDTR">
+
+  ![RELEASE](https://img.shields.io/badge/Version-0.2.3-teal?style=for-the-badge)<br>
+  <br>
+  ![.NET](https://img.shields.io/badge/.NET-11.0-purple?style=flat-square)&nbsp;&nbsp;
+  ![LANGUAGE](https://img.shields.io/badge/Language-C%23-blue?style=flat-square)&nbsp;&nbsp;
+  ![FRAMEWORK](https://img.shields.io/badge/Framework-MonoGame-orange?style=flat-square)&nbsp;&nbsp;
+  ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20MacOS-lightgrey?style=flat-square)&nbsp;&nbsp;
+  ![VIBECODED](https://img.shields.io/badge/VIBE_CODED-pink?style=flat-square)
+
+</div>
 
 **SHVLCHCK_SNDTRKEDTR** · version 0.2.2
 
