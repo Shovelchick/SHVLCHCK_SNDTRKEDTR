@@ -289,6 +289,15 @@ trigger or beat event API in StemPlayer; play the pack's one-shots separately th
 your game's audio system if desired. Choose either live or stem output, unless you
 intentionally mix separate streams.
 
+### What a pack carries
+
+Every `.sndtrk` file the editor exports holds, beside the stems and `manifest.json`:
+
+- `README.md`: setup steps for MonoGame, the pack's contents, how to get the runtime libraries, and the loop points for any other engine.
+- `SoundtrackSetup.cs`: a class written for that pack. It loads the pack, plays and updates it, changes state with `SetState`, has a method for each state the pack contains (for example `Combat()`), and plays each stinger by name. Copy it into your game and change its namespace.
+
+The runtime libraries are not in the pack. The README says how to get them: build the repository and reference `SHVLCHCK.Soundtrack.MonoGame`, reference the built DLLs, or use NuGet packages if they are published. A pack exported as OGG gets only the README, because `StemPlayer` needs WAV.
+
 ## Audio output and deployment
 
 `SoundtrackOutput` normally uses a dedicated OpenAL thread and queues six 512-frame

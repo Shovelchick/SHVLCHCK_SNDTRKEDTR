@@ -14,7 +14,8 @@ internal sealed class EditorModel
 {
     private readonly TimeSpan _autosaveEvery;
 
-    private readonly string _autosave;
+    // The recovery copy of unsaved work.
+    private string _autosave => Path.Combine(AutosaveFolder, "autosave" + ProjectFile.Extension);
     private readonly History<Project> _history;
     private Project _applied, _saved, _autosaved;
     private GameState _requested = GameState.Exploration;
@@ -35,7 +36,7 @@ internal sealed class EditorModel
         _autosaveEvery = TimeSpan.FromSeconds(config.Audio.AutosaveSeconds);
         _history = new(Project.FromSeed((ulong)config.NewProject.Seed, config.NewProject.Genre, config.NewProject.Style));
         ProjectFolder = projectFolder;
-        _autosave = Path.Combine(autosaveFolder, "autosave" + ProjectFile.Extension);
+        AutosaveFolder = autosaveFolder;
         MoveOldAutosave(Path.Combine(autosaveFolder, "autosave" + ProjectFile.LegacyExtension));
         _applied = _saved = _autosaved = _history.Present;
         _appliedArrangement = Arranged;
@@ -54,6 +55,9 @@ internal sealed class EditorModel
             // The old file stays; the work in it is not offered for recovery.
         }
     }
+
+    /// <summary>Where the recovery copy of unsaved work is kept. A change applies to the next autosave.</summary>
+    public string AutosaveFolder { get; set; }
 
     public SoundtrackPlayer Player { get; } = new();
 
@@ -346,7 +350,11 @@ internal sealed class EditorModel
             {
                 if (File.Exists(_autosave)) File.Delete(_autosave);
             }
-            else if (Project != _autosaved || !File.Exists(_autosave)) ProjectFile.Save(_autosave, Project);
+            else if (Project != _autosaved || !File.Exists(_autosave))
+            {
+                Directory.CreateDirectory(AutosaveFolder);
+                ProjectFile.Save(_autosave, Project);
+            }
             _autosaved = Project;
         });
     }

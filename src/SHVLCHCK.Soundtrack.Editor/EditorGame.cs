@@ -57,6 +57,8 @@ internal sealed partial class EditorGame : Xna.Game
     }
 
     // Where each kind of export goes by default, beside the program.
+    private static string DefaultAutosaveFolder => Path.Combine(AppContext.BaseDirectory, Config.Folders.Autosave);
+
     private static string WavFolder => Path.Combine(AppContext.BaseDirectory, Config.Folders.Soundtracks);
 
     private static string PackFolder => Path.Combine(AppContext.BaseDirectory, Config.Folders.Packs);
@@ -73,10 +75,32 @@ internal sealed partial class EditorGame : Xna.Game
             Directory.CreateDirectory(WavFolder);
             Directory.CreateDirectory(PackFolder);
             Directory.CreateDirectory(MidiFolder);
+            Directory.CreateDirectory(DefaultAutosaveFolder);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // A folder that cannot be made is reported when something is saved there.
+        }
+    }
+
+    // Versions up to 0.3.2 kept the recovery copy of unsaved work in the config folder. Move it, once, to where it
+    // is kept now, so that it is still offered for recovery.
+    private static void MoveAutosaveFromConfig(string folder)
+    {
+        foreach (var extension in (string[])[ProjectFile.Extension, ProjectFile.LegacyExtension])
+        {
+            try
+            {
+                var from = Path.Combine(ConfigFolder, "autosave" + extension);
+                var to = Path.Combine(folder, "autosave" + extension);
+                if (!File.Exists(from) || File.Exists(to)) continue;
+                Directory.CreateDirectory(folder);
+                File.Move(from, to);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // It stays where it is; the editor starts without offering it.
+            }
         }
     }
 
@@ -169,9 +193,11 @@ internal sealed partial class EditorGame : Xna.Game
         }
         _settingsPath = Path.Combine(appData, "settings.json");
         _settings = look ?? EditorSettings.Load(_settingsPath);
+        var autosaveFolder = scratch ?? _settings.AutosaveFolder ?? DefaultAutosaveFolder;
+        if (scratch is null && look is null) MoveAutosaveFromConfig(autosaveFolder);
         _model = new EditorModel(
             scratch ?? _settings.ProjectFolder ?? DefaultProjectFolder,
-            appData, Config);
+            autosaveFolder, Config);
         if (configProblem is not null) _model.Tell(configProblem);
         // The unattended check keeps its exports in its scratch folder.
         if (scratch is null) ApplyFolders(_settings);
@@ -756,7 +782,9 @@ internal sealed partial class EditorGame : Xna.Game
             "The folder that exported game packs (.sndtrk files) go in.", "game packs", (o, f) => o with { PackFolder = f });
         settings = FolderRow(settings, "Save MIDI files in", "midi", _model.MidiFolder,
             "The folder that exported MIDI files go in.", "MIDI files", (o, f) => o with { MidiFolder = f });
-        ImGui.TextDisabled($"Settings and unsaved-work recovery stay in {ConfigFolder}");
+        settings = FolderRow(settings, "Keep unsaved work in", "autosave", _model.AutosaveFolder,
+            "The folder that the recovery copy of unsaved work is kept in.", "recovery copies", (o, f) => o with { AutosaveFolder = f });
+        ImGui.TextDisabled($"Settings stay in {ConfigFolder}");
         Tip("These need to be found before the settings can be read, so this folder cannot be moved.");
 
         if (settings != _settings) ChangeSettings(settings, save: false);
@@ -779,6 +807,7 @@ internal sealed partial class EditorGame : Xna.Game
         _model.WavFolder = settings.SoundtrackFolder ?? WavFolder;
         _model.PackFolder = settings.PackFolder ?? PackFolder;
         _model.MidiFolder = settings.MidiFolder ?? MidiFolder;
+        _model.AutosaveFolder = settings.AutosaveFolder ?? DefaultAutosaveFolder;
     }
 
     // A heading, a box showing a folder, and buttons to browse for another or go back to the usual one.

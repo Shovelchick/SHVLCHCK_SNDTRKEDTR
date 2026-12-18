@@ -26,8 +26,9 @@ public sealed class EditorConfigTests : IDisposable
     {
         var config = EditorConfig.Load(At("editor.json"), out var problem);
         Assert.Null(problem);
-        Assert.Equal(("projects", "soundtracks", "sndtrk", "midi"),
-            (config.Folders.Projects, config.Folders.Soundtracks, config.Folders.Packs, config.Folders.Midi));
+        Assert.Equal(("projects", "soundtracks", "sndtrk", "midi", "autosave"),
+            (config.Folders.Projects, config.Folders.Soundtracks, config.Folders.Packs, config.Folders.Midi,
+                config.Folders.Autosave));
         Assert.Equal((1100, 820, 1080), (config.Window.Width, config.Window.Height, config.Window.ContentWidth));
         Assert.False(File.Exists(At("editor.json")));
 
@@ -75,7 +76,7 @@ public sealed class EditorConfigTests : IDisposable
     {
         var config = Read("""
             {
-              "folders": { "projects": "../elsewhere", "soundtracks": "", "packs": "config", "midi": "a/b" },
+              "folders": { "projects": "../elsewhere", "soundtracks": "", "packs": "config", "midi": "a/b", "autosave": "config" },
               "window": { "width": 5, "height": 99999, "contentWidth": 10 },
               "font": { "size": 400 },
               "audio": { "outputLatencyMs": -5, "autosaveSeconds": 0 },
@@ -84,8 +85,9 @@ public sealed class EditorConfigTests : IDisposable
             }
             """, out var problem);
         Assert.Null(problem);
-        Assert.Equal(("projects", "soundtracks", "sndtrk", "midi"),
-            (config.Folders.Projects, config.Folders.Soundtracks, config.Folders.Packs, config.Folders.Midi));
+        Assert.Equal(("projects", "soundtracks", "sndtrk", "midi", "autosave"),
+            (config.Folders.Projects, config.Folders.Soundtracks, config.Folders.Packs, config.Folders.Midi,
+                config.Folders.Autosave));
         Assert.Equal((400, 6000, 600), (config.Window.Width, config.Window.Height, config.Window.ContentWidth));
         Assert.Equal(48, config.Font.Size);
         Assert.Equal((0, 1), (config.Audio.OutputLatencyMs, config.Audio.AutosaveSeconds));

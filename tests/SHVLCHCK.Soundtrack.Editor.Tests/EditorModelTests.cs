@@ -66,6 +66,18 @@ public sealed class EditorModelTests : IDisposable
     }
 
     [Fact]
+    public void TheRecoveryCopyGoesWhereTheAutosaveFolderIsSet()
+    {
+        var model = Model();
+        var elsewhere = Path.Combine(_folder, "elsewhere", "deeper");
+        model.AutosaveFolder = elsewhere;
+        model.Generate(8);
+        model.Autosave();
+        Assert.True(File.Exists(Path.Combine(elsewhere, "autosave" + ProjectFile.Extension)));
+        Assert.False(HasAutosave);
+    }
+
+    [Fact]
     public void SavingRemovesTheRecoveryCopy()
     {
         var model = Model();

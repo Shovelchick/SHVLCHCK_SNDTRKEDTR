@@ -13,9 +13,10 @@ namespace SHVLCHCK.Soundtrack.Editor;
 /// <param name="SoundtrackFolder">Where exported audio goes, or null for the usual folder.</param>
 /// <param name="PackFolder">Where game packs go, or null for the usual folder.</param>
 /// <param name="MidiFolder">Where exported MIDI files go, or null for the usual folder.</param>
+/// <param name="AutosaveFolder">Where the recovery copy of unsaved work goes, or null for the usual folder.</param>
 internal sealed record EditorSettings(
     float Scale = 1, string? ProjectFolder = null, bool Tooltips = true,
-    string? SoundtrackFolder = null, string? PackFolder = null, string? MidiFolder = null)
+    string? SoundtrackFolder = null, string? PackFolder = null, string? MidiFolder = null, string? AutosaveFolder = null)
 {
     public static readonly float[] Scales = [1, 1.25f, 1.5f, 2];
 

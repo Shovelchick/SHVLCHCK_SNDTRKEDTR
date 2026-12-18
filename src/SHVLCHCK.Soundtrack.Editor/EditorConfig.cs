@@ -28,6 +28,8 @@ internal sealed class EditorConfig
         public string Packs { get; init; } = "sndtrk";
 
         public string Midi { get; init; } = "midi";
+
+        public string Autosave { get; init; } = "autosave";
     }
 
     /// <summary>The size of the window, and the widest the editor itself is drawn. All in points.</summary>
@@ -170,6 +172,7 @@ internal sealed class EditorConfig
                 Soundtracks = Name(Folders?.Soundtracks, standard.Folders.Soundtracks),
                 Packs = Name(Folders?.Packs, standard.Folders.Packs),
                 Midi = Name(Folders?.Midi, standard.Folders.Midi),
+                Autosave = Name(Folders?.Autosave, standard.Folders.Autosave),
             },
             Window = new WindowSizes
             {
