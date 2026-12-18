@@ -4,6 +4,13 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.3.6 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.3.6.md) for more details.
+
+- The editor starts on macOS when published as a single file: its SDL, OpenAL and ImGui libraries are loaded at startup, as they already were on Windows.
+- More unit tests for the core, runtime, export, editor and MonoGame projects.
+
 ## 0.3.5 (2026-12-18)
 
 > Please see the [release notes](rn/rn0.3.5.md) for more details.
