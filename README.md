@@ -4,7 +4,7 @@
 
   <br>
 
-  ![VERSION](https://img.shields.io/badge/Version-0.3.1-teal?style=for-the-badge)<br>
+  ![VERSION](https://img.shields.io/badge/Version-0.3.2-teal?style=for-the-badge)<br>
   <br>
   ![.NET](https://img.shields.io/badge/.NET-11.0-purple?style=flat-square)&nbsp;&nbsp;
   ![LANGUAGE](https://img.shields.io/badge/Language-C%23-blue?style=flat-square)&nbsp;&nbsp;
@@ -14,7 +14,7 @@
 
 </div>
 
-**SHVLCHCK_SNDTRKEDTR** · version 0.3.1
+**SHVLCHCK_SNDTRKEDTR** · version 0.3.2
 
 A game soundtrack editor and runtime in MonoGame, .NET 11 and C#. It composes a theme from a seed and adapts it to what the game is doing.
 

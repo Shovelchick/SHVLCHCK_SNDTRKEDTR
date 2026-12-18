@@ -5,7 +5,7 @@
   <PropertyGroup>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <Copyright>Copyright 2026 A Pretty Cool Program</Copyright>
-    <Version>0.3.1</Version>
+    <Version>0.3.2</Version>
     <Authors>SHVLCHCK</Authors>
     <PackageTags>monogame;music;soundtrack;adaptive-music;procedural;game-audio</PackageTags>
     <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>

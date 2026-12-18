@@ -71,7 +71,9 @@ internal sealed partial class EditorGame
         {
             ImGui.SameLine();
             var locked = _model.Project.Locks.Part(role);
+            ImGui.PushStyleColor(ImGuiCol.Text, PartColor(role));
             if (ImGui.Checkbox($"{role}##lock", ref locked)) _model.ToggleLock(role);
+            ImGui.PopStyleColor();
             Tip($"Keep the {role.ToString().ToLowerInvariant()} part exactly as it is when you make a new variation.");
         }
         if (ImGui.Button("Vary the rest")) _model.Vary((ulong)Random.Shared.Next(1_000_000));
@@ -90,7 +92,9 @@ internal sealed partial class EditorGame
         ImGui.SameLine(0, 30);
         foreach (var role in Enum.GetValues<Role>())
         {
+            ImGui.PushStyleColor(ImGuiCol.Text, PartColor(role));
             if (ImGui.RadioButton(role.ToString(), _part == role)) _part = role;
+            ImGui.PopStyleColor();
             Tip($"Show the {role.ToString().ToLowerInvariant()} notes.");
             ImGui.SameLine();
         }
@@ -157,7 +161,7 @@ internal sealed partial class EditorGame
         foreach (var note in notes.Where(n => n.Pitch >= low && n.Pitch <= high))
             draw.AddRectFilled(new Vector2(X(note.Start), Y(note.Pitch)),
                 new Vector2(Math.Max(X(note.Start) + 3, X(note.Start + note.Length)), Y(note.Pitch) + row - 1),
-                ImGui.GetColorU32(Theme.Accent), 2);
+                ImGui.GetColorU32(PartColor(_part)), 2);
 
         if (status.Playing && status.Section == _shown)
             draw.AddLine(new Vector2(X(status.Position), grid.Y), new Vector2(X(status.Position), grid.Y + Height),
@@ -215,6 +219,16 @@ internal sealed partial class EditorGame
         var at = width * (float)((before + status.Position) / total);
         draw.AddLine(origin + new Vector2(at, 0), origin + new Vector2(at, Height), Colour(0.95f), 2);
     }
+
+    // The color of each part, in every place the part is named or drawn. The master is white.
+    private static Vector4 PartColor(Role role) => role switch
+    {
+        Role.Drums => new Vector4(0.95f, 0.30f, 0.30f, 1),
+        Role.Bass => new Vector4(0.97f, 0.85f, 0.25f, 1),
+        Role.Harmony => new Vector4(0.35f, 0.60f, 1.00f, 1),
+        Role.Melody => new Vector4(0.35f, 0.85f, 0.45f, 1),
+        _ => new Vector4(1.00f, 0.60f, 0.20f, 1),
+    };
 
     private static uint Colour(float grey) => ImGui.GetColorU32(new Vector4(grey, grey, grey * 1.08f, 1));
 }
@@ -330,8 +344,15 @@ internal sealed partial class EditorGame
         string[] names = ["Master", .. roles.Select(role => role.ToString())];
         Tone Of(int row) => row == 0 ? mix.Master : mix[roles[row - 1]].Eq;
 
+        Vector4 RowColor(int row) => row == 0 ? Vector4.One : PartColor(roles[row - 1]);
+        void Apply(int row, Tone tone) => _model.SetMix(row == 0
+            ? mix with { Master = tone }
+            : mix.With(roles[row - 1], mix[roles[row - 1]] with { Eq = tone }));
+
         Section("Response");
-        EqualizerCurve(Of(_eqRow), names[_eqRow]);
+        var shown = Of(_eqRow);
+        var dragged = EqualizerCurve(shown, names[_eqRow], RowColor(_eqRow), _eqRow == 0 || !sampled);
+        if (dragged != shown) Apply(_eqRow, dragged);
 
         Section("Bands");
         if (ImGui.BeginTable("equalizer", Tone.Bands + 2, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg
@@ -347,11 +368,15 @@ internal sealed partial class EditorGame
                 var (tone, before) = (Of(row), Of(row));
                 ImGui.PushID(row);
                 ImGui.TableNextColumn();
+                ImGui.PushStyleColor(ImGuiCol.Text, RowColor(row));
                 if (ImGui.Selectable(names[row], _eqRow == row)) _eqRow = row;
+                ImGui.PopStyleColor();
                 Tip(row == 0
                     ? "The whole mix. Click to see its response above."
                     : $"The {names[row].ToLowerInvariant()} part. Click to see its response above.");
                 ImGui.BeginDisabled(row > 0 && sampled);
+                ImGui.PushStyleColor(ImGuiCol.SliderGrab, RowColor(row));
+                ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, RowColor(row));
                 for (var band = 0; band < Tone.Bands; band++)
                 {
                     ImGui.TableNextColumn();
@@ -361,15 +386,14 @@ internal sealed partial class EditorGame
                         tone = tone.With(band, gain);
                     Tip($"Raise or lower the sound around {Equalizer.Names[band]}, in decibels.");
                 }
+                ImGui.PopStyleColor(2);
                 ImGui.TableNextColumn();
                 if (ImGui.Button("Flat")) tone = default;
                 Tip("Put every band back to zero.");
                 ImGui.EndDisabled();
                 ImGui.PopID();
                 if (tone == before) continue;
-                _model.SetMix(row == 0
-                    ? mix with { Master = tone }
-                    : mix.With(roles[row - 1], mix[roles[row - 1]] with { Eq = tone }));
+                Apply(row, tone);
             }
             ImGui.EndTable();
         }
@@ -378,21 +402,45 @@ internal sealed partial class EditorGame
             : "The master equalizer shapes the whole mix, after the reverb and echo. A part's own equalizer is applied before its pan and effects.");
     }
 
-    // The effect of an equalizer setting on every pitch, from low on the left to high on the right.
-    private static void EqualizerCurve(Tone tone, string name)
+    private int _eqBand = -1;
+
+    // The effect of an equalizer setting on every pitch, from low on the left to high on the right. The dots can
+    // be dragged up and down to change their bands, and double-clicked to put one back to zero.
+    private Tone EqualizerCurve(Tone tone, string name, Vector4 colour, bool enabled)
     {
         const float Height = 150, Margin = 8;
         var width = ImGui.GetContentRegionAvail().X;
         var origin = ImGui.GetCursorScreenPos();
         var draw = ImGui.GetWindowDrawList();
-        ImGui.Dummy(new Vector2(width, Height));
-        Tip("What the equalizer does to each pitch. A line above the middle raises that pitch; below it lowers it.");
-        draw.AddRectFilled(origin, origin + new Vector2(width, Height), Colour(0.11f), 4f);
+        ImGui.InvisibleButton("##curve", new Vector2(width, Height));
+        var hovered = ImGui.IsItemHovered();
+        var active = ImGui.IsItemActive();
+        Tip(enabled
+            ? "What the equalizer does to each pitch. Drag a dot up or down to change its band; double-click a dot to put it back to zero."
+            : "What the equalizer does to each pitch. A SoundFont has no equalizer for single parts; use Master.");
 
         float X(float hertz) => origin.X + MathF.Log(hertz / 20) / MathF.Log(1000) * width;
         float Y(float decibels) =>
             origin.Y + Height / 2 - Math.Clamp(decibels, -Tone.MaxGain, Tone.MaxGain) / Tone.MaxGain * (Height / 2 - Margin);
 
+        var mouse = ImGui.GetMousePos();
+        var near = -1;
+        var nearest = 18f * 18;
+        for (var band = 0; band < Tone.Bands; band++)
+        {
+            var distance = Vector2.DistanceSquared(mouse, new Vector2(X(Equalizer.Frequencies[band]), Y(tone[band])));
+            if (distance < nearest) (near, nearest) = (band, distance);
+        }
+        if (enabled && hovered && ImGui.IsItemActivated()) _eqBand = near;
+        if (!active) _eqBand = -1;
+        if (enabled && _eqBand >= 0)
+        {
+            var decibels = (origin.Y + Height / 2 - mouse.Y) / (Height / 2 - Margin) * Tone.MaxGain;
+            tone = tone.With(_eqBand, MathF.Round(decibels * 10) / 10);
+        }
+        else if (enabled && hovered && near >= 0 && ImGui.IsMouseDoubleClicked(0)) tone = tone.With(near, 0);
+
+        draw.AddRectFilled(origin, origin + new Vector2(width, Height), Colour(0.11f), 4f);
         foreach (var decibels in (float[])[-12, -6, 0, 6, 12])
         {
             draw.AddLine(new Vector2(origin.X, Y(decibels)), new Vector2(origin.X + width, Y(decibels)),
@@ -405,13 +453,20 @@ internal sealed partial class EditorGame
             draw.AddText(new Vector2(X(hertz) + 4, origin.Y + Height - 18), Colour(0.6f), label);
         }
 
+        var line = ImGui.GetColorU32(colour);
         for (var x = 0; x <= (int)width; x += 2)
             draw.PathLineTo(new Vector2(origin.X + x, Y(Equalizer.ResponseDb(tone, 20 * MathF.Pow(1000, x / width)))));
-        draw.PathStroke(ImGui.GetColorU32(Theme.Accent), ImDrawFlags.None, 2f);
+        draw.PathStroke(line, ImDrawFlags.None, 2f);
         for (var band = 0; band < Tone.Bands; band++)
-            draw.AddCircleFilled(new Vector2(X(Equalizer.Frequencies[band]), Y(tone[band])), 4, Colour(0.95f));
-        draw.AddText(new Vector2(origin.X + width - ImGui.CalcTextSize(name).X - 8, origin.Y + 4), Colour(0.8f), name);
+        {
+            var big = enabled && (band == _eqBand || (_eqBand < 0 && hovered && band == near));
+            var centre = new Vector2(X(Equalizer.Frequencies[band]), Y(tone[band]));
+            draw.AddCircleFilled(centre, big ? 7 : 5, line);
+            draw.AddCircle(centre, big ? 7 : 5, Colour(0.05f), 0, 1.5f);
+        }
+        draw.AddText(new Vector2(origin.X + width - ImGui.CalcTextSize(name).X - 8, origin.Y + 4), line, name);
         draw.AddRect(origin, origin + new Vector2(width, Height), ImGui.GetColorU32(ImGuiCol.Border), 4f, ImDrawFlags.None, 1f);
+        return tone;
     }
 
     private readonly float[] _live = new float[4096];

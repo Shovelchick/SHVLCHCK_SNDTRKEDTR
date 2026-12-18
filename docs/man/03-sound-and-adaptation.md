@@ -28,9 +28,11 @@ normalization. Use an external audio tool for final loudness measurement if need
 
 ## Shape the sound with the equalizer
 
+Parts have the same color wherever they appear in the editor: drums red, bass yellow, harmony blue, melody green and percussion orange. The master is white.
+
 Open **EQUALIZER**. Each row is one part, and the first row, **Master**, is the whole mix. A row has five bands:
 80 Hz and 10 kHz are shelves, which raise or lower everything below or above them, and 300 Hz, 1 kHz and 3.5 kHz
-are bells that affect the pitches around them. Each band goes from -12 to +12 decibels. Click a part's name to
+are bells that affect the pitches around them. Each band goes from -12 to +12 decibels. Drag a dot on the curve up or down to change its band (double-click a dot to zero it). Click a part's name to
 see its response drawn as a curve at the top; **Flat** puts a row back to zero.
 
 | Row | Applied | Use |

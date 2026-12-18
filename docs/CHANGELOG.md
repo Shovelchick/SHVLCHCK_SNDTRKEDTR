@@ -4,6 +4,14 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.3.2 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.3.2.md) for more details.
+
+- The seed on the bottom strip also shows the genre, style, key and tempo, as far as they fit.
+- On EQUALIZER, drag the dots on the response curve to change the bands.
+- Each part has its own color everywhere it appears: drums red, bass yellow, harmony blue, melody green, percussion orange. The master is white.
+
 ## 0.3.1 (2026-12-18)
 
 > Please see the [release notes](rn/rn0.3.1.md) for more details.

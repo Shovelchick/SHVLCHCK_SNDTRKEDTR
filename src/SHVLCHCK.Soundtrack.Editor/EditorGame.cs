@@ -451,8 +451,7 @@ internal sealed partial class EditorGame : Xna.Game
             if (_page != Page.Files)
             {
                 ImGui.SetCursorPos(new Vector2(padding.X, textTop));
-                ImGui.Text($"Seed {_model.Project.Song.Seed}");
-                Tip("The seed the song was composed with. The key and tempo are in the song itself.");
+                SeedStatus(ZoneWidth((int)size.X, row));
                 BeatText(status, size.X - padding.X, textTop, line);
             }
             var below = StripPadding + row + gap.Y;
@@ -466,6 +465,26 @@ internal sealed partial class EditorGame : Xna.Game
         }
         ImGui.PopFont();
         ImGui.End();
+    }
+
+    // The seed, with as much of the song's genre, style, key and tempo as fits beside the buttons.
+    private void SeedStatus(float room)
+    {
+        var song = _model.Project.Song;
+        var style = _model.Project.Style;
+        var key = $"{PitchNames[song.Tonic]} {song.Mode}";
+        var tempo = $"{_model.PlayingTempo:0} BPM";
+        var seed = $"Seed {song.Seed}";
+        string[] options =
+        [
+            $"{seed}  |  {song.Genre}, {style}  |  {key}  |  {tempo}",
+            $"{seed}  |  {key}  |  {tempo}",
+            $"{seed}  |  {key}",
+            seed,
+        ];
+        var text = options.FirstOrDefault(option => ImGui.CalcTextSize(option).X <= room) ?? seed;
+        ImGui.Text(text);
+        Tip($"{seed}: {song.Genre} in the {style} style, in {key}. Composed at {song.Bpm} BPM, playing at {tempo}.");
     }
 
     // Where the music is, at the right: the section, bar and beat, then a light for each beat of the bar.
@@ -969,8 +988,10 @@ internal sealed partial class EditorGame : Xna.Game
                 var next = channel;
                 ImGui.PushID((int)role);
                 ImGui.TableNextColumn();
-                ImGui.Text(role.ToString());
+                ImGui.TextColored(PartColor(role), role.ToString());
                 Tip($"The {role.ToString().ToLowerInvariant()} part.");
+                ImGui.PushStyleColor(ImGuiCol.SliderGrab, PartColor(role));
+                ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, PartColor(role));
 
                 float volume = channel.Volume, pan = channel.Pan, reverb = channel.Reverb, echo = channel.Echo;
                 bool mute = channel.Mute, solo = channel.Solo;
@@ -986,6 +1007,7 @@ internal sealed partial class EditorGame : Xna.Game
                 ImGui.TableNextColumn();
                 if (ImGui.Checkbox("##solo", ref solo)) next = next with { Solo = solo };
                 Tip("Hear only the parts marked solo.");
+                ImGui.PopStyleColor(2);
                 ImGui.PopID();
                 if (next != channel) _model.SetMix(_model.Project.Mix.With(role, next));
             }
@@ -1432,10 +1454,12 @@ internal sealed partial class EditorGame : Xna.Game
         Section("Layers");
         foreach (var role in Enum.GetValues<Role>())
         {
+            ImGui.PushStyleColor(ImGuiCol.PlotHistogram, PartColor(role));
             ImGui.ProgressBar(status.LayerGains[(int)role], new Vector2(260, 0), "");
+            ImGui.PopStyleColor();
             Tip($"How loud the {role.ToString().ToLowerInvariant()} layer is right now. Layers fade in and out with intensity.");
             ImGui.SameLine();
-            ImGui.Text(role.ToString());
+            ImGui.TextColored(PartColor(role), role.ToString());
         }
     }
 
