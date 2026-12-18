@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SHVLCHCK.Soundtrack.Core/SHVLCHCK.Soundtrack.Core.csproj" />
+    <Project Path="src/SHVLCHCK.Soundtrack.Audio/SHVLCHCK.Soundtrack.Audio.csproj" />
+    <Project Path="src/SHVLCHCK.Soundtrack.Runtime/SHVLCHCK.Soundtrack.Runtime.csproj" />
+    <Project Path="src/SHVLCHCK.Soundtrack.MonoGame/SHVLCHCK.Soundtrack.MonoGame.csproj" />
+    <Project Path="src/SHVLCHCK.Soundtrack.Export/SHVLCHCK.Soundtrack.Export.csproj" />
+    <Project Path="src/SHVLCHCK.Soundtrack.Editor/SHVLCHCK.Soundtrack.Editor.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SHVLCHCK.Soundtrack.Core.Tests/SHVLCHCK.Soundtrack.Core.Tests.csproj" />
+    <Project Path="tests/SHVLCHCK.Soundtrack.Editor.Tests/SHVLCHCK.Soundtrack.Editor.Tests.csproj" />
+    <Project Path="tests/SHVLCHCK.Soundtrack.Export.Tests/SHVLCHCK.Soundtrack.Export.Tests.csproj" />
+    <Project Path="tests/SHVLCHCK.Soundtrack.Runtime.Tests/SHVLCHCK.Soundtrack.Runtime.Tests.csproj" />
+    <Project Path="tests/SHVLCHCK.Soundtrack.Audio.Tests/SHVLCHCK.Soundtrack.Audio.Tests.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/SampleGame/SampleGame.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,174 @@
+# 2. Composition and editing
+
+[Manual contents](README.md) · [Previous](01-getting-started.md) · [Next: Sound and adaptive music](03-sound-and-adaptation.md)
+
+## Music terminology
+
+- **Seed:** a number used by the deterministic composer to choose musical material.
+- **Genre:** rules for what is played: rhythms, chord progressions, melodies and tempo.
+- **Style:** how the composition sounds: synth instruments or sampled instruments and mixer defaults.
+- **Beat and bar:** the timing grid is 4/4, four quarter-note beats per bar.
+- **Section:** a named portion of a song. A generated song has Intro (2 bars), A (8), B (8), Outro (2).
+- **Role/layer:** one part of the music (Drums, Bass, Harmony, Melody or Percussion).
+- **Stem:** an audio file holding an individual role for separate playback/mixing.
+- **BPM:** beats per minute. A bar takes 240 / BPM seconds in 4/4.
+- **Key and mode:** tonic (home note) and scale used for pitched parts. The composer supports Major, Minor, Mixolydian and Dorian modes; available modes depend on the genre.
+- **Stinger:** a short musical cue over the current theme.
+
+## Select a template
+
+Templates are starting points, not audio recordings. Selecting one replaces the current
+composition and its tempo, style, mix, mood, remix and locks, while preserving a loaded
+SoundFont path. Save important work first.
+
+| Template | Genre | Style | Seed | Extra shaping |
+| --- | --- | --- | ---: | --- |
+| Overworld | Adventure | Chiptune | 1 | None |
+| Night drive | Pop | Electronic | 21 | None |
+| Boss fight | Rock | Electronic | 66 | Energy +0.6, Tension +0.8 |
+| Town | Adventure | Chiptune | 34 | Energy -0.3, Brightness +0.6 |
+| Menu | Pop | Electronic | 12 | Energy -0.6, Tension -0.5, Simple |
+| Arcade rush | Rock | Chiptune | 8 | None |
+| Royal court | Classical | Chiptune | 5 | None |
+| Neon dungeon | Adventure | Electronic | 13 | None |
+
+## Genre and style
+
+The shipped genres are Adventure (game-like melodic themes), Classical (classical-inspired
+patterns), Rock (rhythmic, guitar/band-oriented writing) and Pop (repeating popular-music
+patterns).
+
+| Genre | Generated BPM | Available modes |
+| --- | --- | --- |
+| Adventure | 108–136 | Major, Mixolydian, Dorian, Minor |
+| Classical | 76–108 | Major, Minor |
+| Rock | 116–148 | Mixolydian, Minor, Dorian |
+| Pop | 92–124 | Major, Minor |
+
+The genre changes the notes; selecting another genre recomposes using the
+current stored song seed and resets tempo to that composition's tempo.
+
+| Style | What it uses |
+| --- | --- |
+| Chiptune | Built-in retro chip-like synthetic voices and drums |
+| Electronic | Built-in electronic synthetic voices and drum-machine sounds |
+| Realistic | Sampled instruments from a licensed .sf2 file; simple synth fallback without one |
+
+Changing style also replaces the current mixer with that style's defaults. The style does
+not need to match the genre: try Classical/Electronic or Rock/Chiptune. To preserve an
+existing mix, save a separate project before switching.
+
+## Generate and audition a seed
+
+1. Under **Song**, enter a whole number between 0 and 2,147,483,647.
+2. Click **Generate seed**, or press Enter in the seed field. The plus/minus buttons change
+   the candidate number only; generate to apply it.
+3. Alternatively, click **Random**. It chooses a number in 0–999,999 and immediately composes.
+4. Press Play to audition. If music is already playing, edits to a different theme can
+   transition rather than instantly replace it.
+5. Confirm the stored seed at the bottom of the window.
+
+The same seed and genre on the same composer version (currently 2) give the same original
+notes. Style, tempo, mixer, mood, manual edits and rerolled notes can make projects with the
+same seed sound different. A project stores the actual notes, so keep the project rather
+than relying on a seed to reconstruct your final work. The seed input is a candidate, not
+an authoritative project readout; after loading or varying a song, check the status strip
+before generating again.
+
+Full generation and genre changes replace notes and clear bar locks; only the part-lock
+selection is retained by those operations. To protect notes during rewriting, use
+**Vary the rest**, not Generate seed.
+
+## Tempo, octave and structure
+
+| Control | Behavior |
+| --- | --- |
+| Play (F5) | Starts/restarts the arranged song from its intro |
+| Stop (F6) | Stops without the outro |
+| End | Requests the outro and then silence; runtime default is next bar |
+| Tempo | Adjust base tempo, 60–200 BPM in editor |
+| Octave | Shift playback by -2 to +2 octaves |
+| A / B | Request a section change at a four-bar phrase boundary |
+
+The player normally runs Intro → A → B → A → B and so on until ended. Explicit section
+requests jump at a musical boundary; use the status and pending-section message to see
+when a request takes effect. The generated outro provides a musical ending. Imported songs
+can have different section lengths.
+
+## Shape the mood
+
+In **Mood and remix**, sliders range from -1 to +1. Zero is neutral. Changes apply on
+release and are used to arrange the stored song non-destructively.
+
+| Slider | Negative | Positive |
+| --- | --- | --- |
+| Energy | Slower, softer, thinner drums | Faster, louder notes, busier drums |
+| Tension | Thinner bass/harmony | Driving bass pulses and added sevenths |
+| Brightness | Lower cutoff; sufficiently negative makes it minor and drops melody register | Sufficiently positive makes it major |
+
+Energy can scale tempo by up to 15%; tension by up to 5%. They multiply rather than
+add. Brightness changes mode at -0.5 or +0.5; Sadder takes precedence over bright major
+mode. **Reset mood** returns the three sliders to zero, not the remix choices.
+
+### Remixes
+
+- **Simple:** reduces notes and percussion, holds selected notes longer.
+- **Complex:** increases subdivision and movement.
+- **Slower:** multiplies tempo by 0.75.
+- **Sadder:** multiplies tempo by 0.85, changes to minor, drops the melody register and
+  darkens the sound.
+
+Simple and Complex are mutually exclusive. Slower and Sadder may be combined with either.
+For example, a 120 BPM base tempo with Slower alone is 90 BPM. Use the displayed arranged
+tempo to check combined transformations. Runtime tempo updates are clamped to 40–240 BPM.
+
+## Create a variation without losing a motif
+
+1. Save a copy of the project.
+2. On **Mood and remix**, check **Melody** under **Keep these parts**.
+3. Optionally check another role, such as Bass.
+4. On **Notes**, select a section and click the header of any bar to protect it.
+5. Return to **Mood and remix** and click **Vary the rest**.
+6. Listen, then use undo if the result is not preferable.
+
+Variation preserves the underlying harmonic framework and tempo while rewriting unlocked
+notes. A role lock covers that role throughout all sections; a bar lock covers all roles
+in the selected section/bar, based on each note's start. It is not a prohibition on
+manual editing or subsequent mood transforms. The new seed is shown in the status strip;
+because variations reuse old harmony and locked notes, that seed alone cannot regenerate
+the exact result with ordinary Generate seed.
+
+## Edit the notes
+
+1. Open **Notes**.
+2. Select Intro, A, B or Outro, then a role: Drums, Bass, Harmony, Melody, Percussion.
+3. The note grid has time increasing left to right and pitch increasing bottom to top.
+   Strong vertical lines divide bars; smaller lines divide beats.
+4. Click an empty location to add a note. Click an existing note to remove it.
+5. Click a numbered bar header to toggle its variation lock.
+6. Play the theme. A playhead appears when the displayed section is playing.
+
+Notes are added on a sixteenth-note grid (16 positions per bar). Pitched notes snap down
+to the nearest scale pitch when clicked outside the scale. Drum pitches refer to percussion
+sounds rather than pitched scale degrees. Note lengths and velocity for new notes are
+set by the editor; it is not a full DAW piano roll with drag resizing, velocity lanes or
+arbitrary chromatic note entry.
+
+If the tab says **Showing the mood or remix version**, click **Keep it and edit** to
+commit the arranged notes and effective tempo as the base song. It clears mood and remix
+settings; a filter-only effect may therefore not retain exactly the same timbre. This action
+is undoable. When the arranged notes are already the stored notes, editing remains available.
+
+## Inspect the waveform
+
+Under the piano roll, click **Draw** (or **Redraw**). The editor renders the intro and one
+pass of the A/B loop for the selected state and plots the peak amplitudes. The line marked
+**Loop starts** separates the intro from the main body. During playback a position line
+tracks the main sections. If the project or requested state changes, the plot is marked
+**Out of date**; redraw it. It is a peak overview, not an editable sample waveform or LUFS meter.
+
+Source references: [catalog](../../src/SHVLCHCK.Soundtrack.Core/Catalog.cs),
+[composer](../../src/SHVLCHCK.Soundtrack.Core/Composer.cs),
+[arranger](../../src/SHVLCHCK.Soundtrack.Core/Arranger.cs),
+[notes and mood views](../../src/SHVLCHCK.Soundtrack.Editor/EditorViews.cs),
+[editor model](../../src/SHVLCHCK.Soundtrack.Editor/EditorModel.cs).

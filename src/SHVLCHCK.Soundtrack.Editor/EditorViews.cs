@@ -1,0 +1,264 @@
+// SHVLCHCK_SNDTRKEDTR
+// Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
+// Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
+
+using System.Numerics;
+using Hexa.NET.ImGui;
+using SHVLCHCK.Soundtrack.Core;
+using SHVLCHCK.Soundtrack.Export;
+using SHVLCHCK.Soundtrack.Runtime;
+
+namespace SHVLCHCK.Soundtrack.Editor;
+
+/// <summary>The tabs for shaping the music: mood and remixes, and the notes themselves.</summary>
+internal sealed partial class EditorGame
+{
+    private static readonly string[] PitchNames = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+
+    private Mood _mood;
+    private bool _moodHeld;
+    private SectionKind _shown = SectionKind.A;
+    private Role _part = Role.Melody;
+
+    private void ShapePanel()
+    {
+        var project = _model.Project;
+        ImGui.SeparatorText("Mood");
+        if (!_moodHeld) _mood = project.Mood;
+        float energy = _mood.Energy, tension = _mood.Tension, brightness = _mood.Brightness;
+        var released = false;
+        _moodHeld = false;
+        void Slider(string label, ref float value)
+        {
+            ImGui.SetNextItemWidth(420);
+            ImGui.SliderFloat(label, ref value, -1, 1, "%.2f");
+            _moodHeld |= ImGui.IsItemActive();
+            released |= ImGui.IsItemDeactivatedAfterEdit();
+        }
+        Slider("Energy", ref energy);
+        Tip("Tempo, loudness and how busy the drums are.");
+        Slider("Tension", ref tension);
+        Tip("Held chords at one end, driving bass and sevenths at the other.");
+        Slider("Brightness", ref brightness);
+        Tip("Minor and muffled, or major and open.");
+        _mood = new Mood(energy, tension, brightness);
+        if (released) _model.SetMood(_mood);
+        if (ImGui.Button("Reset mood")) _model.SetMood(default);
+        Tip("Put energy, tension and brightness back to the middle.");
+        ImGui.Text($"Plays at {_model.PlayingTempo:0} BPM in {PitchNames[project.Song.Tonic]} {_model.Arranged.Song.Mode}");
+
+        ImGui.SeparatorText("Remix");
+        foreach (var remix in (Remix[])[Remix.Simple, Remix.Complex, Remix.Slower, Remix.Sadder])
+        {
+            var on = project.Remix.HasFlag(remix);
+            if (ImGui.Checkbox(remix.ToString(), ref on)) _model.ToggleRemix(remix);
+            Tip(remix switch
+            {
+                Remix.Simple => "Play fewer notes and keep it plain.",
+                Remix.Complex => "Add more notes and more movement.",
+                Remix.Slower => "Slow the song down.",
+                _ => "Make the song softer and more sorrowful.",
+            });
+            ImGui.SameLine(0, 20);
+        }
+        ImGui.NewLine();
+
+        ImGui.SeparatorText("New variation");
+        ImGui.Text("Keep these parts:");
+        foreach (var role in Enum.GetValues<Role>())
+        {
+            ImGui.SameLine();
+            var locked = _model.Project.Locks.Part(role);
+            if (ImGui.Checkbox($"{role}##lock", ref locked)) _model.ToggleLock(role);
+            Tip($"Keep the {role.ToString().ToLowerInvariant()} part exactly as it is when you make a new variation.");
+        }
+        if (ImGui.Button("Vary the rest")) _model.Vary((ulong)Random.Shared.Next(1_000_000));
+        Tip("Write new versions of the parts that are not kept.");
+        ImGui.TextDisabled("Key, tempo and chords stay. Bars can be locked on the Notes tab.");
+    }
+
+    private void NotesPanel(PlayerStatus status)
+    {
+        foreach (var kind in Enum.GetValues<SectionKind>())
+        {
+            if (ImGui.RadioButton(kind.ToString(), _shown == kind)) _shown = kind;
+            Tip($"Show the {kind} section.");
+            ImGui.SameLine();
+        }
+        ImGui.SameLine(0, 30);
+        foreach (var role in Enum.GetValues<Role>())
+        {
+            if (ImGui.RadioButton(role.ToString(), _part == role)) _part = role;
+            Tip($"Show the {role.ToString().ToLowerInvariant()} notes.");
+            ImGui.SameLine();
+        }
+        ImGui.NewLine();
+
+        if (_model.CanEditNotes)
+            ImGui.TextDisabled("Click to add or remove a note. Click a bar number to lock that bar.");
+        else
+        {
+            ImGui.TextDisabled("Showing the mood or remix version.");
+            ImGui.SameLine();
+            if (ImGui.Button("Keep it and edit")) _model.KeepArrangement();
+            Tip("Make this version the song, so its notes can be edited.");
+        }
+
+        PianoRoll(status);
+        WaveformView(status);
+    }
+
+    private void PianoRoll(PlayerStatus status)
+    {
+        var section = _model.Arranged.Song[_shown];
+        var notes = section[_part].Notes;
+        var drums = _part is Role.Drums or Role.Percussion;
+        // Drum parts have a fixed range; others follow their notes with room to add more.
+        var low = drums ? 34 : (notes.Count > 0 ? notes.Min(n => n.Pitch) : 60) - 4;
+        var high = drums ? 48 : Math.Max(low + 20, (notes.Count > 0 ? notes.Max(n => n.Pitch) : 72) + 4);
+
+        const float Keys = 40, Header = 22, Height = 305;
+        var width = ImGui.GetContentRegionAvail().X - Keys;
+        var row = Height / (high - low + 1);
+        var origin = ImGui.GetCursorScreenPos();
+        var grid = origin + new Vector2(Keys, Header);
+        var draw = ImGui.GetWindowDrawList();
+        float X(double tick) => grid.X + (float)(tick / section.LengthTicks) * width;
+        float Y(int pitch) => grid.Y + (high - pitch) * row;
+
+        ImGui.InvisibleButton("roll", new Vector2(Keys + width, Header + Height));
+        var clicked = ImGui.IsItemClicked();
+        Tip("Click to add or remove a note. Click a bar number to lock that bar.");
+
+        for (var pitch = low; pitch <= high; pitch++)
+        {
+            var inScale = drums || Music.InScale(pitch, _model.Arranged.Song.Tonic, _model.Arranged.Song.Mode);
+            draw.AddRectFilled(new Vector2(grid.X, Y(pitch)), new Vector2(grid.X + width, Y(pitch) + row - 1),
+                Colour(inScale ? 0.13f : 0.09f));
+            if (!drums && pitch % 12 == _model.Arranged.Song.Tonic)
+                draw.AddText(new Vector2(origin.X, Y(pitch) - 3), Colour(0.6f), PitchNames[pitch % 12]);
+        }
+
+        for (var step = 0; step <= section.Bars * 16; step += 4)
+            draw.AddLine(new Vector2(X(step * Music.TicksPerStep), grid.Y),
+                new Vector2(X(step * Music.TicksPerStep), grid.Y + Height), Colour(step % 16 == 0 ? 0.4f : 0.22f));
+
+        for (var bar = 0; bar < section.Bars; bar++)
+        {
+            var left = new Vector2(X(bar * Music.TicksPerBar) + 1, origin.Y);
+            var right = new Vector2(X((bar + 1) * Music.TicksPerBar) - 1, origin.Y + Header - 3);
+            var locked = _model.Project.Locks.Bar(_shown, bar);
+            draw.AddRectFilled(left, right, locked ? ImGui.GetColorU32(Theme.Accent) : Colour(0.18f));
+            draw.AddText(left + new Vector2(6, 1), locked ? ImGui.GetColorU32(Theme.OnAccent) : Colour(0.95f),
+                locked ? $"{bar + 1} locked" : $"{bar + 1}");
+        }
+
+        foreach (var note in notes.Where(n => n.Pitch >= low && n.Pitch <= high))
+            draw.AddRectFilled(new Vector2(X(note.Start), Y(note.Pitch)),
+                new Vector2(Math.Max(X(note.Start) + 3, X(note.Start + note.Length)), Y(note.Pitch) + row - 1),
+                ImGui.GetColorU32(Theme.Accent), 2);
+
+        if (status.Playing && status.Section == _shown)
+            draw.AddLine(new Vector2(X(status.Position), grid.Y), new Vector2(X(status.Position), grid.Y + Height),
+                Colour(0.95f), 2);
+        draw.AddRect(grid, grid + new Vector2(width, Height), ImGui.GetColorU32(ImGuiCol.Border));
+
+        if (!clicked) return;
+        var mouse = ImGui.GetMousePos();
+        if (mouse.X < grid.X || mouse.X >= grid.X + width) return;
+        var tick = (int)((mouse.X - grid.X) / width * section.LengthTicks);
+        if (mouse.Y < grid.Y) _model.ToggleLock(_shown, tick / Music.TicksPerBar);
+        else _model.ToggleNote(_shown, _part, tick, high - (int)((mouse.Y - grid.Y) / row));
+    }
+
+    private void WaveformView(PlayerStatus status)
+    {
+        ImGui.SeparatorText("Waveform: intro and loop");
+        // Rendering takes a moment, so it is redone on request rather than on every change.
+        if (ImGui.Button(_model.WaveformIsStale ? "Draw" : "Redraw")) _waveform = _model.Waveform();
+        Tip("Render the song and draw its loudness over time. It takes a moment.");
+        if (_waveform is not { } wave) return;
+        if (_model.WaveformIsStale)
+        {
+            ImGui.SameLine();
+            ImGui.TextDisabled("Out of date");
+        }
+
+        const float Height = 90;
+        var width = ImGui.GetContentRegionAvail().X;
+        var origin = ImGui.GetCursorScreenPos();
+        var draw = ImGui.GetWindowDrawList();
+        ImGui.Dummy(new Vector2(width, Height));
+        Tip("The loudness of the intro and the loop. The loop starts at the marked line.");
+        draw.AddRectFilled(origin, origin + new Vector2(width, Height), Colour(0.11f));
+        for (var x = 0; x < (int)width; x++)
+        {
+            var peak = wave.Peaks[(int)(x / width * wave.Peaks.Length)] * Height / 2;
+            draw.AddLine(origin + new Vector2(x, Height / 2 - peak), origin + new Vector2(x, Height / 2 + peak + 1),
+                ImGui.GetColorU32(Theme.Accent));
+        }
+
+        var loop = width * wave.LoopStart;
+        draw.AddLine(origin + new Vector2(loop, 0), origin + new Vector2(loop, Height), Colour(0.6f));
+        draw.AddText(origin + new Vector2(loop + 4, 2), Colour(0.7f), "Loop starts");
+        draw.AddRect(origin, origin + new Vector2(width, Height), ImGui.GetColorU32(ImGuiCol.Border));
+
+        if (!status.Playing || status.Section == SectionKind.Outro) return;
+        var song = _model.Arranged.Song;
+        var before = status.Section switch
+        {
+            SectionKind.Intro => 0,
+            SectionKind.A => song.Intro.LengthTicks,
+            _ => song.Intro.LengthTicks + song.A.LengthTicks,
+        };
+        var total = song.Intro.LengthTicks + song.A.LengthTicks + song.B.LengthTicks;
+        var at = width * (float)((before + status.Position) / total);
+        draw.AddLine(origin + new Vector2(at, 0), origin + new Vector2(at, Height), Colour(0.95f), 2);
+    }
+
+    private static uint Colour(float grey) => ImGui.GetColorU32(new Vector4(grey, grey, grey * 1.08f, 1));
+}
+
+internal sealed partial class EditorGame
+{
+    private string _midiPath = "";
+
+    private void FilesPanel()
+    {
+        ImGui.SeparatorText("Audio");
+        foreach (var format in Enum.GetValues<AudioFormat>())
+        {
+            if (ImGui.RadioButton(format.ToString().ToUpperInvariant(), _model.Format == format)) _model.Format = format;
+            Tip($"Save exported audio as {format.ToString().ToUpperInvariant()}.");
+            ImGui.SameLine();
+        }
+        ImGui.NewLine();
+        ImGui.BeginDisabled(_model.Job is not null);
+        if (ImGui.Button("Export game pack")) _model.ExportPack();
+        Tip("Save everything a game needs from this theme in a folder of its own.");
+        ImGui.SameLine();
+        if (ImGui.Button("Export all saved projects")) _model.ExportAllPacks();
+        Tip("Save a game pack for every project in the projects folder.");
+        ImGui.EndDisabled();
+        ImGui.TextWrapped("A pack has a mix for each game state, a stem for each part, the stingers, the outro, " +
+            "a MIDI file and a manifest. Low-CPU playback needs WAV stems.");
+
+        ImGui.SeparatorText("MIDI");
+        if (ImGui.Button("Export MIDI")) _model.ExportMidi();
+        Tip("Save the song as a MIDI file.");
+        ImGui.SetNextItemWidth(640);
+        ImGui.InputText("##midi", ref _midiPath, 500);
+        Tip("The full path of a .mid file to import.");
+        ImGui.SameLine();
+        ImGui.BeginDisabled(_dialog is not null);
+        if (ImGui.Button("Browse...##midi"))
+            BrowseInto("Choose a MIDI file", _midiPath, ".mid", "MIDI file", path => _midiPath = path);
+        Tip("Choose a .mid file on this computer.");
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        if (ImGui.Button("Import")) _model.ImportMidi(_midiPath.Trim().Trim('"'));
+        Tip("Replace the song with the notes in this MIDI file.");
+        ImGui.TextWrapped("Paste the full path of a .mid file to import it. It is read as 4/4, " +
+            "and its key and chords are estimated.");
+    }
+}

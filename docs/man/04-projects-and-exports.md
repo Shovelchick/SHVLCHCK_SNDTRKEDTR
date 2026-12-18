@@ -1,0 +1,230 @@
+# 4. Projects and exports
+
+[Manual contents](README.md) · [Previous](03-sound-and-adaptation.md) · [Next: Game integration](05-game-integration.md)
+
+## Project folder and data
+
+By default, the editor saves projects in a `Projects` folder beside the program, so the
+editor can be carried between machines. In **Options** (gear icon), under **Projects**,
+change **Save projects in**, either by typing a directory or using Browse. This directory
+controls the default location for dialogs and where exports and batch project discovery run.
+
+A project is a `.shvlproj` ZIP archive containing `project.json`. Schema version 3 stores the
+song (including generator version and actual notes), base tempo, octave, style, mix,
+SoundFont path, mood, remixes and locks. Its SoundFont is external. Playback state,
+transient intensity, UI preferences and undo history are not stored in the project.
+
+## Create, save and reopen
+
+1. Make a change to the theme; the **Unsaved changes** text appears in the Project row.
+2. Enter a descriptive name, such as `dungeon-combat-v01`.
+3. Click **Save** or use the save shortcut. Choose a filename and location in the
+   operating system's dialog.
+4. Confirm the success message. Save is disabled when there are no project changes.
+5. To reopen, click **Load** and select the saved `.shvlproj`.
+
+Every Save opens a location dialog; the project name is a suggested filename, not an
+automatic link to the previously saved path. If the native dialog is unavailable, Save
+falls back to the configured projects folder; Load offers a list of files there.
+
+**Important:** save work before loading another project, replacing a template or importing
+MIDI. Loading resets undo/redo history. Saving to an existing filename replaces that file;
+use versioned names to preserve alternate mixes. Exports also use predictable names and
+may overwrite earlier output without a separate confirmation.
+
+### Undo and redo
+
+Use the curved arrow buttons or keyboard shortcuts after edits. Consecutive slider edits
+with the same history label may be grouped into one undo step. A new edit after Undo
+clears the redo history. Loading a file resets both stacks. Undo/redo is not a backup
+system; save separate versions for large changes.
+
+## Recover unsaved work
+
+The editor checks for autosave data approximately every five seconds and on normal
+unload. A separate recovery copy is written to the `Data` folder beside the program, not the
+ordinary project folder. On a later launch, **Unsaved work** offers:
+
+- **Listen:** preview the recovery theme without opening it (synth fallback for Realistic).
+- **Recover:** open the saved recovery copy; save it immediately under a useful filename.
+- **Discard:** permanently delete that recovery copy. Do not use this if you might need it.
+
+The `Data` folder beside the program contains `autosave.shvlproj` and `settings.json`.
+Nothing is written to the user profile. It is not a rolling history of all edits.
+If you upgraded from an earlier version, the first launch copies an old
+`LocalAppData/SHVLCHCK/SoundtrackEngine` folder into `Data`, and moves an old
+`Documents/SHVLCHCK Soundtrack Engine` projects folder to `Projects`.
+Keep a backup of project files and licensed SoundFonts; a crash just before autosave can
+lose recent edits.
+
+The loader supports older schemas 1–3, sets defaults for the first schema and rejects
+future versions. Keep the original when migrating or diagnosing a damaged archive.
+
+## Export a WAV mix
+
+1. Set the desired game state on **Song**, for example Exploration.
+2. Confirm the composition, tempo, octave, style and mixer.
+3. Click **Export WAV** on the Song tab.
+4. Locate both files in the configured projects folder.
+
+For example, Adventure seed 1 in Chiptune/Exploration generates:
+```text
+adventure-1-chiptune-exploration.wav
+adventure-1-chiptune-exploration-loop.wav
+```
+
+The full WAV is the intro followed by **two passes** of A/B, with loop metadata pointing
+to the second pass. This lets release and effect tails come from the first pass. The
+`-loop.wav` file is that second pass alone, ready for continuous repetition. Neither
+includes the outro. These files are 48 kHz, stereo, 16-bit PCM WAV. The WAV export does
+not honor the OGG format radio button on Files; it always writes WAV.
+
+A host that ignores embedded loop points will play the full file once or repeat from its
+beginning, including the intro. Use the loop-only file for simple looping or configure
+the host to loop at the exact sample-frame interval. Do not place a crossfade over a
+properly prepared loop without checking its seam.
+
+## Export a game pack
+
+1. Open **Files**.
+2. Select **WAV** (lossless PCM; required for the engine's built-in stem player) or
+   **OGG** (compressed Ogg Vorbis).
+3. Click **Export game pack**.
+4. Wait for the background job's status message; keep the editor open.
+5. Open the resulting folder. For a current Adventure/Chiptune theme with seed 1, the
+   folder is `pack-adventure-1-chiptune` within the configured projects folder.
+
+Example WAV pack layout:
+```text
+pack-adventure-1-chiptune/
+  manifest.json
+  song.mid
+  outro.wav
+  states/
+    exploration.wav
+    combat.wav
+    low-health.wav
+  stems/
+    drums.wav
+    bass.wav
+    harmony.wav
+    melody.wav
+    percussion.wav
+  stingers/
+    victory.wav
+    levelup.wav
+    gameover.wav
+    itemget.wav
+    questcomplete.wav
+    danger.wav
+    bossappears.wav
+    discovery.wav
+    checkpoint.wav
+    playerdeath.wav
+    lowtime.wav
+    puzzlesolved.wav
+    areaentered.wav
+```
+
+OGG packs use `.ogg` instead of `.wav` for audio. The MIDI and JSON filenames stay the same.
+
+| Component | Purpose |
+| --- | --- |
+| State mixes | Whole arranged theme in each built-in game state, with loop points |
+| Stems | Role-isolated, synchronized theme audio, with project mix/effects; all roles enabled for export |
+| Stingers | Individual recorded cues in the key of the exported theme |
+| Outro | Separate musical ending with time for audio tails |
+| MIDI | Note data for all sections, marked with section names |
+| Manifest | Version, BPM, sample rate, loop bounds, relative filenames and ownership notice |
+
+Review mute/solo settings before export: the stem renderer solos one role at a time,
+but other mix choices such as mute and role volume still affect exported audio.
+The sum of stems is not guaranteed to be sample-identical to the full mix because
+processing (including clipping and the master's filter) differs.
+
+### Loop metadata
+
+The full exported audio and the repeat interval are different:
+
+```mermaid
+flowchart LR
+    I[Intro] --> P1[First A/B pass] --> P2[Second A/B pass]
+    P2 -->|Repeat to start of second pass| P2
+    P2 -.->|Loop-only file contains this pass| L[Loop-only WAV]
+```
+
+The manifest format is currently version 1 and expresses loop start and end in sample
+frames (end exclusive), not seconds or interleaved sample indices. The WAV writer stores
+loop data in the `smpl` chunk. OGG includes `LOOPSTART` and `LOOPLENGTH` comments.
+
+For example, at 120 BPM, 48 kHz, a generated two-bar intro lasts four seconds and
+a 16-bar A/B pass lasts 32 seconds. The full file lasts approximately 68 seconds;
+the loop starts at about 36 seconds (1,728,000 frames) and ends at about 68 seconds
+(3,264,000 frames). Use the actual manifest values for playback rather than these
+example values or a rounded displayed length. All playback libraries do not honor
+the same embedded tags; verify the target decoder and loop seam.
+
+## Batch export
+
+1. Ensure every project to export is saved directly in the configured project folder;
+   nested folders are not searched.
+2. Open **Files**, select WAV or OGG and click **Export all saved projects**.
+3. The editor creates a `pack-<project-filename-without-extension>` directory for each
+   saved project. It does not include unsaved work in this batch.
+4. Wait for the reported exported count and any failure details. Keep the editor open.
+   Correct failed paths or unreadable project/SoundFont files and retry as necessary.
+
+Pack jobs run one at a time in the background. The other single-file actions and the
+waveform may take time on the UI thread.
+
+## MIDI export and import
+
+MIDI stores musical events, not recorded audio, effects, mixer levels or SoundFont samples.
+
+### Export
+
+1. Open **Files**, click **Export MIDI**.
+2. Find `<genre>-<seed>-<style>.mid` in the project folder.
+3. Open the file in a MIDI-compatible DAW to edit or render with its own instruments.
+
+The exported MIDI is based on the arranged notes and playing tempo; it includes tracks
+named for the roles and Intro, A, B, Outro, End markers. Playback-only octave/mixer and
+audio effects are not baked into MIDI.
+
+### Import
+
+1. Save the current project.
+2. On **Files**, click **Browse...** in the MIDI row or paste an absolute `.mid` path.
+3. Click **Import**. The composition is replaced, tempo is taken from the import,
+   mood/remixes and locks are reset; current style, mix and octave remain.
+4. Open **Notes** and check each role. Adjust sound and save a new project.
+
+Import treats music as 4/4 and uses the first tempo (or 120 BPM if omitted); it estimates
+key and chords. It uses named role tracks when recognizable, identifies channel 10
+drums, and otherwise assigns pitched groups by register (lowest bass, highest melody,
+others harmony). Drum pitches map to the supported kit. With matching engine markers it
+reconstructs section boundaries; without them, the imported music is used for A and B,
+with the first/last bar used as intro/outro. The import limits a section to 256 bars
+and does not support SMPTE/frame-timed MIDI, empty MIDI, arbitrary tempo maps or full DAW
+round-tripping. Inspect the result, since automatic role assignment and key estimates can
+differ from the original author's intent.
+
+## Backup and ownership
+
+Keep project files, exported assets, SoundFonts (where their licenses permit), their
+license notices and the exact engine version used for production. A MIDI or WAV file is
+not a replacement for an editable project.
+
+The authors claim no rights in the music you create with SHVLCHCK Soundtrack Editor and request
+no royalties or attribution for it. Imported MIDI, samples and SoundFonts retain their
+licenses. Ensure you have rights to use and distribute them. The engine code is Apache
+2.0 licensed; see the repository license and third-party notices when distributing code
+or dependencies. The ownership notice is not a guarantee of copyright protection for
+machine-generated output in every jurisdiction.
+
+Source references: [project format](../../src/SHVLCHCK.Soundtrack.Core/ProjectFile.cs),
+[editor file actions](../../src/SHVLCHCK.Soundtrack.Editor/EditorModel.cs),
+[WAV export](../../src/SHVLCHCK.Soundtrack.Export/WavExporter.cs),
+[pack exporter](../../src/SHVLCHCK.Soundtrack.Export/GamePack.cs),
+[manifest](../../src/SHVLCHCK.Soundtrack.Runtime/PackManifest.cs),
+[MIDI import/export](../../src/SHVLCHCK.Soundtrack.Export/MidiFiles.cs).

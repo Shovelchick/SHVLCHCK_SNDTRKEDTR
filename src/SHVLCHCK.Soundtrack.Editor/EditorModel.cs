@@ -1,0 +1,457 @@
+// SHVLCHCK_SNDTRKEDTR
+// Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
+// Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
+
+using SHVLCHCK.Soundtrack.Audio;
+using SHVLCHCK.Soundtrack.Core;
+using SHVLCHCK.Soundtrack.Export;
+using SHVLCHCK.Soundtrack.Runtime;
+
+namespace SHVLCHCK.Soundtrack.Editor;
+
+/// <summary>The editor's state and actions, with no UI code.</summary>
+internal sealed class EditorModel
+{
+    private static readonly TimeSpan AutosaveEvery = TimeSpan.FromSeconds(5);
+
+    private readonly string _autosave;
+    private readonly History<Project> _history = new(Project.FromSeed(1));
+    private Project _applied, _saved, _autosaved;
+    private GameState _requested = GameState.Exploration;
+    private SoundBank? _bank;
+    private (Song Song, Mood Mood, Remix Remix, Arrangement Result)? _arranged;
+    private Arrangement _appliedArrangement;
+    private (Project Project, string State, Waveform Result)? _waveform;
+    private Task<string>? _job;
+    private string _jobName = "";
+    private TimeSpan _sinceAutosave;
+
+    /// <param name="projectFolder">Where projects and exports go.</param>
+    /// <param name="autosaveFolder">Where unsaved work is kept in case of a crash.</param>
+    public EditorModel(string projectFolder, string autosaveFolder)
+    {
+        ProjectFolder = projectFolder;
+        _autosave = Path.Combine(autosaveFolder, "autosave" + ProjectFile.Extension);
+        _applied = _saved = _autosaved = _history.Present;
+        _appliedArrangement = Arranged;
+        CanRecover = File.Exists(_autosave);
+    }
+
+    public SoundtrackPlayer Player { get; } = new();
+
+    /// <summary>Where projects and exports go. Changing it affects the next save, load or export.</summary>
+    public string ProjectFolder { get; set; }
+
+    public Project Project => _history.Present;
+
+    public bool Dirty => Project != _saved;
+
+    /// <summary>True while unsaved work from an earlier run is waiting to be recovered or discarded.</summary>
+    public bool CanRecover { get; private set; }
+
+    public string? UndoLabel => _history.UndoLabel;
+
+    public string? RedoLabel => _history.RedoLabel;
+
+    public string Message { get; private set; } = "";
+
+    /// <summary>Shows a note to the person, such as why something did not happen.</summary>
+    public void Tell(string message) => Message = message;
+
+    public AudioFormat Format { get; set; } = AudioFormat.Wav;
+
+    /// <summary>The export running in the background, if any.</summary>
+    public Task? Job => _job;
+
+    /// <summary>The song as it plays, with mood and remixes applied.</summary>
+    public Arrangement Arranged
+    {
+        get
+        {
+            var p = Project;
+            if (_arranged is { } cached && cached.Song == p.Song && cached.Mood == p.Mood && cached.Remix == p.Remix)
+                return cached.Result;
+            var result = Arranger.Arrange(p.Song, p.Mood, p.Remix);
+            _arranged = (p.Song, p.Mood, p.Remix, result);
+            return result;
+        }
+    }
+
+    public double PlayingTempo => Project.Tempo * Arranged.TempoScale;
+
+    /// <summary>Notes can be edited only while what is shown is what is stored.</summary>
+    public bool CanEditNotes => ReferenceEquals(Arranged.Song, Project.Song);
+
+    public void Generate(ulong seed) => Change(Compose(seed, Project.Song.Genre), "generate");
+
+    /// <summary>The same seed written in another genre.</summary>
+    public void SetGenre(string genre) => Change(Compose(Project.Song.Seed, genre), "genre");
+
+    /// <summary>Changes the instruments, and the mixer to the settings that go with them.</summary>
+    public void SetStyle(string style) =>
+        Change(Project with { Style = style, Mix = Catalog.FindStyle(style).Mix }, "style");
+
+    public void UsePreset(Preset preset) => Change(
+        Project.FromSeed(preset.Seed, preset.Genre, preset.Style) with
+        {
+            Mood = preset.Mood,
+            Remix = preset.Remix,
+            SoundFont = Project.SoundFont,
+        }, "template");
+
+    public void SetMix(Mix mix) => Change(Project with { Mix = mix }, "mixer", merge: true);
+
+    public void SetSoundFont(string path) => Try("Load SoundFont", () =>
+    {
+        _bank = SoundBank.Load(path);
+        Change(Project with { SoundFont = path }, "SoundFont");
+        Message = $"Loaded {Path.GetFileName(path)}. Check its license before shipping music made with it.";
+    });
+
+    public void SetMood(Mood mood) => Change(Project with { Mood = mood }, "mood");
+
+    public void ToggleRemix(Remix remix)
+    {
+        var next = Project.Remix ^ remix;
+        // Turning one of the pair on turns the other off.
+        if (remix == Remix.Simple) next &= ~Remix.Complex;
+        if (remix == Remix.Complex) next &= ~Remix.Simple;
+        Change(Project with { Remix = next }, "remix");
+    }
+
+    public void ToggleLock(Role role) => Change(Project with { Locks = Project.Locks.Toggle(role) }, "lock");
+
+    public void ToggleLock(SectionKind section, int bar) =>
+        Change(Project with { Locks = Project.Locks.Toggle(section, bar) }, "lock");
+
+    /// <summary>New notes for everything that is not locked, over the same chords.</summary>
+    public void Vary(ulong seed) =>
+        Change(Project with { Song = Composer.Regenerate(Project.Song, seed, Project.Locks) }, "variation");
+
+    /// <summary>Makes the arranged notes the song itself, so they can be edited.</summary>
+    public void KeepArrangement() => Change(Project with
+    {
+        Song = Arranged.Song,
+        Tempo = (int)Math.Round(PlayingTempo),
+        Mood = default,
+        Remix = Remix.None,
+    }, "keep version");
+
+    /// <summary>Removes the note at this place, or adds one if there is none.</summary>
+    public void ToggleNote(SectionKind kind, Role role, int tick, int pitch)
+    {
+        if (!CanEditNotes) return;
+        var song = Project.Song;
+        var section = song[kind];
+        var notes = section[role].Notes;
+        var drums = role is Role.Drums or Role.Percussion;
+        if (!drums) while (!Music.InScale(pitch, song.Tonic, song.Mode)) pitch--;
+
+        var hit = notes.Where(n => n.Pitch == pitch && n.Start <= tick && tick < n.Start + Math.Max(n.Length, Music.TicksPerStep))
+            .ToList();
+        var start = tick / Music.TicksPerStep * Music.TicksPerStep;
+        var length = drums ? Music.TicksPerStep / 2 : Music.TicksPerStep * 7 / 4;
+        var edited = hit.Count > 0
+            ? notes.Except(hit)
+            : notes.Append(new Note(start, Math.Min(length, section.LengthTicks - start), pitch, 96));
+        Change(Project with { Song = song.With(kind, section.With(role, edited)) }, "note");
+    }
+
+    /// <summary>The shape of the intro and one pass of the loop in the chosen state.</summary>
+    public Waveform Waveform()
+    {
+        if (_waveform is { } cached && cached.Project == Project && cached.State == _requested.Name)
+            return cached.Result;
+
+        var (samples, intro) = WavExporter.Render(
+            Arranged.Song, _requested, PlayingTempo, Project.Octave, CurrentSound());
+        var frames = intro + (samples.Length / 2 - intro) / 2;
+        var peaks = new float[1000];
+        for (var i = 0; i < frames * 2; i++)
+        {
+            var at = (int)((long)(i / 2) * peaks.Length / frames);
+            peaks[at] = Math.Max(peaks[at], Math.Abs(samples[i]));
+        }
+
+        var result = new Waveform(peaks, (float)intro / frames);
+        _waveform = (Project, _requested.Name, result);
+        return result;
+    }
+
+    public bool WaveformIsStale =>
+        _waveform is not { } cached || cached.Project != Project || cached.State != _requested.Name;
+
+    private Project Compose(ulong seed, string genre)
+    {
+        var song = Composer.Compose(seed, genre);
+        return Project with { Song = song, Tempo = song.Bpm, Locks = new Locks(Project.Locks.Parts) };
+    }
+
+    // The SoundFont is read once and kept while projects keep naming it.
+    private Sound CurrentSound()
+    {
+        if (Project.SoundFont is not { } path) _bank = null;
+        else if (_bank?.Path != path)
+        {
+            _bank = null;
+            Try("Load SoundFont", () => _bank = SoundBank.Load(path));
+        }
+        return new Sound(Catalog.FindStyle(Project.Style), Project.Mix, _bank, Arranged.Cutoff);
+    }
+
+    public void SetTempo(int bpm) => Change(Project with { Tempo = bpm }, "tempo", merge: true);
+
+    public void SetOctave(int octaves) => Change(Project with { Octave = octaves }, "octave", merge: true);
+
+    public void Undo()
+    {
+        if (_history.Undo()) Apply();
+    }
+
+    public void Redo()
+    {
+        if (_history.Redo()) Apply();
+    }
+
+    public void Play()
+    {
+        Player.SetOctave(Project.Octave);
+        Player.Play(Arranged.Song, Quantize.Immediate, bpm: PlayingTempo, sound: CurrentSound());
+    }
+
+    public void SetState(GameState state)
+    {
+        _requested = state;
+        Player.SetState(state);
+    }
+
+    public IReadOnlyList<string> ProjectNames() => Directory.Exists(ProjectFolder)
+        ? [.. Directory.EnumerateFiles(ProjectFolder, "*" + ProjectFile.Extension)
+            .Select(f => Path.GetFileNameWithoutExtension(f)).Order()]
+        : [];
+
+    /// <summary>Saves the project in the projects folder under this name.</summary>
+    public void Save(string name) => Try("Save", () => Write(PathOf(name)));
+
+    /// <summary>Saves the project to a file the user chose.</summary>
+    public void SaveTo(string path) => Try("Save", () => Write(path));
+
+    /// <summary>Opens a project from the projects folder by name.</summary>
+    public void Open(string name) => Try("Open", () => Read(PathOf(name)));
+
+    /// <summary>Opens a project from a file the user chose.</summary>
+    public void OpenFrom(string path) => Try("Open", () => Read(path));
+
+    private void Write(string path)
+    {
+        ProjectFile.Save(path, Project);
+        _saved = Project;
+        if (!CanRecover) File.Delete(_autosave);
+        Message = $"Saved {Path.GetFileName(path)} in {Path.GetDirectoryName(Path.GetFullPath(path))}";
+    }
+
+    private void Read(string path)
+    {
+        var project = ProjectFile.Load(path);
+        _history.Reset(project);
+        _saved = project;
+        Apply();
+        Message = $"Opened {Path.GetFileNameWithoutExtension(path)}";
+    }
+
+    /// <summary>Plays the unsaved work from the previous session, without opening it.</summary>
+    public void Listen() => Try("Listen", () =>
+    {
+        var project = ProjectFile.Load(_autosave);
+        var arranged = Arranger.Arrange(project.Song, project.Mood, project.Remix);
+        Player.SetOctave(project.Octave);
+        // A SoundFont is not loaded for a preview, so the Realistic style is heard on the simple synth.
+        Player.Play(arranged.Song, Quantize.Immediate, bpm: project.Tempo * arranged.TempoScale,
+            sound: new Sound(Catalog.FindStyle(project.Style), project.Mix, null, arranged.Cutoff));
+    });
+
+    public void Recover() => Try("Recover", () =>
+    {
+        Player.Stop();
+        var project = ProjectFile.Load(_autosave);
+        CanRecover = false;
+        _history.Apply(project, "recover");
+        _autosaved = project;
+        Apply();
+        Message = "Recovered unsaved work. Save it to keep it.";
+    });
+
+    public void DiscardRecovery() => Try("Discard", () =>
+    {
+        Player.Stop();
+        File.Delete(_autosave);
+        CanRecover = false;
+    });
+
+    /// <summary>Call once per frame. Unsaved changes are written aside every few seconds.</summary>
+    public void Update(TimeSpan elapsed)
+    {
+        Player.Update();
+        FinishJob();
+        _sinceAutosave += elapsed;
+        if (_sinceAutosave >= AutosaveEvery) Autosave();
+    }
+
+    /// <summary>Writes unsaved work aside now, and removes the copy when there is nothing to lose.</summary>
+    public void Autosave()
+    {
+        _sinceAutosave = TimeSpan.Zero;
+        // Work waiting to be recovered must not be overwritten before the user has decided.
+        if (CanRecover) return;
+        Try("Autosave", () =>
+        {
+            if (!Dirty)
+            {
+                if (File.Exists(_autosave)) File.Delete(_autosave);
+            }
+            else if (Project != _autosaved || !File.Exists(_autosave)) ProjectFile.Save(_autosave, Project);
+            _autosaved = Project;
+        });
+    }
+
+    /// <summary>Exports the mix of the last chosen state at the project's tempo and octave.</summary>
+    public void Export() => Try("Export", () =>
+    {
+        var name = $"{Project.Song.Genre}-{Project.Song.Seed}-{Project.Style}-{_requested.Name}"
+            .ToLowerInvariant().Replace(' ', '-');
+        var files = WavExporter.Export(
+            Arranged.Song, _requested, ProjectFolder, name, PlayingTempo, Project.Octave, CurrentSound());
+        Message = $"Saved {Path.GetFileName(files.FullPath)} and {Path.GetFileName(files.LoopPath)} in {ProjectFolder}";
+    });
+
+    /// <summary>Everything a game needs from this theme, in a folder of its own.</summary>
+    public void ExportPack()
+    {
+        var (song, tempo, octave, sound) = (Arranged.Song, PlayingTempo, Project.Octave, CurrentSound());
+        var (format, folder) = (Format, Path.Combine(ProjectFolder, $"pack-{ThemeName}"));
+        Start("Export pack", () =>
+        {
+            GamePack.Export(song, folder, format, tempo, octave, sound);
+            return $"Saved the game pack in {folder}";
+        });
+    }
+
+    /// <summary>A game pack for every saved project.</summary>
+    public void ExportAllPacks()
+    {
+        var (names, format, folder) = (ProjectNames(), Format, ProjectFolder);
+        Start("Batch export", () =>
+        {
+            var failed = new List<string>();
+            foreach (var name in names)
+                try
+                {
+                    var project = ProjectFile.Load(Path.Combine(folder, name + ProjectFile.Extension));
+                    var arranged = Arranger.Arrange(project.Song, project.Mood, project.Remix);
+                    var bank = project.SoundFont is { } path ? SoundBank.Load(path) : null;
+                    var sound = new Sound(Catalog.FindStyle(project.Style), project.Mix, bank, arranged.Cutoff);
+                    GamePack.Export(arranged.Song, Path.Combine(folder, $"pack-{name}"), format,
+                        project.Tempo * arranged.TempoScale, project.Octave, sound);
+                }
+                // One bad project should not stop the rest.
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    failed.Add($"{name} ({e.Message})");
+                }
+            var done = $"Exported {names.Count - failed.Count} of {names.Count} projects into {folder}";
+            return failed.Count == 0 ? done : $"{done}. Failed: {string.Join(", ", failed)}";
+        });
+    }
+
+    public void ExportMidi() => Try("Export MIDI", () =>
+    {
+        Directory.CreateDirectory(ProjectFolder);
+        var path = Path.Combine(ProjectFolder, ThemeName + ".mid");
+        MidiFiles.Write(path, Arranged.Song, PlayingTempo);
+        Message = $"Saved {path}";
+    });
+
+    public void ImportMidi(string path) => Try("Import MIDI", () =>
+    {
+        var song = MidiFiles.Read(path);
+        Change(Project with
+        {
+            Song = song,
+            Tempo = song.Bpm,
+            Mood = default,
+            Remix = Remix.None,
+            Locks = default,
+        }, "import");
+        Message = $"Imported {Path.GetFileName(path)}. The file keeps whatever license it came with.";
+    });
+
+    private string ThemeName => $"{Project.Song.Genre}-{Project.Song.Seed}-{Project.Style}".ToLowerInvariant();
+
+    // Exports take seconds, so they run off the UI thread, one at a time.
+    private void Start(string name, Func<string> work)
+    {
+        if (_job is not null) return;
+        (_jobName, _job) = (name, Task.Run(work));
+        Message = $"{name} is running...";
+    }
+
+    private void FinishJob()
+    {
+        if (_job is not { IsCompleted: true } job) return;
+        _job = null;
+        Message = job.Exception is { } error
+            ? $"{_jobName} failed: {error.GetBaseException().Message}"
+            : job.Result;
+    }
+
+    private void Change(Project next, string label, bool merge = false)
+    {
+        _history.Apply(next, label, merge);
+        Apply();
+    }
+
+    // Brings the player in line with the project.
+    private void Apply()
+    {
+        var (next, arranged) = (Project, Arranged);
+        if (Player.Status.Playing)
+        {
+            Player.SetOctave(next.Octave);
+            // Another theme or other instruments cross over. New notes over the same chords keep the place.
+            if (next.Style != _applied.Style || next.SoundFont != _applied.SoundFont
+                || !SameFrame(next.Song, _applied.Song))
+                Player.Play(arranged.Song, bpm: PlayingTempo, sound: CurrentSound());
+            else
+            {
+                if (arranged != _appliedArrangement) Player.Revise(arranged.Song, cutoff: arranged.Cutoff);
+                Player.SetTempo(PlayingTempo);
+                Player.SetMix(next.Mix);
+            }
+        }
+        (_applied, _appliedArrangement) = (next, arranged);
+        Message = "";
+    }
+
+    private static bool SameFrame(Song a, Song b) =>
+        a.Genre == b.Genre && a.Tonic == b.Tonic && a.Mode == b.Mode
+        && a.A.Chords.SequenceEqual(b.A.Chords) && a.B.Chords.SequenceEqual(b.B.Chords);
+
+    private string PathOf(string name)
+    {
+        if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new InvalidDataException("That is not a usable file name.");
+        return Path.Combine(ProjectFolder, name + ProjectFile.Extension);
+    }
+
+    private void Try(string action, Action work)
+    {
+        try { work(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Message = $"{action} failed: {e.Message}";
+        }
+    }
+}
+
+/// <summary>Peak levels across the intro and the loop, and where the loop starts (0 to 1).</summary>
+internal sealed record Waveform(float[] Peaks, float LoopStart);

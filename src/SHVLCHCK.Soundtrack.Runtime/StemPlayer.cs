@@ -1,0 +1,144 @@
+// SHVLCHCK_SNDTRKEDTR
+// Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
+// Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
+
+using System.Buffers.Binary;
+using NAudio.Dsp;
+using SHVLCHCK.Soundtrack.Audio;
+using SHVLCHCK.Soundtrack.Core;
+
+namespace SHVLCHCK.Soundtrack.Runtime;
+
+/// <summary>
+/// Plays the pre-rendered stems of a game pack, for machines that cannot spare the time to synthesise.
+/// States and intensity fade layers as <see cref="SoundtrackPlayer"/> does; tempo, key and notes are
+/// fixed. Needs WAV stems.
+/// </summary>
+public sealed class StemPlayer
+{
+    private sealed record Change(GameState State, bool OnBar);
+
+    private readonly short[]?[] _stems = new short[Enum.GetValues<Role>().Length][];
+    private readonly float[] _gains, _targets;
+    private readonly BiQuadFilter _left = BiQuadFilter.LowPassFilter(SongRenderer.SampleRate, SongRenderer.OpenCutoff, 0.707f);
+    private readonly BiQuadFilter _right = BiQuadFilter.LowPassFilter(SongRenderer.SampleRate, SongRenderer.OpenCutoff, 0.707f);
+    private readonly int _frames, _loopStart, _loopEnd;
+    private readonly double _barFrames;
+
+    private volatile Change? _pending;
+    private int _position;
+
+    private StemPlayer(PackManifest manifest, string folder, GameState state)
+    {
+        foreach (var (name, file) in manifest.Stems)
+            if (Enum.TryParse<Role>(name, out var role))
+                _stems[(int)role] = ReadWav(Path.Combine(folder, file));
+
+        var lengths = _stems.OfType<short[]>().Select(s => s.Length / 2).ToList();
+        if (lengths.Count == 0) throw new InvalidDataException("The pack has no stems.");
+        _frames = lengths.Min();
+        (_loopStart, _loopEnd) = (manifest.LoopStart, Math.Min(manifest.LoopEnd, _frames));
+        if (_loopStart >= _loopEnd) throw new InvalidDataException("The stems are shorter than the loop.");
+        _barFrames = 4 * 60.0 / manifest.Bpm * manifest.SampleRate;
+
+        _gains = new float[_stems.Length];
+        _targets = new float[_stems.Length];
+        State = state;
+        Aim(state);
+        _targets.CopyTo(_gains, 0);
+        ApplyFilter(state.Cutoff);
+    }
+
+    /// <summary>Reads a pack into memory.</summary>
+    /// <exception cref="InvalidDataException">The pack cannot be played from stems.</exception>
+    public static StemPlayer Load(string folder, GameState? initialState = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        var manifest = PackManifest.Load(folder);
+        if (manifest.SampleRate != SongRenderer.SampleRate)
+            throw new InvalidDataException($"Stems must be {SongRenderer.SampleRate} Hz.");
+        return new StemPlayer(manifest, folder, initialState ?? GameState.Exploration);
+    }
+
+    /// <summary>The state in effect, which a requested change replaces once it takes hold.</summary>
+    public GameState State { get; private set; }
+
+    /// <summary>Changes state, at once or on the next bar.</summary>
+    public void SetState(GameState state, bool onBar = true)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        _pending = new Change(state, onBar);
+    }
+
+    /// <summary>Overwrites <paramref name="buffer"/> with 48 kHz interleaved stereo. Audio thread only.</summary>
+    public void Render(Span<float> buffer)
+    {
+        const float FadePerFrame = 1f / (0.25f * SongRenderer.SampleRate);
+        for (var i = 0; i < buffer.Length; i += 2)
+        {
+            if (_pending is { } change && (!change.OnBar || _position % _barFrames < 1))
+            {
+                _pending = null;
+                State = change.State;
+                Aim(change.State);
+                ApplyFilter(change.State.Cutoff);
+            }
+
+            float left = 0, right = 0;
+            for (var role = 0; role < _stems.Length; role++)
+            {
+                if (_stems[role] is not { } stem) continue;
+                var gain = _gains[role] += Math.Clamp(_targets[role] - _gains[role], -FadePerFrame, FadePerFrame);
+                left += stem[_position * 2] / 32768f * gain;
+                right += stem[_position * 2 + 1] / 32768f * gain;
+            }
+            buffer[i] = Math.Clamp(_left.Transform(left), -1, 1);
+            buffer[i + 1] = Math.Clamp(_right.Transform(right), -1, 1);
+
+            if (++_position >= _loopEnd) _position = _loopStart;
+        }
+    }
+
+    private void Aim(GameState state)
+    {
+        for (var role = 0; role < _targets.Length; role++)
+            _targets[role] = state.Plays((Role)role, state.Intensity) ? 1 : 0;
+    }
+
+    private void ApplyFilter(float cutoff)
+    {
+        _left.SetLowPassFilter(SongRenderer.SampleRate, cutoff, 0.707f);
+        _right.SetLowPassFilter(SongRenderer.SampleRate, cutoff, 0.707f);
+    }
+
+    // Reads the 16 bit stereo WAV files the exporter writes.
+    private static short[] ReadWav(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        ReadOnlySpan<byte> file = bytes;
+        if (file.Length >= 12 && file[..4].SequenceEqual("RIFF"u8) && file[8..12].SequenceEqual("WAVE"u8))
+        {
+            var stereo16 = false;
+            for (var at = 12; at + 8 <= file.Length;)
+            {
+                var id = file.Slice(at, 4);
+                var size = BinaryPrimitives.ReadInt32LittleEndian(file[(at + 4)..]);
+                if (size < 0 || size > file.Length - at - 8) break;
+                var body = file.Slice(at + 8, size);
+                if (id.SequenceEqual("fmt "u8) && size >= 16)
+                    stereo16 = BinaryPrimitives.ReadInt16LittleEndian(body) == 1
+                        && BinaryPrimitives.ReadInt16LittleEndian(body[2..]) == 2
+                        && BinaryPrimitives.ReadInt16LittleEndian(body[14..]) == 16;
+                else if (id.SequenceEqual("data"u8) && stereo16)
+                {
+                    var samples = new short[size / 2];
+                    for (var i = 0; i < samples.Length; i++)
+                        samples[i] = BinaryPrimitives.ReadInt16LittleEndian(body[(i * 2)..]);
+                    return samples;
+                }
+                at += 8 + size + (size & 1);
+            }
+        }
+        throw new InvalidDataException($"{Path.GetFileName(path)} is not a 16 bit stereo WAV file.");
+    }
+}

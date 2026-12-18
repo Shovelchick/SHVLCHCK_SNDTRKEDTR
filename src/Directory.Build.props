@@ -1,0 +1,18 @@
+<Project>
+  <Import Project="../Directory.Build.props" />
+
+  <!-- The libraries are NuGet packages. The editor opts out. Source files carry the same Apache 2.0 notice. -->
+  <PropertyGroup>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <Copyright>Copyright 2026 A Pretty Cool Program</Copyright>
+    <Version>0.2.2</Version>
+    <Authors>SHVLCHCK</Authors>
+    <PackageTags>monogame;music;soundtrack;adaptive-music;procedural;game-audio</PackageTags>
+    <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)PACKAGE.md;$(MSBuildThisFileDirectory)../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

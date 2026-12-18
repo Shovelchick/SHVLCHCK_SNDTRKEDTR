@@ -1,0 +1,145 @@
+# 3. Sound and adaptive music
+
+[Manual contents](README.md) · [Previous](02-composing.md) · [Next: Projects and exports](04-projects-and-exports.md)
+
+## Mix a soundtrack
+
+Open **Sound and mixer**. The five role channels are independent; the mix is stored in
+the project. Use headphones or speakers at a moderate level and compare changes at equal
+perceived loudness.
+
+| Control | Range | Use |
+| --- | --- | --- |
+| Volume | 0–1.5 | Adjust the role level; 1 is unity for this control |
+| Pan | -1 to +1 | Left to right; 0 is center |
+| Reverb | 0–1 | Amount of room sound for the role |
+| Echo | 0–1 | Amount of delayed signal (not used with active SoundFont) |
+| Mute | On/off | Silence a role |
+| Solo | On/off | Hear only selected solo roles, subject to other playback controls |
+| Reverb room size | 0–1 | Shared room size |
+| Echo time | 0.25–2 beats | Shared delay interval in musical beats |
+| Echo repeats | 0–0.8 | Shared feedback amount |
+
+Try reducing Harmony and Percussion before increasing Melody or Bass. Test Combat
+with all layers enabled to hear the densest mix. Solo and mute are useful diagnostics;
+clear temporary settings before exporting. Selecting another style resets the mixer.
+The renderer uses soft clipping; it does not include look-ahead limiting or loudness
+normalization. Use an external audio tool for final loudness measurement if needed.
+
+## Load realistic instruments
+
+1. Obtain a legitimately licensed SoundFont file with the extension `.sf2`.
+2. Choose **Realistic** in the Style selector.
+3. Open **Sound and mixer**, locate **SoundFont for the Realistic style**.
+4. Click **Browse...** and choose the file, or enter its absolute path.
+5. Click **Load** on that row. The status strip reports the result.
+6. Confirm that the row displays the selected path and listen to the song.
+
+The SoundFont supplies sampled instrument sounds; the genre determines musical parts and
+programs. The engine ships no SoundFont, and a sampled style plays synthesized fallback
+voices if no bank is available. Echo and synth drive are not applied to SoundFont parts;
+the editor disables echo controls when the sampled style has a selected path.
+
+The project references the SoundFont by path; the file is not embedded. Keep the source
+file and license with your project backup, and reload it from the new location when
+moving to another machine. SoundFonts are loaded into memory, so profile larger banks
+before deploying on constrained hardware.
+
+## Understand adaptive music
+
+The runtime supports two complementary techniques:
+
+- **Vertical adaptation:** layers fade in/out without changing the musical section.
+- **Horizontal adaptation:** jump to another section or crossfade to a different theme
+  at a beat, bar or phrase boundary.
+
+The built-in states use both intensity and a low-pass filter. Higher intensity does not
+automatically raise overall volume: it determines which roles are eligible to play.
+
+### Game state reference
+
+| State | Intensity | Filter | Default active roles (before mixer/arrangement) |
+| --- | ---: | --- | --- |
+| Exploration | 0.40 | Open | Harmony, Bass, Melody |
+| Combat | 1.00 | Open | All five |
+| Low health | 0.55 | 800 Hz low-pass | Harmony, Bass, Drums (Melody explicitly muted) |
+
+The threshold to join each layer is Harmony 0.00, Bass 0.15, Melody 0.30, Drums 0.50,
+Percussion 0.75. A layer that is already on can remain on until intensity falls more than
+0.05 below its join threshold. This hysteresis avoids rapid toggling near a boundary.
+Muted roles stay silent regardless of intensity. The mixer and generated notes also
+determine whether a role is audible.
+
+### Change states in the editor
+
+1. Open **Song** and play the theme.
+2. Click **Combat**. A pending-state message indicates the next bar transition.
+3. Wait until the change has happened and compare the layer meters.
+4. Drag **Intensity** from 1 toward 0. Observe the layers fade as thresholds are crossed.
+5. Select another state; the state's default intensity replaces the manual value.
+
+The state is scheduled on the next bar, not instantly. A game's commands and audio
+buffering can introduce an additional small delay. Intensity overrides are transient,
+not part of the saved composition. Offline exports use the last chosen state's own
+settings, not the transient intensity slider.
+
+### Game simulator exercise
+
+The simulator is in the right side of the Song tab.
+
+| Health | Enemies nearby | Requested state |
+| --- | --- | --- |
+| Below 0.30 | Either | Low health |
+| At least 0.30 | Checked | Combat |
+| At least 0.30 | Unchecked | Exploration |
+
+Set Health to 1.0, check Enemies nearby, and wait a bar. Lower Health to 0.2; low health
+takes precedence. Restore Health to 0.8 with enemies still nearby, then uncheck the box.
+This exercises all three states with one composition. It demonstrates state logic you can
+adapt to a real game; the engine does not read a game's player health itself.
+
+## Section transitions, crossfades and ending
+
+Use the A/B buttons to request an alternate musical section at the next four-bar phrase
+boundary. For a different genre, seed/theme or sound that changes the cue, the live
+player supports crossfading; the default runtime fade is two seconds, starting on the
+next bar. For edits compatible with the current harmonic framework, the editor revises
+the playing notes in place. Play/F5 explicitly restarts immediately.
+
+Use **End** for a musical outro and eventual silence; the runtime defaults to a bar
+boundary. Use **Stop** when you need to stop right away (queued audio can still be heard
+briefly). There is no pause/resume button in this editor.
+
+## Stingers and dialogue
+
+Stingers are short event cues built from the live theme's key, chord, tempo and sound.
+The runtime schedules them at the next beat by default and dips the underlying music.
+
+| Button | Runtime enum | Suggested use |
+| --- | --- | --- |
+| Victory | Victory | Winning a fight |
+| Level up | LevelUp | Advancement |
+| Game over | GameOver | End of a run |
+| Item get | ItemGet | Valuable item obtained |
+| Quest complete | QuestComplete | Objective completed |
+| Danger | Danger | Threat detected |
+| Boss appears | BossAppears | Boss introduction |
+| Discovery | Discovery | Secret or new information |
+| Checkpoint | Checkpoint | Save point reached |
+| Life lost | PlayerDeath | A player life lost |
+| Low time | LowTime | Timer warning |
+| Puzzle solved | PuzzleSolved | Successful puzzle |
+| Area entered | AreaEntered | Entry into a new region |
+
+**Dialog** is not a stinger: it lowers music temporarily (two seconds in the editor).
+In a game, use `Duck` with an appropriate duration and gain for your dialogue.
+
+Trigger cues once per event, not every frame. Listen for the boundary timing; do not
+expect the cue to sound at the exact frame the button is pressed. The exported stingers
+are fixed one-shots in the exported theme's key, not dynamically reharmonized audio.
+
+Source references: [game state and thresholds](../../src/SHVLCHCK.Soundtrack.Runtime/GameState.cs),
+[runtime player](../../src/SHVLCHCK.Soundtrack.Runtime/SoundtrackPlayer.cs),
+[editor controls](../../src/SHVLCHCK.Soundtrack.Editor/EditorGame.cs),
+[sound selection](../../src/SHVLCHCK.Soundtrack.Audio/Sound.cs),
+[stinger definitions](../../src/SHVLCHCK.Soundtrack.Core/Stingers.cs).

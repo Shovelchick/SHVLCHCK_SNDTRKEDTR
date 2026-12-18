@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>WinExe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SHVLCHCK.Soundtrack.MonoGame/SHVLCHCK.Soundtrack.MonoGame.csproj" />
+    <ProjectReference Include="../SHVLCHCK.Soundtrack.Export/SHVLCHCK.Soundtrack.Export.csproj" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" />
+    <PackageReference Include="Hexa.NET.ImGui" />
+    <None Include="Assets/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SHVLCHCK.Soundtrack.Editor.Tests" />
+  </ItemGroup>
+</Project>

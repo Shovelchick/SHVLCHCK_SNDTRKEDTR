@@ -1,0 +1,11 @@
+{
+	"folders": [
+		{
+			"path": "../.."
+		}
+	],
+	"settings": {
+		"workbench.colorTheme": "Godot 4",
+		"files.autoSave": "onFocusChange"
+	}
+}

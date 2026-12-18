@@ -1,0 +1,171 @@
+# 6. Reference and troubleshooting
+
+[Manual contents](README.md) · [Previous](05-game-integration.md)
+
+## Keyboard controls and settings
+
+The Help icon (question mark) displays the shortcut list. The Options icon (gear)
+opens appearance and project-folder settings. The Notices icon displays the ownership
+notice. Hover tooltips explain individual controls.
+
+| Shortcut | Action |
+| --- | --- |
+| Tab and arrow keys | Navigate supported controls |
+| Space or Enter | Activate focused controls |
+| F5 / F6 | Play or restart / Stop |
+| F1 / F2 / F3 | Exploration / Combat / Low health |
+| Ctrl+S / Ctrl+Z / Ctrl+Y | Save / Undo / Redo on Windows and Linux |
+| Cmd+S / Cmd+Z / Cmd+Y | Advertised macOS equivalents in Help |
+| Enter in seed input | Generate the entered seed |
+
+Use the editor's arrow buttons if the OS intercepts keyboard shortcuts. While typing,
+undo belongs to the text input rather than the project. The custom piano roll uses
+pointer clicks; screen-reader accessibility and full keyboard-only note editing are
+not established.
+
+**Options** supports accent color (picker or RGB values 0–255), Black and white reset,
+High contrast (white text on black with amber highlights), Show tooltips, and
+Save projects in. High contrast disables custom accent editing. Options persist in
+`settings.json` in the `Data` folder beside the program.
+
+The settings model supports text scales of 1, 1.25, 1.5 and 2 (100–200%), but the current
+Options panel does not expose a text-size selector. Do not depend on the older README's
+reference to View and help for that setting. Resizing and scrolling remain available.
+The built-in screenshot command can exercise the supported scales.
+
+## Troubleshooting
+
+| Symptom | Check and recovery |
+| --- | --- |
+| dotnet command missing or SDK selection fails | Run `dotnet --info`. Select/install the required SDK through your normal toolchain. |
+| Restore fails | Check the configured NuGet sources, connectivity and package cache; do not alter package versions simply to work around the failure. |
+| Window fails to open / NoSuitableGraphicsDeviceException | Run in an interactive graphical session with a supported GPU/driver and DesktopGL/OpenGL. A headless or restricted session may fail before the window appears. Capture the exception for reporting. |
+| No music | Press Play. Check system audio output, role mute/solo, active state, intensity and mixer. Read the bottom strip for fallback/audio errors. |
+| Audio gaps | Check dedicated audio underruns or fallback status, device availability and game frame time. Try a simpler sound or WAV stems; confirm output updates every frame. |
+| Combat/section change appears delayed | Wait until the next bar or phrase; examine pending state/section. At 60 BPM a four-bar phrase is 16 seconds. |
+| Low health sounds muffled | Intended 800 Hz filter and melody exclusion; switch states to compare. |
+| Specific layer silent | Intensity threshold, mute/solo, state exclusion, remix or an empty role can suppress it. |
+| Realistic sounds synthetic | Load a readable licensed .sf2 file and choose Realistic. Verify the loaded path; simple synth fallback is intentional without a bank. |
+| Echo controls disabled | Sampled SoundFont sound does not support the per-role echo path. |
+| Note click has no effect | Inspect the displayed section/role. If viewing shaped notes, use Keep it and edit. Pitched notes snap to scale pitches. |
+| Locked notes changed | Locks affect Vary the rest only, not full generation, genre/templates, manual edits or arrangement transforms. |
+| Waveform out of date | Click Draw/Redraw after changes or choosing a new state. |
+| Save disabled | No project changes are pending. Change a project control or generate a new theme first. |
+| Cannot find project or exports | Check Options > Save projects in; the export folder is not necessarily the last native Save dialog directory. |
+| Native dialog unavailable | Use typed MIDI/SoundFont paths; Save/Load can use project-folder fallbacks. macOS uses osascript, Windows PowerShell/WinForms, Linux zenity or kdialog. |
+| Recovery prompt keeps returning | Recover then save, or discard only if you no longer need the unsaved work. Verify that the `Data` folder beside the program is writable. |
+| Project rejected | Check extension, ZIP integrity, project.json and schema compatibility. Preserve the original and use a compatible version. |
+| Batch export skips files | Only saved .shvlproj files directly in the configured folder are included. Inspect reported failures and bank paths. |
+| Pack overwrites an old version | Use a separate export destination or archive earlier packs before exporting again. |
+| Loop repeats intro / clicks at seam | Check player loop-point support and use manifest frame bounds or the loop-only WAV. Test the actual target decoder. |
+| StemPlayer cannot read pack | Export WAV, not OGG; verify manifest and relative files, 48 kHz and 16-bit stereo format. |
+| MIDI sounds different in another program | MIDI is note data; instrument, effects, key handling and tempo interpretation depend on the host. |
+
+## Repository component reference
+
+| Component | Responsibilities | Depends on |
+| --- | --- | --- |
+| [Core](../../src/SHVLCHCK.Soundtrack.Core/) | Song, notes, theory, generator, catalog, project file, mood/remix, history and locks | .NET base libraries |
+| [Audio](../../src/SHVLCHCK.Soundtrack.Audio/) | Sequencer, synth instruments, SoundFont bank, role buses, effects, renderer | Core; NAudio |
+| [Runtime](../../src/SHVLCHCK.Soundtrack.Runtime/) | Adaptive states, transitions, stingers, music events, manifest and stem playback | Audio, Core |
+| [MonoGame](../../src/SHVLCHCK.Soundtrack.MonoGame/) | Output adapter, OpenAL and fallback | Runtime, MonoGame |
+| [Export](../../src/SHVLCHCK.Soundtrack.Export/) | Offline render, WAV/OGG, MIDI and pack write | Runtime/Audio/Core; OggVorbisEncoder |
+| [Editor](../../src/SHVLCHCK.Soundtrack.Editor/) | Desktop UI, edit model, dialogs, local settings and export orchestration | MonoGame adapter, Export, DesktopGL, Hexa.NET.ImGui |
+| [SampleGame](../../samples/SampleGame/) | Reference game and keyboard-driven runtime demonstration | MonoGame adapter |
+| [Tests](../../tests/) | Unit and integration tests organized by library | xUnit v3, Microsoft.Testing.Platform |
+| [Spikes](../../spikes/) | Historical feasibility experiments | See spike README |
+
+The composition and playback pipeline:
+
+```mermaid
+flowchart TD
+    Input[Seed and genre] --> Compose[Composer]
+    Compose --> Song[Song data]
+    Project[Saved project or MIDI import] --> Song
+    Song --> Arrange[Arranger]
+    Mood[Mood and remix] --> Arrange
+    Arrange --> Render[Sequencer and renderer]
+    Sound[Style, instruments and mixer] --> Render
+    State[Game state and intensity] --> Render
+    Render --> Live[Live audio output]
+    Render --> Export[Offline audio and game packs]
+    Arrange --> Midi[MIDI export]
+```
+
+The song is note data until the rendering stage; the runtime controls the audible layer
+gains and transitions. Offline export uses the same rendering components and supplied
+state settings. MIDI export instead writes arranged note data. The editor is not a
+dependency of the runtime.
+
+Genre definitions are embedded JSON resources under Core/Genres; style definitions under
+Core/Styles. To add another built-in genre/style, define compatible data, update the
+catalog's explicit resource list and test generation/playback for all combinations.
+Do not assume that dropping a JSON file next to the editor registers it automatically.
+Preserve the composer version contract when a generation change alters old seeds.
+
+## Testing and developer verification
+
+Run from the repository root. These commands are also used by CI, except the editor
+smoke tour is an additional graphical check:
+
+```sh
+dotnet build SHVLCHCK.Soundtrack.slnx -c Release
+dotnet test --solution SHVLCHCK.Soundtrack.slnx -c Release --no-build
+dotnet pack SHVLCHCK.Soundtrack.slnx -c Release --no-build -o artifacts
+```
+
+The test suite covers composer determinism, project migration, shaping, stingers,
+renderer and SoundFont behavior, runtime transitions/revisions, editor model, and
+audio/MIDI/pack output. A passing test suite does not verify actual device playback,
+latency, screen appearance, accessibility or every platform.
+
+Before shipping, exercise the editor workflow and [sample game](05-game-integration.md#run-the-supplied-sample),
+confirm responsive state transitions and audio, round-trip a project, export WAV/OGG
+and MIDI, test loops and stem playback on the target. Review pack contents and licenses.
+See the [screenshot guide](screenshots.md) for the unattended UI smoke command.
+
+## Platform and deployment notes
+
+- The project README reports Windows 11 testing; the CI matrix covers build/test/pack on
+  Windows, Ubuntu and macOS. Verify current CI results and interactive runtime behavior
+  on your actual target.
+- The source contains macOS-specific clipboard, high-resolution handling and real-time
+  audio thread support. These are implementation features, not guarantees of every Mac
+  hardware or OS configuration.
+- The README reports an iOS library build but not on-device playback; Android build
+  problems in the dependency's OpenAL package; consoles are untested.
+- Platform-specific MonoGame output fallback must be serviced from the game loop.
+  Package the required native dependencies using your game's platform-specific policy.
+- The current editor is not a packaged NuGet application. Runtime libraries are
+  packable; no published package availability is assumed.
+
+## Known limitations
+
+- No bundled SoundFont or commercial music assets; imported media require appropriate
+  rights and external banks need valid deployed locations.
+- No single-sample or SFZ import, DAW-class piano editing, arbitrary plugin host,
+  look-ahead limiter or LUFS loudness normalization.
+- The engine uses a 4/4 grid, Major, Minor, Mixolydian and Dorian modes and five roles with existing genre
+  patterns; seed generation is not a substitute for unrestricted composition.
+- Sampled sound does not support synth echo/drive effects.
+- WAV-only built-in stem playback; fixed tempo/key/notes and no live cue/event interface
+  for stems; memory use grows with pack length.
+- No MP3/FLAC export in the current audio format list.
+- Custom-drawn ImGui controls do not expose screen-reader semantics; keyboard and
+  scale features are limited as described above.
+- Screen captures require graphical initialization. See [screenshot guide](screenshots.md).
+
+## Report a reproducible issue
+
+Include the engine revision/version, OS/architecture, .NET SDK, the exact steps or command,
+expected versus actual behavior, genre/style/seed, whether a SoundFont was used, and any
+visible error text. For audible gaps include the output backend/fallback reason, underrun
+count and runtime conditions. Share a minimal synthetic project if possible; do not share
+licensed SoundFont or MIDI data without permission. For rendering/UI bugs, include a
+screenshot of the relevant tab (with sensitive paths removed).
+
+Source references: [settings](../../src/SHVLCHCK.Soundtrack.Editor/EditorSettings.cs),
+[editor](../../src/SHVLCHCK.Soundtrack.Editor/EditorGame.cs),
+[dialogs](../../src/SHVLCHCK.Soundtrack.Editor/FileDialogs.cs),
+[CI workflow](../../.github/workflows/build.yml),
+[root README](../../README.md), [architecture plan](../ARCHITECTURE.md).
