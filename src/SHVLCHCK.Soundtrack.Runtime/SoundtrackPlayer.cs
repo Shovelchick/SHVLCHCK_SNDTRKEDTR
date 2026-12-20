@@ -39,6 +39,7 @@ public sealed record PlayerStatus(
 public sealed class SoundtrackPlayer
 {
     private const int BlockFrames = 256;
+    private const int ScopeFrames = 8192;
     private const float DuckAttack = 0.05f, DuckRelease = 0.4f;
 
     // A song made ready on the game thread, so the audio thread has nothing to build.
@@ -207,6 +208,34 @@ public sealed class SoundtrackPlayer
             Event?.Invoke(due.Event);
     }
 
+    // The latest output, kept for a display to draw. The audio thread writes it and the game thread reads it.
+    private readonly float[] _scope = new float[ScopeFrames];
+    private int _scopeAt;
+
+    /// <summary>
+    /// Copies the latest sound that was rendered, as one value per frame (left and right averaged), oldest first.
+    /// It may be a few milliseconds ahead of what is heard. Any thread.
+    /// </summary>
+    /// <param name="destination">Where to put the samples; at most 8,192 are kept.</param>
+    public void CopyRecent(Span<float> destination)
+    {
+        var count = Math.Min(destination.Length, ScopeFrames);
+        var start = (Volatile.Read(ref _scopeAt) - count) & (ScopeFrames - 1);
+        destination[..(destination.Length - count)].Clear();
+        for (var i = 0; i < count; i++) destination[destination.Length - count + i] = _scope[(start + i) & (ScopeFrames - 1)];
+    }
+
+    private void Record(ReadOnlySpan<float> buffer)
+    {
+        var at = _scopeAt;
+        for (var i = 0; i + 1 < buffer.Length; i += 2)
+        {
+            _scope[at] = (buffer[i] + buffer[i + 1]) * 0.5f;
+            at = (at + 1) & (ScopeFrames - 1);
+        }
+        Volatile.Write(ref _scopeAt, at);
+    }
+
     /// <summary>Overwrites <paramref name="buffer"/> with 48 kHz interleaved stereo. Audio thread only.</summary>
     public void Render(Span<float> buffer)
     {
@@ -219,6 +248,7 @@ public sealed class SoundtrackPlayer
             var count = RenderSlice(buffer[(_offset * 2)..], frames - _offset);
             _offset += count;
         }
+        Record(buffer);
     }
 
     // Renders up to the next beat at most, so that changes land on exact samples.

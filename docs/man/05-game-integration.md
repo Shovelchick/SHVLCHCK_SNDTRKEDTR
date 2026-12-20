@@ -17,7 +17,7 @@ project to audio is not required to use the live player.
 
 The engine's libraries target `net10.0;net11.0`. Add the correct MonoGame package for
 your target platform alongside the adapter. The editor is not required by a game.
-The current repository packages are version 0.2.3 and are not published according to
+The current repository packages are version 0.3.6 and are not published according to
 the project README.
 
 Build the packages from the engine repository root:
@@ -32,7 +32,7 @@ For a separate non-centrally-managed game project, add a reference such as:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SHVLCHCK.Soundtrack.MonoGame" Version="0.2.3" />
+  <PackageReference Include="SHVLCHCK.Soundtrack.MonoGame" Version="0.3.6" />
 </ItemGroup>
 ```
 
@@ -288,6 +288,15 @@ GameState with that intensity. There is no live note/tempo editing, built-in sti
 trigger or beat event API in StemPlayer; play the pack's one-shots separately through
 your game's audio system if desired. Choose either live or stem output, unless you
 intentionally mix separate streams.
+
+### What a pack carries
+
+Every `.sndtrk` file the editor exports holds, beside the stems and `manifest.json`:
+
+- `README.md`: setup steps for MonoGame, the pack's contents, how to get the runtime libraries, and the loop points for any other engine.
+- `SoundtrackSetup.cs`: a class written for that pack. It loads the pack, plays and updates it, changes state with `SetState`, has a method for each state the pack contains (for example `Combat()`), and plays each stinger by name. Copy it into your game and change its namespace.
+
+The runtime libraries are not in the pack. The README says how to get them: build the repository and reference `SHVLCHCK.Soundtrack.MonoGame`, reference the built DLLs, or use NuGet packages if they are published. A pack exported as OGG gets only the README, because `StemPlayer` needs WAV.
 
 ## Audio output and deployment
 

@@ -12,10 +12,11 @@ namespace SHVLCHCK.Soundtrack.Editor;
 /// <summary>The editor's state and actions, with no UI code.</summary>
 internal sealed class EditorModel
 {
-    private static readonly TimeSpan AutosaveEvery = TimeSpan.FromSeconds(5);
+    private readonly TimeSpan _autosaveEvery;
 
-    private readonly string _autosave;
-    private readonly History<Project> _history = new(Project.FromSeed(1));
+    // The recovery copy of unsaved work.
+    private string _autosave => Path.Combine(AutosaveFolder, "autosave" + ProjectFile.Extension);
+    private readonly History<Project> _history;
     private Project _applied, _saved, _autosaved;
     private GameState _requested = GameState.Exploration;
     private SoundBank? _bank;
@@ -28,10 +29,14 @@ internal sealed class EditorModel
 
     /// <param name="projectFolder">Where projects and exports go.</param>
     /// <param name="autosaveFolder">Where unsaved work is kept in case of a crash.</param>
-    public EditorModel(string projectFolder, string autosaveFolder)
+    /// <param name="config">The defaults to start from, or null for the built-in ones.</param>
+    public EditorModel(string projectFolder, string autosaveFolder, EditorConfig? config = null)
     {
+        config ??= new EditorConfig();
+        _autosaveEvery = TimeSpan.FromSeconds(config.Audio.AutosaveSeconds);
+        _history = new(Project.FromSeed((ulong)config.NewProject.Seed, config.NewProject.Genre, config.NewProject.Style));
         ProjectFolder = projectFolder;
-        _autosave = Path.Combine(autosaveFolder, "autosave" + ProjectFile.Extension);
+        AutosaveFolder = autosaveFolder;
         MoveOldAutosave(Path.Combine(autosaveFolder, "autosave" + ProjectFile.LegacyExtension));
         _applied = _saved = _autosaved = _history.Present;
         _appliedArrangement = Arranged;
@@ -50,6 +55,9 @@ internal sealed class EditorModel
             // The old file stays; the work in it is not offered for recovery.
         }
     }
+
+    /// <summary>Where the recovery copy of unsaved work is kept. A change applies to the next autosave.</summary>
+    public string AutosaveFolder { get; set; }
 
     public SoundtrackPlayer Player { get; } = new();
 
@@ -195,8 +203,17 @@ internal sealed class EditorModel
         if (_waveform is { } cached && cached.Project == Project && cached.State == _requested.Name)
             return cached.Result;
 
-        var (samples, intro) = WavExporter.Render(
-            Arranged.Song, _requested, PlayingTempo, Project.Octave, CurrentSound());
+        var result = BuildWaveform(Arranged.Song, _requested, PlayingTempo, Project.Octave, CurrentSound());
+        _waveform = (Project, _requested.Name, result);
+        return result;
+    }
+
+    public bool WaveformIsStale =>
+        _waveform is not { } cached || cached.Project != Project || cached.State != _requested.Name;
+
+    private static Waveform BuildWaveform(Song song, GameState state, double tempo, int octave, Sound sound)
+    {
+        var (samples, intro) = WavExporter.Render(song, state, tempo, octave, sound);
         var frames = intro + (samples.Length / 2 - intro) / 2;
         var peaks = new float[1000];
         for (var i = 0; i < frames * 2; i++)
@@ -205,13 +222,36 @@ internal sealed class EditorModel
             peaks[at] = Math.Max(peaks[at], Math.Abs(samples[i]));
         }
 
-        var result = new Waveform(peaks, (float)intro / frames);
-        _waveform = (Project, _requested.Name, result);
-        return result;
+        return new Waveform(peaks, (float)intro / frames, frames);
     }
 
-    public bool WaveformIsStale =>
-        _waveform is not { } cached || cached.Project != Project || cached.State != _requested.Name;
+    private Task<(Project Project, string State, Waveform Result)>? _building;
+    private (Project Project, string State)? _buildFailed;
+
+    /// <summary>
+    /// The whole song's waveform for the live view. While the song plays, a new one is rendered in the background
+    /// whenever the song, tempo, octave, sound or state has changed, and the old one stays until it is ready.
+    /// </summary>
+    /// <param name="playing">True while the song is playing, which is when a new one is built.</param>
+    /// <returns>The waveform so far, or null when none has been built.</returns>
+    public Waveform? SongWaveform(bool playing)
+    {
+        if (_building is { IsCompleted: true } done)
+        {
+            if (done.IsCompletedSuccessfully) _waveform = done.Result;
+            else _buildFailed = (Project, _requested.Name);
+            _building = null;
+        }
+
+        if (playing && _building is null && WaveformIsStale && _buildFailed != (Project, _requested.Name))
+        {
+            var (project, name) = (Project, _requested.Name);
+            var (song, state, tempo, octave, sound) = (Arranged.Song, _requested, PlayingTempo, Project.Octave, CurrentSound());
+            _building = Task.Run(() => (project, name, BuildWaveform(song, state, tempo, octave, sound)));
+        }
+
+        return _waveform?.Result;
+    }
 
     private Project Compose(ulong seed, string genre)
     {
@@ -327,7 +367,7 @@ internal sealed class EditorModel
         Player.Update();
         FinishJob();
         _sinceAutosave += elapsed;
-        if (_sinceAutosave >= AutosaveEvery) Autosave();
+        if (_sinceAutosave >= _autosaveEvery) Autosave();
     }
 
     /// <summary>Writes unsaved work aside now, and removes the copy when there is nothing to lose.</summary>
@@ -342,7 +382,11 @@ internal sealed class EditorModel
             {
                 if (File.Exists(_autosave)) File.Delete(_autosave);
             }
-            else if (Project != _autosaved || !File.Exists(_autosave)) ProjectFile.Save(_autosave, Project);
+            else if (Project != _autosaved || !File.Exists(_autosave))
+            {
+                Directory.CreateDirectory(AutosaveFolder);
+                ProjectFile.Save(_autosave, Project);
+            }
             _autosaved = Project;
         });
     }
@@ -508,5 +552,5 @@ internal sealed class EditorModel
     }
 }
 
-/// <summary>Peak levels across the intro and the loop, and where the loop starts (0 to 1).</summary>
-internal sealed record Waveform(float[] Peaks, float LoopStart);
+/// <summary>Peak levels across the intro and the loop, where the loop starts (0 to 1), and how many frames it covers.</summary>
+internal sealed record Waveform(float[] Peaks, float LoopStart, int Frames = 0);

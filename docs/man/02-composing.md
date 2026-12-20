@@ -19,7 +19,8 @@
 
 Templates are starting points, not audio recordings. Selecting one replaces the current
 composition and its tempo, style, mix, mood, remix and locks, while preserving a loaded
-SoundFont path. Save important work first.
+SoundFont path. Save important work first. Choose a template at the top of the
+**SONG** tab, in **Starting point**, beside Genre and Style.
 
 | Template | Genre | Style | Seed | Extra shaping |
 | --- | --- | --- | ---: | --- |
@@ -86,8 +87,8 @@ selection is retained by those operations. To protect notes during rewriting, us
 | Play (F5) | Starts/restarts the arranged song from its intro |
 | Stop (F6) | Stops without the outro |
 | End | Requests the outro and then silence; runtime default is next bar |
-| Tempo | Adjust base tempo, 60–200 BPM in editor |
-| Octave | Shift playback by -2 to +2 octaves |
+| Tempo (MIXER tab) | Adjust base tempo, 60–200 BPM in editor |
+| Octave (MIXER tab) | Shift playback by -2 to +2 octaves |
 | A / B | Request a section change at a four-bar phrase boundary |
 
 The player normally runs Intro → A → B → A → B and so on until ended. Explicit section
@@ -97,7 +98,7 @@ can have different section lengths.
 
 ## Shape the mood
 
-On **MOOD/REMIX**, sliders range from -1 to +1. Zero is neutral. Changes apply on
+On **MOOD**, sliders range from -1 to +1. Zero is neutral. Changes apply on
 release and are used to arrange the stored song non-destructively.
 
 | Slider | Negative | Positive |
@@ -125,10 +126,10 @@ tempo to check combined transformations. Runtime tempo updates are clamped to 40
 ## Create a variation without losing a motif
 
 1. Save a copy of the project.
-2. On **MOOD/REMIX**, check **Melody** under **Keep these parts**.
+2. On **MOOD**, check **Melody** under **Keep these parts**.
 3. Optionally check another role, such as Bass.
-4. On **NOTES**, select a section and click the header of any bar to protect it.
-5. Return to **MOOD/REMIX** and click **Vary the rest**.
+4. On **EDIT**, select a section and click the header of any bar to protect it.
+5. Return to **MOOD** and click **Vary the rest**.
 6. Listen, then use undo if the result is not preferable.
 
 Variation preserves the underlying harmonic framework and tempo while rewriting unlocked
@@ -140,7 +141,7 @@ the exact result with ordinary Generate seed.
 
 ## Edit the notes
 
-1. Open **NOTES**.
+1. Open **EDIT**.
 2. Select Intro, A, B or Outro, then a role: Drums, Bass, Harmony, Melody, Percussion.
 3. The note grid has time increasing left to right and pitch increasing bottom to top.
    Strong vertical lines divide bars; smaller lines divide beats.

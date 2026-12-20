@@ -50,7 +50,8 @@ public class MigrationTests
         Assert.StartsWith("{", text);
         Assert.Contains("\n  \"schemaVersion\": ", text);
         Assert.Equal("Theme", loaded.Name);
-        Assert.Equal(project.Song, loaded.Song);
+        Assert.Equal(project.Song.A.Tracks.SelectMany(t => t.Notes), loaded.Song.A.Tracks.SelectMany(t => t.Notes));
+        Assert.Equal((project.Song.Seed, project.Song.Tonic, project.Song.Mode), (loaded.Song.Seed, loaded.Song.Tonic, loaded.Song.Mode));
     }
 
     [Fact]

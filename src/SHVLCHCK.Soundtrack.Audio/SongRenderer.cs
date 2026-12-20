@@ -32,6 +32,7 @@ public sealed class SongRenderer
     private readonly int[][] _sounding;
     private readonly float[] _reverbSend = new float[ChunkFrames * 2];
     private readonly float[] _echoSend = new float[ChunkFrames * 2];
+    private readonly ToneFilter _master = new();
     private Mix _mix;
     private readonly BiQuadFilter _leftFilter = BiQuadFilter.LowPassFilter(SampleRate, OpenCutoff, 0.707f);
     private readonly BiQuadFilter _rightFilter = BiQuadFilter.LowPassFilter(SampleRate, OpenCutoff, 0.707f);
@@ -108,6 +109,7 @@ public sealed class SongRenderer
     {
         _mix = mix;
         _band.SetMix(mix, immediate);
+        _master.Set(mix.Master);
         _reverb.RoomSize = Math.Clamp(mix.RoomSize, 0, 1);
         _echo.Feedback = Math.Clamp(mix.EchoFeedback, 0, 0.9f);
     }
@@ -280,6 +282,7 @@ public sealed class SongRenderer
         _echo.Process(echo);
         _reverb.Process(reverb);
         for (var i = 0; i < output.Length; i++) output[i] += reverb[i] + echo[i];
+        _master.Process(output);
 
         if (_cutoff != _cutoffTarget)
         {

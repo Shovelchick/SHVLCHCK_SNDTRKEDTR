@@ -2,6 +2,27 @@
 
 [Manual contents](README.md) · [Previous](05-game-integration.md)
 
+## The editor.json file
+
+The first time the editor runs it writes `config/editor.json` with its built-in defaults, so that you can see
+and change them. It is read when the editor starts. A value that is missing, or does not make sense, is replaced by
+the built-in one; if the file cannot be read at all, the editor says so and uses the built-in values without
+touching the file. Delete the file to get a fresh one.
+
+| Setting | Built-in value | Meaning |
+| --- | --- | --- |
+| `folders.projects`, `soundtracks`, `packs`, `midi`, `autosave` | `projects`, `soundtracks`, `sndtrk`, `midi`, `autosave` | Names of the folders made beside the program. One plain name each; `config` is not allowed. Options can still point each one somewhere else |
+| `window.width`, `height` | 1100, 820 | Size of the window when it opens |
+| `window.contentWidth` | 1080 | The widest the editor is drawn, and the narrowest the window can be (600 to 4000) |
+| `font.size` | 17 | Text size (8 to 48) |
+| `audio.outputLatencyMs`, `fallbackLatencyMs` | 140, 200 | How long after a block is queued it is heard, with the dedicated and the fallback output |
+| `audio.autosaveSeconds` | 5 | How often unsaved work is saved for recovery |
+| `newProject.seed`, `genre`, `style` | 1, Adventure, Chiptune | The song the editor opens with |
+| `partColors` | drums `#F24D4D`, bass `#F7D940`, harmony `#5999FF`, melody `#59D973`, percussion `#FF9933` | The color of each part, as `#RRGGBB`. The master stays white |
+
+The `config` folder's own name, the settings you change in Options (`settings.json`) and the file formats are not in
+this file.
+
 ## Keyboard controls and settings
 
 The Help icon (question mark, upper right) displays the shortcut list. The Options icon (gear)
@@ -48,6 +69,7 @@ The built-in screenshot command can exercise the supported scales.
 | Specific layer silent | Intensity threshold, mute/solo, state exclusion, remix or an empty role can suppress it. |
 | Realistic sounds synthetic | Load a readable licensed .sf2 file and choose Realistic. Verify the loaded path; simple synth fallback is intentional without a bank. |
 | Echo controls disabled | Sampled SoundFont sound does not support the per-role echo path. |
+| Part equalizer rows disabled | A SoundFont plays every part through one sampler. Use the Master row, or switch to a synth style. |
 | Note click has no effect | Inspect the displayed section/role. If viewing shaped notes, use Keep it and edit. Pitched notes snap to scale pitches. |
 | Locked notes changed | Locks affect Vary the rest only, not full generation, genre/templates, manual edits or arrangement transforms. |
 | Waveform out of date | Click Draw/Redraw after changes or choosing a new state. |

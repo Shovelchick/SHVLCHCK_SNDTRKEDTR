@@ -95,6 +95,39 @@ public sealed class PackAndMidiTests : IDisposable
     }
 
     [Fact]
+    public void AnArchiveCarriesAReadmeAndASetupFileButNoLibraries()
+    {
+        var file = At("kit.sndtrk");
+        GamePack.ExportArchive(Composer.Compose(4), file, bpm: 150);
+
+        using var zip = System.IO.Compression.ZipFile.OpenRead(file);
+        var names = zip.Entries.Select(e => e.FullName).ToList();
+        Assert.Contains(names, n => n.EndsWith("/README.md"));
+        Assert.Contains(names, n => n.EndsWith("/SoundtrackSetup.cs"));
+        Assert.DoesNotContain(names, n => n.EndsWith(".dll"));
+        var setup = zip.Entries.First(e => e.FullName.EndsWith("/SoundtrackSetup.cs"));
+        using var reader = new StreamReader(setup.Open());
+        var code = reader.ReadToEnd();
+        Assert.Contains("Exploration()", code);
+        Assert.Contains("Combat()", code);
+        Assert.Contains("PlayStinger", code);
+        var readme = zip.Entries.First(e => e.FullName.EndsWith("/README.md"));
+        using var text = new StreamReader(readme.Open());
+        Assert.Contains("Get the libraries", text.ReadToEnd());
+    }
+
+    [Fact]
+    public void APackInOggGetsAReadmeButNoSetupFile()
+    {
+        var file = At("ogg.sndtrk");
+        GamePack.ExportArchive(Composer.Compose(4), file, AudioFormat.Ogg, bpm: 150);
+        using var zip = System.IO.Compression.ZipFile.OpenRead(file);
+        var names = zip.Entries.Select(e => e.FullName).ToList();
+        Assert.Contains(names, n => n.EndsWith("/README.md"));
+        Assert.DoesNotContain(names, n => n.EndsWith("/SoundtrackSetup.cs"));
+    }
+
+    [Fact]
     public void APackInOggCannotBePlayedFromStems()
     {
         GamePack.Export(Composer.Compose(4), _folder, AudioFormat.Ogg, bpm: 150);

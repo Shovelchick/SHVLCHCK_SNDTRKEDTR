@@ -4,6 +4,62 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.3.6 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.3.6.md) for more details.
+
+- The editor starts on macOS when published as a single file: its SDL, OpenAL and ImGui libraries are loaded at startup, as they already were on Windows.
+- More unit tests for the core, runtime, export, editor and MonoGame projects.
+
+## 0.3.5 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.3.5.md) for more details.
+
+- On EQUALIZER the dots are the setting and the curve passes through them, as on a graphic equalizer: drag a curve and the dot nearest where you picked it up follows the pointer while the others stay put. The curve is smooth between the dots.
+- The equalizer's bands are wide bells, so neighbouring bands blend into one smooth shape, and the dB labels sit on their grid lines.
+
+## 0.3.4 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.3.4.md) for more details.
+
+- The recovery copy of unsaved work is kept in an `autosave` folder beside the program (moved there from `config`), and Options can change it like the other folders.
+- On EQUALIZER, drag any curve up or down at any point, not just its dots.
+- An exported `.sndtrk` game pack also holds a `README.md` with setup steps for MonoGame (including how to get the runtime libraries) and a `SoundtrackSetup.cs` written for that pack, using its own states and stinger names.
+- A whole-song waveform under the live waveform on SONG is drawn when the song plays and again when the song changes, with a white box showing where the live waveform is. The live waveform is back to its earlier height.
+
+## 0.3.3 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.3.3.md) for more details.
+
+- The PROJECT tab keeps its width when there is unsaved work, and shows a white dot in place of the `*`.
+- Defaults that were in the code are in `config/editor.json`, which the editor writes on first run: folder names, window and text sizes, timings, the starting song and the part colors.
+
+## 0.3.2 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.3.2.md) for more details.
+
+- The seed on the bottom strip also shows the genre, style, key and tempo, as far as they fit.
+- On EQUALIZER, drag the dots on the response curve to change the bands, and tick SHOW to draw several parts' curves together.
+- The live waveform on SONG is twice as tall.
+- Each part has its own color everywhere it appears: drums red, bass yellow, harmony blue, melody green, percussion orange. The master is white.
+
+## 0.3.1 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.3.1.md) for more details.
+
+- The bottom strip has three parts on every tab: the seed (or, on PROJECT, the saved and loaded messages) on the left, the play, stop and end buttons in the middle, and the section, bar and beat on the right.
+- Tempo and Octave moved from SONG to MIXER.
+- The four beat lights are round: red on the beat that is playing, white on the others, and white rings on black when nothing is playing.
+
+## 0.3.0 (2026-12-18)
+
+> Please see the [release notes](rn/rn0.3.0.md) for more details.
+
+- Tabs reorganized: PROJECT, SONG, MIXER, EQUALIZER, MOOD, STATES, EDIT and FILES. Template, Genre and Style are on SONG; the SoundFont loader is on FILES; game states, stingers and the simulator are on STATES; NOTES is now EDIT; the waveform is on FILES.
+- New five-band equalizer for each part and for the whole mix, stored in the project and used by the editor, exports and game packs.
+- New live waveform on SONG. Play, stop and end buttons are in the bottom strip on every tab, and on PROJECT the strip shows what has just been saved or loaded.
+- FILES is two columns, shows where each export goes and has Open folder buttons. Help explains the tab you are on. Headings match the PROJECT tab.
+
 ## 0.2.3 (2026-12-18)
 
 > Please see the [release notes](rn/rn0.2.3.md) for more details.

@@ -39,6 +39,7 @@ internal sealed class SynthBand : IBand
 
     private readonly SynthInstrument[] _instruments;
     private readonly ChorusEffect?[] _chorus;
+    private readonly ToneFilter[] _tone = [.. Enumerable.Range(0, Enum.GetValues<Role>().Length).Select(_ => new ToneFilter())];
     private readonly float[] _current, _wanted;
     private readonly float[] _scratch = new float[SongRenderer.ChunkFrames * 2];
 
@@ -88,6 +89,7 @@ internal sealed class SynthBand : IBand
             _wanted[at + 1] = level * (1 + Math.Clamp(channel.Pan, -1, 0));
             _wanted[at + 2] = Math.Clamp(channel.Reverb, 0, 1);
             _wanted[at + 3] = Math.Clamp(channel.Echo, 0, 1);
+            _tone[(int)role].Set(channel.Eq);
         }
         if (immediate) _wanted.CopyTo(_current, 0);
     }
@@ -99,6 +101,7 @@ internal sealed class SynthBand : IBand
         {
             _instruments[role].Read(scratch);
             _chorus[role]?.Process(scratch);
+            _tone[role].Process(scratch);
 
             var layer = layers[role];
             var at = role * Lanes;

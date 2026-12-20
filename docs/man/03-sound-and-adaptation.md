@@ -4,7 +4,7 @@
 
 ## Mix a soundtrack
 
-Open **SOUND/MIXER**. The five role channels are independent; the mix is stored in
+Open **MIXER**. The five role channels are independent; the mix is stored in
 the project. Use headphones or speakers at a moderate level and compare changes at equal
 perceived loudness.
 
@@ -26,11 +26,28 @@ clear temporary settings before exporting. Selecting another style resets the mi
 The renderer uses soft clipping; it does not include look-ahead limiting or loudness
 normalization. Use an external audio tool for final loudness measurement if needed.
 
+## Shape the sound with the equalizer
+
+Parts have the same color wherever they appear in the editor: drums red, bass yellow, harmony blue, melody green and percussion orange. The master is white.
+
+Open **EQUALIZER**. Each row is one part, and the first row, **Master**, is the whole mix. A row has five bands, at 80 Hz, 300 Hz, 1 kHz, 3.5 kHz and 10 kHz. Each band goes from -12 to +12 decibels, and is how much the sound is raised or lowered at that pitch: the curve passes through the dots. Drag a curve up or down and the dot nearest where you picked it up follows the pointer, while the others stay (double-click a dot to zero it). Tick **SHOW** beside a row to draw its curve in the response; several can be shown together, each in its part's color. Click a part's name to
+see its response drawn as a curve at the top; **Flat** puts a row back to zero.
+
+| Row | Applied | Use |
+| --- | --- | --- |
+| A part (Drums, Bass, Harmony, Melody, Percussion) | Before the part's pan, reverb and echo | Make the bass warmer, thin out the harmony, soften the melody |
+| Master | After the reverb and echo, before the final soft clipping | Brighten or darken the whole mix |
+
+The equalizer is stored in the project, so it is used by the editor, by WAV and OGG exports, and by game packs
+(each stem and state mix is rendered with it). With a SoundFont, every part comes out of one sampler, so
+the part rows are disabled and only Master works. Boosting a band makes the sound louder, so lower the part's
+volume to make room. Flat rows cost no processing.
+
 ## Load realistic instruments
 
 1. Obtain a legitimately licensed SoundFont file with the extension `.sf2`.
 2. Choose **Realistic** in the Style selector.
-3. Open **SOUND/MIXER**, locate **SoundFont for the Realistic style**.
+3. Open **FILES**, locate **SOUNDFONT** (right column, under MIDI).
 4. Click **Browse...** and choose the file, or enter its absolute path.
 5. Click **Load** on that row. The status strip reports the result.
 6. Confirm that the row displays the selected path and listen to the song.
@@ -72,7 +89,7 @@ determine whether a role is audible.
 
 ### Change states in the editor
 
-1. Open **SONG** and play the theme.
+1. Open **STATES** and play the theme (the Play icon is at the left of the bottom strip).
 2. Click **Combat**. A pending-state message indicates the next bar transition.
 3. Wait until the change has happened and compare the layer meters.
 4. Drag **Intensity** from 1 toward 0. Observe the layers fade as thresholds are crossed.
@@ -85,7 +102,7 @@ settings, not the transient intensity slider.
 
 ### Game simulator exercise
 
-The simulator is in the right side of the SONG tab.
+The simulator is in the right side of the STATES tab.
 
 | Health | Enemies nearby | Requested state |
 | --- | --- | --- |
@@ -114,6 +131,7 @@ briefly). There is no pause/resume button in this editor.
 
 Stingers are short event cues built from the live theme's key, chord, tempo and sound.
 The runtime schedules them at the next beat by default and dips the underlying music.
+In the editor the stinger buttons are on the **STATES** tab, under Game state.
 
 | Button | Runtime enum | Suggested use |
 | --- | --- | --- |

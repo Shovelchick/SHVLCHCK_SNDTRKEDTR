@@ -9,20 +9,21 @@ machines. Nothing is written to the user profile.
 
 | Folder | What goes there |
 | --- | --- |
-| `config` | `settings.json` and the recovery copy `autosave.SHVLCHCK_SNDTRK_project`. This folder cannot be moved |
+| `config` | `settings.json` and `editor.json`. This folder cannot be moved |
+| `autosave` | The recovery copy of unsaved work, `autosave.SHVLCHCK_SNDTRK_project` |
 | `projects` | Saved projects. The default place that Save and Load open |
 | `soundtracks` | Exported WAV files |
 | `sndtrk` | Exported game packs, one `.sndtrk` file each |
 | `midi` | Exported MIDI files |
 
 In **Options** (gear icon), under **Folders**, change the folder for projects, exported audio, game
-packs or MIDI files, either by typing a directory or using Browse. **Default** goes back to the
+packs, MIDI files or the recovery copy, either by typing a directory or using Browse. **Default** goes back to the
 folder beside the program. A folder you choose is made the first time something is saved in it.
 
 A project is a `.SHVLCHCK_SNDTRK_project` file: indented JSON that can be read and edited by hand.
 It holds `schemaVersion` (currently 3) and the project. The project stores its NAME, VERSION,
 AUTHOR, WEBSITE, DESCRIPTION, NOTES and NOTICES, the song (including generator version and actual
-notes), base tempo, octave, style, mix, SoundFont path, mood, remixes and locks. Its SoundFont is
+notes), base tempo, octave, style, mix (including each part's equalizer and the master equalizer), SoundFont path, mood, remixes and locks. Its SoundFont is
 external. Playback state, transient intensity, UI preferences and undo history are not stored in
 the project. Files from earlier versions, a `.shvlproj` zip holding `project.json`, still open;
 they are saved with the new extension.
@@ -55,19 +56,19 @@ system; save separate versions for large changes.
 ## Recover unsaved work
 
 The editor checks for autosave data approximately every five seconds and on normal
-unload. A separate recovery copy is written to the `config` folder beside the program, not the
+unload. A separate recovery copy is written to the `autosave` folder beside the program, not the
 ordinary project folder. On a later launch, **Unsaved work** offers:
 
 - **Listen:** preview the recovery theme without opening it (synth fallback for Realistic).
 - **Recover:** open the saved recovery copy; save it immediately under a useful filename.
 - **Discard:** permanently delete that recovery copy. Do not use this if you might need it.
 
-The `config` folder beside the program contains `autosave.SHVLCHCK_SNDTRK_project` and `settings.json`.
+The `autosave` folder beside the program contains `autosave.SHVLCHCK_SNDTRK_project`, and the `config` folder contains `settings.json` and `editor.json`.
 Nothing is written to the user profile. It is not a rolling history of all edits.
 If you upgraded from an earlier version, the first launch renames the 0.2.2 `Data` and `Projects`
 folders to `config` and `projects`, copies an old `LocalAppData/SHVLCHCK/SoundtrackEngine` folder
 into `config`, and moves an old `Documents/SHVLCHCK Soundtrack Engine` projects folder to
-`projects`. An `autosave.shvlproj` left by an earlier version is renamed so it can still be recovered.
+`projects`. An `autosave.shvlproj` left by an earlier version is renamed so it can still be recovered. From 0.3.3 the recovery copy is in `autosave`; a copy left in `config` by an earlier version is moved there on the first start.
 Keep a backup of project files and licensed SoundFonts; a crash just before autosave can
 lose recent edits.
 
@@ -76,9 +77,9 @@ future versions. Keep the original when migrating or diagnosing a damaged archiv
 
 ## Export a WAV mix
 
-1. Set the desired game state on **Song**, for example Exploration.
+1. Set the desired game state on **STATES**, for example Exploration.
 2. Confirm the composition, tempo, octave, style and mixer.
-3. Click **Export WAV** on the Song tab.
+3. Open **FILES** and click **Export WAV**. Under the button the editor shows the folder it saves to, with an **Open folder** button.
 4. Locate both files in the `soundtracks` folder (or the exported-audio folder set in Options).
 
 For example, Adventure seed 1 in Chiptune/Exploration generates:
@@ -216,7 +217,7 @@ audio effects are not baked into MIDI.
 2. On **Files**, click **Browse...** in the MIDI row or paste an absolute `.mid` path.
 3. Click **Import**. The composition is replaced, tempo is taken from the import,
    mood/remixes and locks are reset; current style, mix and octave remain.
-4. Open **Notes** and check each role. Adjust sound and save a new project.
+4. Open **EDIT** and check each role. Adjust sound and save a new project.
 
 Import treats music as 4/4 and uses the first tempo (or 120 BPM if omitted); it estimates
 key and chords. It uses named role tracks when recognizable, identifies channel 10

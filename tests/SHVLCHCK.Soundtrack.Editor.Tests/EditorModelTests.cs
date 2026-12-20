@@ -66,6 +66,18 @@ public sealed class EditorModelTests : IDisposable
     }
 
     [Fact]
+    public void TheRecoveryCopyGoesWhereTheAutosaveFolderIsSet()
+    {
+        var model = Model();
+        var elsewhere = Path.Combine(_folder, "elsewhere", "deeper");
+        model.AutosaveFolder = elsewhere;
+        model.Generate(8);
+        model.Autosave();
+        Assert.True(File.Exists(Path.Combine(elsewhere, "autosave" + ProjectFile.Extension)));
+        Assert.False(HasAutosave);
+    }
+
+    [Fact]
     public void SavingRemovesTheRecoveryCopy()
     {
         var model = Model();
@@ -175,6 +187,25 @@ public class EditorShapingTests
     }
 
     [Fact]
+    public async Task TheWholeSongWaveformIsBuiltInTheBackgroundOnlyWhilePlaying()
+    {
+        var model = Model();
+        Assert.Null(model.SongWaveform(playing: false));
+        Assert.Null(model.SongWaveform(playing: true)); // started, not ready yet
+
+        Waveform? wave = null;
+        for (var i = 0; i < 600 && wave is null; i++)
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            wave = model.SongWaveform(playing: true);
+        }
+
+        Assert.NotNull(wave);
+        Assert.True(wave.Frames > 0);
+        Assert.False(model.WaveformIsStale);
+    }
+
+    [Fact]
     public void TheWaveformCoversTheIntroAndTheLoop()
     {
         var wave = Model().Waveform();
@@ -240,10 +271,10 @@ public sealed class EditorSettingsTests : IDisposable
     {
         var path = Path.Combine(_folder, "settings.json");
         Assert.Equal(new EditorSettings(), EditorSettings.Load(path));
-        var chosen = new EditorSettings(1.5f, true, "/somewhere/projects") with { Accent = new(0.2f, 0.4f, 0.6f) };
+        var chosen = new EditorSettings(1.5f, "/somewhere/projects", false, PackFolder: "/somewhere/packs");
         chosen.Save(path);
         Assert.Equal(chosen, EditorSettings.Load(path));
-        Assert.Equal(new(0.2f, 0.4f, 0.6f), EditorSettings.Load(path).Accent);
+        Assert.Equal("/somewhere/packs", EditorSettings.Load(path).PackFolder);
         File.WriteAllText(path, "{\"Scale\":40}");
         Assert.Equal(1, EditorSettings.Load(path).Scale);
         File.WriteAllText(path, "nonsense");
