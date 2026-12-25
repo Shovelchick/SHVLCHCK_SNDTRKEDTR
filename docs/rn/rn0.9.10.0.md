@@ -10,7 +10,7 @@ Follow-ups to the game pack panel of 0.9.9.0, progress for exports, and a way to
 
 ### Added
 
-- **NEW** on the PROJECT tab, left of the file name. It starts a new project from the defaults in the config file and clears the file name and seed boxes. If there is unsaved work it asks first ("Start new" or "Keep working"). Saved project files are not touched.
+- **NEW** on the PROJECT tab, left of the file name. It starts a new project from the defaults in the config file and clears the file name and seed boxes. If there is unsaved work it asks first: "Save and start new" saves the project (the usual save dialog) and starts the new one only once that has worked, and if the save is cancelled or fails this project stays open; "Start new" discards the changes; "Keep working" goes back. Saved project files are not touched.
 - **Progress bar and status** for exports. Exporting audio (WAV or OGG), a game pack, all saved projects, or MIDI now runs in the background, and a bar under the button fills as it goes, with text such as "Rendering the combat mix (3 of 14)". For a batch it also names the project. The export buttons are off until it finishes.
 - **C# file** tick box in the game pack panel, for `SoundtrackSetup.cs`. "Include all components" ticks it.
 

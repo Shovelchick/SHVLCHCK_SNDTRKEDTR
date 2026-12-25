@@ -1390,7 +1390,7 @@ internal sealed partial class EditorGame : Xna.Game
         else (_askCreate, _openCreate) = (NamedFolder(), true);
     }
 
-    private bool _openNew;
+    private bool _openNew, _newAfterSave;
 
     // Clears the project, and the name and seed typed beside it, as when the editor starts.
     private void StartNewProject()
@@ -1414,6 +1414,18 @@ internal sealed partial class EditorGame : Xna.Game
         Gui.TextUnformatted("This project has unsaved changes. Starting a new project discards them.");
         Gui.PopTextWrapPos();
         Gui.Spacing();
+        var wide = Gui.GetFontSize() * 11;
+        Gui.BeginDisabled(_dialog is not null);
+        if (Gui.Button("Save and start new", new Vector2(wide, 0)))
+        {
+            Gui.CloseCurrentPopup();
+            // The new project starts once the save has gone through. If it is cancelled or fails, this one stays open.
+            _newAfterSave = true;
+            BeginSave();
+        }
+        Tip("Save this project first, then start a new one. If the save is cancelled or fails, this project stays open.");
+        Gui.EndDisabled();
+        Gui.SameLine();
         if (Gui.Button("Start new", new Vector2(120, 0)))
         {
             Gui.CloseCurrentPopup();
@@ -1486,6 +1498,9 @@ internal sealed partial class EditorGame : Xna.Game
                     _model.Save(_name.Trim());
                     _model.Tell($"{_model.Message} ({error})");
                 }
+                var startNew = _newAfterSave;
+                _newAfterSave = false;
+                if (startNew && !_model.Dirty) StartNewProject();
             });
     }
 

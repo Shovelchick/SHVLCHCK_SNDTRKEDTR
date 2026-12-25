@@ -39,7 +39,8 @@ Instrument settings, custom states, thresholds and stinger definitions can be ed
    operating system's dialog.
 4. Confirm the success message. SAVE is disabled when there are no project changes.
 5. To start over, click **NEW**, left of the file name. It makes a new project from the defaults in the config file and clears the file name.
-   If the project has unsaved changes it asks first; saved projects are never changed.
+   If the project has unsaved changes it asks first: **Save and start new** saves it and then starts the new one (if the save is cancelled
+   or fails, the project stays open), **Start new** discards the changes, **Keep working** goes back. Saved projects are never changed.
 6. To reopen, click **LOAD** and select the saved `.SHVLCHCK_SNDTRK_project` (or an older `.shvlproj`).
 
 Every Save opens a location dialog; the project name is a suggested filename, not an
