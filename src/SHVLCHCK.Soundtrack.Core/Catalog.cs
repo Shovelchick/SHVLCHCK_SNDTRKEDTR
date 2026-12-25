@@ -109,11 +109,11 @@ public static class Catalog
 {
     /// <summary>The genres that ship with the engine.</summary>
     public static IReadOnlyList<Genre> Genres { get; } =
-        [.. new[] { "adventure", "classical", "rock", "pop" }.Select(n => Genre.Parse(Embedded($"Genres.{n}")))];
+        [.. new[] { "adventure", "classical", "rock", "pop", "ambient", "horror", "synthwave", "orchestral" }.Select(n => Genre.Parse(Embedded($"Genres.{n}")))];
 
     /// <summary>The styles that ship with the engine.</summary>
     public static IReadOnlyList<Style> Styles { get; } =
-        [.. new[] { "chiptune", "electronic", "realistic" }.Select(n => Read(Embedded($"Styles.{n}"), CoreJson.Default.Style))];
+        [.. new[] { "chiptune", "electronic", "realistic", "softpads", "retrosynth", "handheld" }.Select(n => Read(Embedded($"Styles.{n}"), CoreJson.Default.Style))];
 
     /// <summary>The presets that ship with the engine.</summary>
     public static IReadOnlyList<Preset> Presets { get; } =
@@ -126,6 +126,10 @@ public static class Catalog
         new("Arcade rush", "Rock", "Chiptune", 8),
         new("Royal court", "Classical", "Chiptune", 5),
         new("Neon dungeon", "Adventure", "Electronic", 13),
+        new("Drifting", "Ambient", "Soft pads", 3, new Mood(Energy: -0.4f)),
+        new("Crypt", "Horror", "Soft pads", 9, new Mood(Tension: 0.6f)),
+        new("Chrome highway", "Synthwave", "Retro synth", 27),
+        new("Final battle", "Orchestral", "Electronic", 40, new Mood(Energy: 0.5f, Tension: 0.5f)),
     ];
 
     /// <exception cref="InvalidDataException">No genre has that name.</exception>

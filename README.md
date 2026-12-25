@@ -22,7 +22,7 @@ Repository: <https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR> · Version 0.4.
 
 ## What it does
 
-- **Composes from a seed.** The same seed, genre and style always give the same theme. Four genres (adventure, classical, rock, pop) in three styles (chiptune, electronic, and realistic through a SoundFont you provide), plus templates, locks for parts and bars you want to keep, and new variations.
+- **Composes from a seed.** The same seed, genre and style always give the same theme. Eight genres (adventure, classical, rock, pop, ambient, horror, synthwave, orchestral) in six styles (chiptune, electronic, soft pads, retro synth, handheld, and realistic through a SoundFont you provide), plus templates, locks for parts and bars you want to keep, and new variations.
 - **Adapts to the game.** Five layers (drums, bass, harmony, melody, percussion) and game states (exploration, combat, low health) that change on the bar, an intensity control, crossfades between themes, stingers on the beat in the current key, ducking for dialogue, and events for beats, sections and states.
 - **Mixes it.** Volume, pan, mute, solo, reverb, echo, tempo and octave, and a five-band equalizer for each part and for the whole mix.
 - **Edits it.** Mood sliders (energy, tension, brightness), simple, complex, slower and sadder remixes, and a piano roll for notes.

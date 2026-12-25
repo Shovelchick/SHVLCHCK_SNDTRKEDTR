@@ -12,8 +12,8 @@ public class CatalogDetailTests
     [Fact]
     public void TheBuiltInGenresAndStylesAreAllThere()
     {
-        Assert.Equal(["Adventure", "Classical", "Rock", "Pop"], Catalog.Genres.Select(g => g.Name));
-        Assert.Equal(["Chiptune", "Electronic", "Realistic"], Catalog.Styles.Select(s => s.Name));
+        Assert.Equal(["Adventure", "Classical", "Rock", "Pop", "Ambient", "Horror", "Synthwave", "Orchestral"], Catalog.Genres.Select(g => g.Name));
+        Assert.Equal(["Chiptune", "Electronic", "Realistic", "Soft pads", "Retro synth", "Handheld"], Catalog.Styles.Select(s => s.Name));
     }
 
     [Fact]

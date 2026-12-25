@@ -61,7 +61,7 @@ internal static class FileFormatBaselineData
     {
         var song = Composer.Compose(4);
         var states = new[] { GameState.Exploration, GameState.Combat, GameState.LowHealth };
-        foreach (var style in Catalog.Styles)
+        foreach (var style in Catalog.Styles.Where(s => s.Name is "Chiptune" or "Electronic" or "Realistic")) // the 0.3.6 baseline predates later styles
             foreach (var state in states)
             {
                 var renderer = new SongRenderer(new CompiledSong(song), Sound.Of(style.Name));

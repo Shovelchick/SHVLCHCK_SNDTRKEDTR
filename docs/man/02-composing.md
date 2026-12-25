@@ -32,12 +32,18 @@ SoundFont path. Save important work first. Choose a template at the top of the
 | Arcade rush | Rock | Chiptune | 8 | None |
 | Royal court | Classical | Chiptune | 5 | None |
 | Neon dungeon | Adventure | Electronic | 13 | None |
+| Drifting | Ambient | Soft pads | 3 | Energy -0.4 |
+| Crypt | Horror | Soft pads | 9 | Tension +0.6 |
+| Chrome highway | Synthwave | Retro synth | 27 | None |
+| Final battle | Orchestral | Electronic | 40 | Energy +0.5, Tension +0.5 |
 
 ## Genre and style
 
 The shipped genres are Adventure (game-like melodic themes), Classical (classical-inspired
-patterns), Rock (rhythmic, guitar/band-oriented writing) and Pop (repeating popular-music
-patterns).
+patterns), Rock (rhythmic, guitar/band-oriented writing), Pop (repeating popular-music
+patterns), Ambient (slow, sparse and drum-light, for exploration and menus), Horror (tense,
+minor-key and sparse, for dungeons and stealth), Synthwave (driving bass and arpeggios, for
+action and racing) and Orchestral (big drums and long chords, for bosses and cutscenes).
 
 | Genre | Generated BPM | Available modes |
 | --- | --- | --- |
@@ -45,6 +51,10 @@ patterns).
 | Classical | 76–108 | Major, Minor |
 | Rock | 116–148 | Mixolydian, Minor, Dorian |
 | Pop | 92–124 | Major, Minor |
+| Ambient | 60–84 | Major, Dorian, Minor |
+| Horror | 68–96 | Minor, Dorian |
+| Synthwave | 100–132 | Minor, Dorian |
+| Orchestral | 80–112 | Minor, Major, Dorian |
 
 The genre changes the notes; selecting another genre recomposes using the
 current stored song seed and resets tempo to that composition's tempo.
@@ -54,6 +64,9 @@ current stored song seed and resets tempo to that composition's tempo.
 | Chiptune | Built-in retro chip-like synthetic voices and drums |
 | Electronic | Built-in electronic synthetic voices and drum-machine sounds |
 | Realistic | Sampled instruments from a licensed .sf2 file; simple synth fallback without one |
+| Soft pads | Slow, warm, chorused synth voices with long releases and plenty of reverb |
+| Retro synth | Detuned saw voices with heavy chorus and echo |
+| Handheld | Thin, narrow-pulse chip voices and drums, with a dry mix |
 
 Changing style also replaces the current mixer with that style's defaults. The style does
 not need to match the genre: try Classical/Electronic or Rock/Chiptune. To preserve an
