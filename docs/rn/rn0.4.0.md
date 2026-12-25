@@ -13,11 +13,13 @@ Project schema 4 makes the sound and adaptive settings of a saved project indepe
 - Saved instrument patches and SoundFont programs, fingerprinted arrangement snapshots, named game states, role thresholds and all thirteen stinger definitions.
 - A [project JSON schema](../schema/project.schema.json), with strict schema 4 field checks and regression fixtures from 0.3.6.
 - Game packs can carry project state settings without changing manifest version 1.
+- Per-project folders: Save starts in `Project/<name>/` and asks before creating it. Audio, game packs, MIDI and SoundFont choices start in the folder of the project last saved or opened, unless Options sets a folder.
 
 ### Changed
 
 - Older project schemas migrate on open and are saved as schema 4. Existing game packs remain readable.
 - Editor and runtime playback use the saved project settings. Customize states, thresholds and stingers by editing JSON.
+- The default projects folder is now `Project`, and the Project tab heading reads PROJECT instead of FILE.
 - Version is 0.4.0. The composer remains version 2.
 
 ## Known issues
@@ -31,6 +33,7 @@ Project schema 4 makes the sound and adaptive settings of a saved project indepe
 - Open a 0.3.6 project and compare it by ear.
 - Change style, mood and states, then save and reopen.
 - Play each stinger; export WAV and a game pack.
+- Save a new project and accept the folder prompt; export WAV, a game pack and MIDI and check they land in its folder.
 - Run the sample game and verify state changes and cues.
 
 ***

@@ -1,21 +1,5 @@
 # SHVLCHCK Soundtrack Editor - Changes
 
-
-## Project
-
-
-
-
-
-
-
-
-
-## 
-
-
-
-
 ## General
 
 - The manifest file has "\u" characters. Check other files, and for other characters
@@ -32,7 +16,10 @@
 
 ### SOUND tab
 
-- Template should be renamed "Preset", and doesn't need to be prominent
+Modify the SOUND tab:
+
+- Template should be renamed "Preset"
+
 - Add more genres/styles (and Presets for them)
 - Should we add more sections?
 - Both waveforms should show colors

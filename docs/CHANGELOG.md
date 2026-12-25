@@ -12,6 +12,8 @@ SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [rele
 - Schema 4 rejects unknown fields and invalid project data with field-specific errors.
 - Live playback and exported packs use project settings; manifest version 1 remains compatible with existing packs.
 - Added the project JSON schema and frozen 0.3.6 regression fixtures.
+- The default projects folder is now `Project`, made at startup. The Project tab's heading reads PROJECT instead of FILE.
+- Save starts in `Project/<name>/`, and asks before creating it when it is missing. The folder of the project last saved or opened is the default for its audio, game pack and MIDI exports and for the MIDI and SoundFont pickers, unless Options sets a folder.
 
 ## 0.3.6 (2026-12-18)
 
