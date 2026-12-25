@@ -164,7 +164,7 @@ music.Update(gameTime);
 
 ### 4.8 Editor UI
 
-MonoGame has no editor widgets. The editor uses **Dear ImGui through Hexa.NET.ImGui**, with a custom theme and our own MonoGame renderer. The phase 0 spike showed docking, theming and a scrolling note grid. Keep all editor logic in view models outside the UI calls, so the library can be swapped.
+MonoGame has no editor widgets. The editor draws its own interface with our own code in `src/SHVLCHCK.Soundtrack.Editor/Ui/`: a TrueType reader and glyph atlas for the embedded Roboto fonts, a draw list that turns shapes and text into triangles, an immediate-mode layer (windows, tables, tabs, popups, text boxes, keyboard navigation) and a MonoGame renderer. Keep all editor logic in view models outside the UI calls.
 
 ### 4.9 Export
 

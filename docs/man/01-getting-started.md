@@ -9,7 +9,7 @@
 | Editor and sample game | .NET 11 SDK (repository selects 11.0.100, rolling forward to latest feature band) |
 | Libraries | .NET 10 or 11; repository compiles with C# 15 |
 | Desktop framework | MonoGame DesktopGL 3.8.6.1 |
-| Editor UI | Hexa.NET.ImGui 2.2.9 |
+| Editor UI | Own immediate-mode interface code (`Ui/`), drawn with MonoGame |
 | Hardware/environment | Interactive graphical desktop with supported OpenGL and usable audio output |
 | Development | Git checkout of the repository, access to restore its NuGet dependencies |
 | Realistic instrument sounds | Optional, user-supplied `.sf2` SoundFont; none is included |

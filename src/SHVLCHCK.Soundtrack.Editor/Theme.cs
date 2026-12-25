@@ -3,7 +3,7 @@
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
 using System.Numerics;
-using Hexa.NET.ImGui;
+using SHVLCHCK.Soundtrack.Editor.Ui;
 
 namespace SHVLCHCK.Soundtrack.Editor;
 
@@ -18,7 +18,7 @@ internal static class Theme
     public static Vector4 OnAccent { get; private set; } = new(0, 0, 0, 1);
 
     /// <summary>The font for the text of a button that shows something is on.</summary>
-    public static ImFontPtr Bold { get; set; }
+    public static GuiFont Bold { get; set; } = null!;
 
     // How bright a color looks to the eye, from 0 (black) to 1 (white).
     private static float Luminance(Vector4 colour)
@@ -48,8 +48,8 @@ internal static class Theme
     /// <summary>The one color scheme: black and white, with every control outlined in white.</summary>
     public static void Apply()
     {
-        ImGui.StyleColorsDark();
-        var style = ImGui.GetStyle();
+        Gui.GetStyle().UseDarkColors();
+        var style = Gui.GetStyle();
         style.WindowRounding = 0;
         // Everything with a border has the same slightly rounded corners.
         style.FrameRounding = style.GrabRounding = style.PopupRounding = style.ChildRounding = style.TabRounding = 4;
@@ -69,34 +69,34 @@ internal static class Theme
         var fill = Limit(Accent, 0.10f);
         var hover = Limit(Accent, 0.22f);
         var pressed = Limit(Accent, 0.26f);
-        void Set(ImGuiCol colour, Vector4 value) => ImGui.GetStyle().Colors[(int)colour] = value;
+        void Set(GuiCol colour, Vector4 value) => Gui.GetStyle().Colors[(int)colour] = value;
         Vector4 Grey(float level) => new(level, level, level, 1);
 
         // The panels in the middle of the window dim what is behind them by three quarters.
-        Set(ImGuiCol.ModalWindowDimBg, new Vector4(0, 0, 0, 0.75f));
-        Set(ImGuiCol.WindowBg, Grey(0.03f));
-        Set(ImGuiCol.PopupBg, Grey(0.07f));
-        Set(ImGuiCol.FrameBg, Grey(0.13f));
-        Set(ImGuiCol.FrameBgHovered, Grey(0.20f));
-        Set(ImGuiCol.FrameBgActive, Grey(0.26f));
-        Set(ImGuiCol.Button, fill);
-        Set(ImGuiCol.ButtonHovered, hover);
-        Set(ImGuiCol.ButtonActive, pressed);
-        Set(ImGuiCol.SliderGrab, hover);
-        Set(ImGuiCol.SliderGrabActive, pressed);
-        Set(ImGuiCol.PlotHistogram, Accent);
-        Set(ImGuiCol.CheckMark, Legible);
-        Set(ImGuiCol.Header, fill);
-        Set(ImGuiCol.HeaderHovered, hover);
-        Set(ImGuiCol.HeaderActive, pressed);
-        Set(ImGuiCol.TextSelectedBg, Accent with { W = 0.35f });
+        Set(GuiCol.ModalWindowDimBg, new Vector4(0, 0, 0, 0.75f));
+        Set(GuiCol.WindowBg, Grey(0.03f));
+        Set(GuiCol.PopupBg, Grey(0.07f));
+        Set(GuiCol.FrameBg, Grey(0.13f));
+        Set(GuiCol.FrameBgHovered, Grey(0.20f));
+        Set(GuiCol.FrameBgActive, Grey(0.26f));
+        Set(GuiCol.Button, fill);
+        Set(GuiCol.ButtonHovered, hover);
+        Set(GuiCol.ButtonActive, pressed);
+        Set(GuiCol.SliderGrab, hover);
+        Set(GuiCol.SliderGrabActive, pressed);
+        Set(GuiCol.PlotHistogram, Accent);
+        Set(GuiCol.CheckMark, Legible);
+        Set(GuiCol.Header, fill);
+        Set(GuiCol.HeaderHovered, hover);
+        Set(GuiCol.HeaderActive, pressed);
+        Set(GuiCol.TextSelectedBg, Accent with { W = 0.35f });
         // The tabs follow the same colors as the buttons, with a line over the open one.
-        Set(ImGuiCol.Tab, Limit(Accent, 0.05f));
-        Set(ImGuiCol.TabHovered, hover);
-        Set(ImGuiCol.TabSelected, Limit(Accent, 0.16f));
-        Set(ImGuiCol.TabSelectedOverline, Accent);
-        Set(ImGuiCol.TabDimmed, Limit(Accent, 0.05f));
-        Set(ImGuiCol.TabDimmedSelected, Limit(Accent, 0.16f));
-        Set(ImGuiCol.Border, new Vector4(1, 1, 1, 1));
+        Set(GuiCol.Tab, Limit(Accent, 0.05f));
+        Set(GuiCol.TabHovered, hover);
+        Set(GuiCol.TabSelected, Limit(Accent, 0.16f));
+        Set(GuiCol.TabSelectedOverline, Accent);
+        Set(GuiCol.TabDimmed, Limit(Accent, 0.05f));
+        Set(GuiCol.TabDimmedSelected, Limit(Accent, 0.16f));
+        Set(GuiCol.Border, new Vector4(1, 1, 1, 1));
     }
 }

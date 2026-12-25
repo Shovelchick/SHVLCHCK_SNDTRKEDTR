@@ -4,6 +4,16 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.9.4.0 (2026-12-25)
+
+> Please see the [release notes](rn/rn0.9.4.0.md) for more details.
+
+- Dear ImGui and Hexa.NET.ImGui are gone. The editor now draws its own interface with code in `src/SHVLCHCK.Soundtrack.Editor/Ui/`: a TrueType reader and glyph atlas for the embedded Roboto fonts, a draw list, an immediate-mode layer (windows, child areas, tables, tabs, combos, popups, tooltips, sliders, text boxes with undo and clipboard, keyboard navigation) and a MonoGame renderer. The layout matches the old one to within a pixel or two.
+- The text is not hinted, so letters are a little softer than before, and a line can wrap one word earlier or later. Everything else looks and works as it did, including the black and white theme, the 1080 wide interface, sharp text on a Retina Mac and the Command key on macOS.
+- Games and packs are not affected. The editor no longer ships `cimgui`.
+- The old `spikes/UiSpike` program, which needed ImGui, is removed.
+- The version is 0.9.4.0.
+
 ## 0.9.3.0 (2026-12-25)
 
 > Please see the [release notes](rn/rn0.9.3.0.md) for more details.

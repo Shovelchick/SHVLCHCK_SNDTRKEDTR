@@ -93,7 +93,7 @@ The built-in screenshot command can exercise the supported scales.
 | [Runtime](../../src/SHVLCHCK.Soundtrack.Runtime/) | Adaptive states, transitions, stingers, music events, manifest and stem playback | Audio, Core |
 | [MonoGame](../../src/SHVLCHCK.Soundtrack.MonoGame/) | Output adapter, OpenAL and fallback | Runtime, MonoGame |
 | [Export](../../src/SHVLCHCK.Soundtrack.Export/) | Offline render, WAV/OGG, MIDI and pack write | Runtime/Audio/Core; OggVorbisEncoder |
-| [Editor](../../src/SHVLCHCK.Soundtrack.Editor/) | Desktop UI, edit model, dialogs, local settings and export orchestration | MonoGame adapter, Export, DesktopGL, Hexa.NET.ImGui |
+| [Editor](../../src/SHVLCHCK.Soundtrack.Editor/) | Desktop UI, edit model, dialogs, local settings and export orchestration | MonoGame adapter, Export, DesktopGL |
 | [SampleGame](../../samples/SampleGame/) | Reference game and keyboard-driven runtime demonstration | MonoGame adapter |
 | [Tests](../../tests/) | Unit and integration tests organized by library | xUnit v3, Microsoft.Testing.Platform |
 | [Spikes](../../spikes/) | Historical feasibility experiments | See spike README |
@@ -174,7 +174,7 @@ See the [screenshot guide](screenshots.md) for the unattended UI smoke command.
 - WAV-only built-in stem playback; fixed tempo/key/notes and no live cue/event interface
   for stems; memory use grows with pack length.
 - No MP3/FLAC export in the current audio format list.
-- Custom-drawn ImGui controls do not expose screen-reader semantics; keyboard and
+- The custom-drawn controls do not expose screen-reader semantics; keyboard and
   scale features are limited as described above.
 - Screen captures require graphical initialization. See [screenshot guide](screenshots.md).
 

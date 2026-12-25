@@ -10,7 +10,6 @@
     <ProjectReference Include="../SHVLCHCK.Soundtrack.MonoGame/SHVLCHCK.Soundtrack.MonoGame.csproj" />
     <ProjectReference Include="../SHVLCHCK.Soundtrack.Export/SHVLCHCK.Soundtrack.Export.csproj" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" />
-    <PackageReference Include="Hexa.NET.ImGui" />
     <EmbeddedResource Include="Icon.bmp" LogicalName="Icon.bmp" />
     <!-- The fonts and their license are inside the program. -->
     <EmbeddedResource Include="Assets/Roboto-Regular.ttf" LogicalName="Roboto-Regular.ttf" />

@@ -20,13 +20,13 @@ runs on Windows and macOS.
 - **Whoever fixes a bug owns it.** Every library replaced is a library whose bugs are now ours, so each step adds tests for the
   cases that matter.
 
-## Where things stand (0.9.3.0)
+## Where things stand (0.9.4.0)
 
 | Library | Used for | Status |
 |---------|----------|--------|
 | NAudio (Core, Midi, Sampler) | MIDI events and files, filters, reverb, echo, chorus, SoundFont player, WAV reading in tests | **Replaced in 0.9.2.0** |
 | NVorbis | Reading OGG files (the export tests, to check what was written) | **Replaced in 0.9.3.0** |
-| Hexa.NET.ImGui (with Dear ImGui) | The editor's interface | Planned, step 3 |
+| Hexa.NET.ImGui (with Dear ImGui) | The editor's interface | **Replaced in 0.9.4.0** |
 | OggVorbisEncoder | Writing OGG files | Planned, step 4, or keep |
 | MonoGame | Window, graphics, input, audio output | Stays |
 
@@ -62,7 +62,7 @@ Used only by the export tests to read back the OGG files the editor wrote.
   with the old decoder's output, which should agree to rounding error).
 - Risk: medium. The format is well documented, and the decoder is deterministic, so it can be compared exactly.
 
-## Step 3: ImGui
+## Step 3: ImGui (done in 0.9.4.0)
 
 The editor's interface: every tab, button, slider, text box and scroll area.
 

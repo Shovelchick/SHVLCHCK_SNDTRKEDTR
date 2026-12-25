@@ -5,18 +5,18 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using Hexa.NET.ImGui;
+using System.Text;
+using SHVLCHCK.Soundtrack.Editor.Ui;
 
 namespace SHVLCHCK.Soundtrack.Editor;
 
 /// <summary>
-/// Lets text boxes copy and paste with other programs, where Dear ImGui otherwise keeps a clipboard of its own.
+/// Lets text boxes copy and paste with other programs, where the interface otherwise keeps a clipboard of its own.
 /// It uses the SDL library that comes with MonoGame, on every system. (The name is from when it was only for Macs.)
 /// </summary>
 internal static unsafe partial class MacClipboard
 {
     private const string Sdl = "SDL2";
-    private static byte* _text;
 
     // The SDL library has a different file name on each system.
     private static nint Find(string name, Assembly assembly, DllImportSearchPath? path)
@@ -27,26 +27,44 @@ internal static unsafe partial class MacClipboard
         return NativeLibrary.TryLoad(file, assembly, path, out var handle) ? handle : 0;
     }
 
-    /// <summary>Connects ImGui to the system clipboard.</summary>
+    /// <summary>Connects the interface to the system clipboard.</summary>
     public static void Attach()
     {
         NativeLibrary.SetDllImportResolver(typeof(MacClipboard).Assembly, Find);
-        var platform = ImGui.GetPlatformIO();
-        platform.PlatformGetClipboardTextFn = (delegate* unmanaged[Cdecl]<void*, byte*>)&Get;
-        platform.PlatformSetClipboardTextFn = (delegate* unmanaged[Cdecl]<void*, byte*, void>)&Set;
+        var io = Gui.GetIO();
+        io.GetClipboardText = Read;
+        io.SetClipboardText = Write;
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static byte* Get(void* context)
+    // Without the SDL library the text is kept inside the program, which still lets one box copy to another.
+    private static string Read()
     {
-        // ImGui reads the text after this returns, so it is kept until the next paste.
-        if (_text is not null) Free(_text);
-        _text = GetText();
-        return _text;
+        try
+        {
+            var text = GetText();
+            if (text is null) return Gui.GetIO().Clipboard;
+            var result = Marshal.PtrToStringUTF8((nint)text) ?? "";
+            Free(text);
+            return result;
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return Gui.GetIO().Clipboard;
+        }
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void Set(void* context, byte* text) => SetText(text);
+    private static void Write(string text)
+    {
+        try
+        {
+            var bytes = Encoding.UTF8.GetBytes(text + "\0");
+            fixed (byte* pointer = bytes) SetText(pointer);
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        {
+            // The text stays in the program's own clipboard.
+        }
+    }
 
     /// <summary>Stops the window being resized smaller than the given size. Does nothing if SDL cannot be reached.</summary>
     public static void SetMinimumSize(nint window, int width, int height)
