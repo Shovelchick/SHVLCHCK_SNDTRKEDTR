@@ -21,6 +21,8 @@ Songs now have two more sections, C and Break, so a theme lasts longer before it
 - Part Counter-melody: a second, quieter tune that answers the melody. It plays rhythms of the genre's own, a third or more below whatever the melody is doing, on chord tones at the strong beats. It is silent in the Break.
 - The mixer, equalizer, layers, EDIT tab, locks and game states list both parts, in their own colors (pad purple, counter-melody pink). The Pad joins at intensity 0.10 and the Counter-melody at 0.55. A state can mute either one.
 - Game packs hold `stems/pad` and `stems/countermelody`, and MIDI export writes a track for each on channels 6 and 7.
+- Five remixes on the MOOD tab, shown in two rows of checkboxes: Faster (tempo x1.25), Happier (tempo x1.1, major, melody up an octave), Half-time (drums at half speed at the same tempo: the first two beats of each bar are stretched over the bar, so the snare moves to beat 3), Swing (off-beat eighths delayed by a sixth of a beat, every part but the Pad) and Muffled (cutoff at 1,200 Hz). Faster and Slower turn each other off, as do Happier and Sadder; a project file holding both of a pair plays neither. The rest combine freely. The notes in the project are never changed.
+- `Remix.Faster`, `Remix.Happier`, `Remix.HalfTime`, `Remix.Swing` and `Remix.Muffled`. The project schema accepts them in `remix`. `Arranger.Version` is still 1: existing remixes come out as before.
 - `Role.Pad`, `Role.CounterMelody`, `Role.Label()`, the `Pad` and `CounterMelody` channels of `Mix` and of the style, the `Pad` and `CounterMelody` patches and programs of `InstrumentSettings`, and the `Pad` and `CounterMelody` thresholds of `LayerThresholds`.
 
 ### Changed
@@ -36,10 +38,12 @@ Songs now have two more sections, C and Break, so a theme lasts longer before it
 - Low health now mutes the Counter-melody as well as the Melody, since the Counter-melody answers the melody. Projects keep the states they saved.
 - Projects saved before this open with empty Pad and Counter-melody parts and the sound and mixer strips of their style. Vary the song to write them. The project schema lists the new fields. Part locks use one bit a part, so seven fit, and bar locks are still ten bars of each of the six sections.
 - In the editor the part tick boxes on EDIT sit on their own line, so seven fit a 1080-wide window.
+- On STATES the stinger buttons wrap four to a row, so the last button of a row is no longer cut off at the edge of its column. The editor lays out the same at its 1080 minimum as at the default 1100 width, because content is capped at 1080.
 
 ## Known issues
 
 - The new sections, the pack break, the Pad and the Counter-melody have been tested but not heard on screen. The new synth sounds and genre patterns are first guesses, so expect to tune them by ear. Listen to the Break and to C in a few genres.
+- The five new remixes have been tested but not heard on screen. Half-time drops the second half of each bar's drum notes, so fills are lost, and Swing only moves off-beat eighths, not sixteenths. Listen to both in a few genres.
 - The break in a pack is one mix with all its layers on. The game state's muting and intensity do not change it.
 - Releases 0.5.0 to 0.8.x do not exist; the version jumps from 0.4.0.
 - Existing issues listed in earlier releases are not addressed by this release.
@@ -48,6 +52,7 @@ Songs now have two more sections, C and Break, so a theme lasts longer before it
 
 - Tick Pad and Counter-melody on EDIT, listen to each alone (solo them on MIXER) in Ambient, Horror and Orchestral, and check the pad is held and the counter-melody answers the tune.
 
+- On MOOD, try each new remix alone and with others, check Faster and Slower (and Happier and Sadder) switch each other off, and check the checkboxes fit at the minimum window width of 1080.
 - Press A, B, C and Break on the SONG tab and check the song plays A, B, A, C and that the Break leads back to A.
 - On EDIT, view C and Break, add a note, vary the song and check the Break stays quiet.
 - Export WAV and check the loop is A, B, A, C; export a game pack in WAV and OGG and check `break` is in the folder and the manifest.

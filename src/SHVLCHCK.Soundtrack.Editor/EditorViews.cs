@@ -53,20 +53,26 @@ internal sealed partial class EditorGame
         ImGui.Text($"Plays at {_model.PlayingTempo:0} BPM in {PitchNames[project.Song.Tonic]} {_model.Arranged.Song.Mode}");
 
         Section("Remix");
-        foreach (var remix in (Remix[])[Remix.Simple, Remix.Complex, Remix.Slower, Remix.Sadder])
+        Remix[] remixes = [Remix.Simple, Remix.Complex, Remix.Slower, Remix.Faster, Remix.Sadder,
+            Remix.Happier, Remix.HalfTime, Remix.Swing, Remix.Muffled];
+        foreach (var remix in remixes)
         {
             var on = project.Remix.HasFlag(remix);
-            if (ImGui.Checkbox(remix.ToString(), ref on)) _model.ToggleRemix(remix);
+            if (ImGui.Checkbox(remix == Remix.HalfTime ? "Half-time" : remix.ToString(), ref on)) _model.ToggleRemix(remix);
             Tip(remix switch
             {
                 Remix.Simple => "Play fewer notes and keep it plain.",
                 Remix.Complex => "Add more notes and more movement.",
-                Remix.Slower => "Slow the song down.",
-                _ => "Make the song softer and more sorrowful.",
+                Remix.Slower => "Slow the song down. Faster turns it off.",
+                Remix.Faster => "Speed the song up, for timers and chases. Slower turns it off.",
+                Remix.Happier => "Switch to major, play a little faster and raise the melody. Sadder turns it off.",
+                Remix.HalfTime => "Play the drums at half speed while the tempo stays the same.",
+                Remix.Swing => "Delay the off-beats for a shuffled feel.",
+                Remix.Muffled => "Cut the high frequencies, for pause menus and underwater scenes.",
+                _ => "Make the song softer and more sorrowful. Happier turns it off.",
             });
-            ImGui.SameLine(0, 20);
+            if (remix != Remix.Faster && remix != Remix.Muffled) ImGui.SameLine(0, 20);
         }
-        ImGui.NewLine();
 
         Section("New variation");
         ImGui.Text("Keep these parts:");

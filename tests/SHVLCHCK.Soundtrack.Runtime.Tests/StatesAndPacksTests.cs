@@ -21,7 +21,7 @@ public class GameStateTests
         Assert.Equal(("low health", 0.55f), (GameState.LowHealth.Name, GameState.LowHealth.Intensity));
         Assert.Equal(SongRenderer.OpenCutoff, GameState.Exploration.Cutoff);
         Assert.Equal(800f, GameState.LowHealth.Cutoff);
-        Assert.Equal([Role.Melody], GameState.LowHealth.Muted);
+        Assert.Equal([Role.Melody, Role.CounterMelody], GameState.LowHealth.Muted);
         Assert.Empty(GameState.Combat.Muted);
     }
 

@@ -1549,7 +1549,7 @@ internal sealed partial class EditorGame : Xna.Game
         for (var i = 0; i < MoreStingers.Length; i++)
         {
             var (kind, label, tip) = MoreStingers[i];
-            if (i % 5 != 0) ImGui.SameLine();
+            if (i % 4 != 0) ImGui.SameLine(); // four to a row so the last does not run under the simulator column
             StingerButton(kind, label, status);
             Tip(tip);
         }

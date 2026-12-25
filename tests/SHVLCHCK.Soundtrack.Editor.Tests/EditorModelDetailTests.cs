@@ -274,6 +274,22 @@ public sealed class EditorModelDetailTests : IDisposable
     }
 
     [Fact]
+    public void FasterAndSlowerAndHappierAndSadderTurnEachOtherOffAndTheRestCombine()
+    {
+        var model = Model();
+        model.ToggleRemix(Remix.Slower);
+        model.ToggleRemix(Remix.Faster);
+        Assert.Equal(Remix.Faster, model.Project.Remix);
+        model.ToggleRemix(Remix.Sadder);
+        model.ToggleRemix(Remix.Happier);
+        Assert.Equal(Remix.Faster | Remix.Happier, model.Project.Remix);
+        model.ToggleRemix(Remix.HalfTime);
+        model.ToggleRemix(Remix.Swing);
+        model.ToggleRemix(Remix.Muffled);
+        Assert.Equal(Remix.Faster | Remix.Happier | Remix.HalfTime | Remix.Swing | Remix.Muffled, model.Project.Remix);
+    }
+
+    [Fact]
     public void KeepingAnArrangementBakesItIntoTheSongAndClearsTheMoodAndRemix()
     {
         var model = Model();

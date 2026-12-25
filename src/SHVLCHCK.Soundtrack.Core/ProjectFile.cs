@@ -226,7 +226,8 @@ public static class ProjectFile
         Require(project.Mood.Energy is >= -1 and <= 1, "project.mood.energy", "must be between -1 and 1");
         Require(project.Mood.Tension is >= -1 and <= 1, "project.mood.tension", "must be between -1 and 1");
         Require(project.Mood.Brightness is >= -1 and <= 1, "project.mood.brightness", "must be between -1 and 1");
-        Require((project.Remix & ~(Remix.Simple | Remix.Complex | Remix.Slower | Remix.Sadder)) == 0,
+        Require((project.Remix & ~(Remix.Simple | Remix.Complex | Remix.Slower | Remix.Sadder
+            | Remix.Faster | Remix.Happier | Remix.HalfTime | Remix.Swing | Remix.Muffled)) == 0,
             "project.remix", "contains unknown flags");
         var instruments = project.EffectiveInstruments;
         Require(Enum.IsDefined(instruments.DrumKit), "project.instruments.drumKit", "unknown drum kit");

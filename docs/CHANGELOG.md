@@ -16,6 +16,8 @@ SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [rele
 - Two more parts, so a song has seven: a **Pad** (long chords held under everything) and a **Counter-melody** (a second, quieter tune that answers the melody). Every genre has pad voicings and counter-melody rhythms, and every style has a sound for each. The existing five parts keep the same notes for the same seed.
 - The mixer, equalizer, layers, game states, locks, EDIT tab, game pack stems (`pad` and `countermelody`) and MIDI export all include them. The Pad joins at intensity 0.10 and the Counter-melody at 0.55. The Counter-melody is silent in the Break, and the Low health state mutes it with the Melody.
 - Projects saved before this open with empty Pad and Counter-melody parts, with the sound and mixer strip of their style. Vary the song to write them.
+- Five more remixes on the MOOD tab: **Faster**, **Happier**, **Half-time**, **Swing** and **Muffled**. Faster and Slower turn each other off, as do Happier and Sadder; the rest combine freely. They change only how the song is played, so the notes stay as written. Projects saved before this are unchanged.
+- On STATES the stinger buttons wrap four to a row, so none is cut off at the edge of its column.
 - The version has four numbers. The editor window title and a pack's README show all four. NuGet drops a trailing zero, so the packages are 0.9.0.
 
 ## 0.4.0 (2026-12-24)

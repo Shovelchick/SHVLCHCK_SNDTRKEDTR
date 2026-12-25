@@ -167,6 +167,10 @@ internal sealed class EditorModel
         // Turning one of the pair on turns the other off.
         if (remix == Remix.Simple) next &= ~Remix.Complex;
         if (remix == Remix.Complex) next &= ~Remix.Simple;
+        if (remix == Remix.Slower) next &= ~Remix.Faster;
+        if (remix == Remix.Faster) next &= ~Remix.Slower;
+        if (remix == Remix.Sadder) next &= ~Remix.Happier;
+        if (remix == Remix.Happier) next &= ~Remix.Sadder;
         Change(Project with { Remix = next }, "remix");
     }
 

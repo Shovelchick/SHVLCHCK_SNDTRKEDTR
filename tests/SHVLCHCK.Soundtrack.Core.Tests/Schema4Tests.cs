@@ -37,7 +37,7 @@ public sealed class Schema4Tests : IDisposable
     [Theory]
     [InlineData("tempo", 0)]
     [InlineData("octave", 3)]
-    [InlineData("remix", 32)]
+    [InlineData("remix", 512)]
     public void InvalidProjectFieldsAreNamed(string field, int value)
     {
         var root = Save();

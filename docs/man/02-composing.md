@@ -133,8 +133,19 @@ mode. **Reset mood** returns the three sliders to zero, not the remix choices.
 - **Slower:** multiplies tempo by 0.75.
 - **Sadder:** multiplies tempo by 0.85, changes to minor, drops the melody register and
   darkens the sound.
+- **Faster:** multiplies tempo by 1.25, for timers and chases.
+- **Happier:** multiplies tempo by 1.1, changes to major and raises the melody an octave.
+- **Half-time:** the drums play at half speed while the tempo stays the same. Each bar's
+  first two beats are stretched over the whole bar, so the snare moves from beat 2 to
+  beat 3 and the second half of the bar's drum notes are dropped.
+- **Swing:** delays each off-beat eighth note by a sixth of a beat, for a shuffled feel.
+  It covers every part except the Pad, whose chords are held.
+- **Muffled:** cuts frequencies above 1,200 Hz, for pause menus and underwater scenes.
 
-Simple and Complex are mutually exclusive. Slower and Sadder may be combined with either.
+Remixes change only how the song is played; the stored notes stay as written.
+Simple and Complex are mutually exclusive, as are Slower and Faster, and Sadder and
+Happier: turning one on turns its opposite off (a project file holding both plays
+neither). The rest may be combined freely.
 For example, a 120 BPM base tempo with Slower alone is 90 BPM. Use the displayed arranged
 tempo to check combined transformations. Runtime tempo updates are clamped to 40–240 BPM.
 

@@ -939,7 +939,7 @@
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^(None|Simple|Complex|Slower|Sadder)(, (Simple|Complex|Slower|Sadder))*$"
+              "pattern": "^(None|Simple|Complex|Slower|Sadder|Faster|Happier|HalfTime|Swing|Muffled)(, (Simple|Complex|Slower|Sadder|Faster|Happier|HalfTime|Swing|Muffled))*$"
             },
             {
               "type": "integer",
