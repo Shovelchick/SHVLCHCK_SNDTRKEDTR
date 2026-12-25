@@ -135,6 +135,8 @@ enemy status changes. Store the previous **requested** value to avoid sending th
 command repeatedly while the change is pending.
 
 ```csharp
+// GameState also has Safe, Stealth, Chase, Boss and Paused. The editor's simulator picks between all eight
+// in this order, first match wins: Paused, Low health, Boss, Chase, Combat, Stealth, Safe, Exploration.
 private GameState _requestedState = GameState.Exploration;
 
 private void UpdateMusicState(float healthFraction, bool enemiesNearby)

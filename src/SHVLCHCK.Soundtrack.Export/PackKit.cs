@@ -43,6 +43,11 @@ public static class PackKit
         ("exploration", "Exploration", "Exploration"),
         ("combat", "Combat", "Combat"),
         ("low health", "LowHealth", "LowHealth"),
+        ("safe", "Safe", "Safe"),
+        ("stealth", "Stealth", "Stealth"),
+        ("chase", "Chase", "Chase"),
+        ("boss", "Boss", "Boss"),
+        ("paused", "Paused", "Paused"),
     ];
 
     private static string Setup(PackManifest manifest)

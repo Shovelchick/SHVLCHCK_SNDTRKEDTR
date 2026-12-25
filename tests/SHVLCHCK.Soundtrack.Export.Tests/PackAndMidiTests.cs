@@ -45,7 +45,7 @@ public sealed class PackAndMidiTests : IDisposable
         var read = PackManifest.Load(_folder);
 
         Assert.Equal(written.LoopStart, read.LoopStart);
-        Assert.Equal((3, 7, Enum.GetValues<StingerKind>().Length), (read.States.Count, read.Stems.Count, read.Stingers.Count));
+        Assert.Equal((8, 7, Enum.GetValues<StingerKind>().Length), (read.States.Count, read.Stems.Count, read.Stingers.Count));
         Assert.All(
             [.. read.States.Values, .. read.Stems.Values, .. read.Stingers.Values, read.Outro, read.Break!, read.Midi],
             file => Assert.True(new FileInfo(At(file)).Length > 500, file));

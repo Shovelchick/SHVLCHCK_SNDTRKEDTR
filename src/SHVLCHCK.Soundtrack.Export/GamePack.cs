@@ -24,7 +24,7 @@ public static class GamePack
     /// <param name="bpm">The tempo, or null for the song's own.</param>
     /// <param name="octave">Octaves to shift the music by.</param>
     /// <param name="sound">The instruments, or null for the synth.</param>
-    /// <param name="states">The states to mix, or null for exploration, combat and low health.</param>
+    /// <param name="states">The states to mix, or null for all eight built-in states.</param>
     /// <returns>The manifest, which is also saved in the folder.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="song"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="folder"/> is empty.</exception>
@@ -35,7 +35,7 @@ public static class GamePack
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         sound ??= Sound.Default;
         var saveStateSettings = states is not null;
-        states ??= [GameState.Exploration, GameState.Combat, GameState.LowHealth];
+        states ??= [GameState.Exploration, GameState.Combat, GameState.LowHealth, GameState.Safe, GameState.Stealth, GameState.Chase, GameState.Boss, GameState.Paused];
         var tempo = bpm ?? song.Bpm;
         Directory.CreateDirectory(folder);
 
@@ -120,7 +120,7 @@ public static class GamePack
     /// <param name="bpm">The tempo, or null for the song's own.</param>
     /// <param name="octave">Octaves to shift the music by.</param>
     /// <param name="sound">The instruments, or null for the synth.</param>
-    /// <param name="states">The states to mix, or null for exploration, combat and low health.</param>
+    /// <param name="states">The states to mix, or null for all eight built-in states.</param>
     /// <returns>The manifest.</returns>
     /// <remarks>
     /// The file also holds what a game needs to use the pack: instructions, and for WAV a C# file that plays it

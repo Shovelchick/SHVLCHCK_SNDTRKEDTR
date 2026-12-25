@@ -28,7 +28,8 @@ public sealed record Project(
     public IReadOnlyDictionary<StingerKind, StingerDefinition> EffectiveStingers => StingerDefinitions ?? Stingers.Defaults;
 
     /// <summary>Game states, falling back to the original presets.</summary>
-    public IReadOnlyList<StateSettings> EffectiveStates => States ?? StateSettings.Defaults;
+    public IReadOnlyList<StateSettings> EffectiveStates => States is null ? StateSettings.Defaults
+        : [.. States, .. StateSettings.Defaults.Where(d => States.All(s => s.Name != d.Name) && !StateSettings.Required.Contains(d.Name))];
 
     /// <summary>Layer thresholds, falling back to the original settings.</summary>
     public LayerThresholds EffectiveLayers => Layers ?? LayerThresholds.Default;
@@ -243,7 +244,7 @@ public static class ProjectFile
         Require(states.All(s => s is not null && !string.IsNullOrWhiteSpace(s.Name)), "project.states", "state names cannot be empty");
         Require(states.Select(s => s.Name).Distinct(StringComparer.Ordinal).Count() == states.Count,
             "project.states", "state names must be unique");
-        foreach (var name in StateSettings.Defaults.Select(s => s.Name))
+        foreach (var name in StateSettings.Required)
             Require(states.Any(s => s.Name == name), "project.states", $"missing required state '{name}'");
         foreach (var state in states)
         {

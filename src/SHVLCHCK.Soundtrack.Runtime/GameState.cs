@@ -21,6 +21,16 @@ public sealed record GameState(string Name, float Intensity, float Cutoff, IRead
     public static GameState Combat { get; } = BuiltIn("combat");
     /// <summary>Danger: a muffled mix with the melody dropped.</summary>
     public static GameState LowHealth { get; } = BuiltIn("low health");
+    /// <summary>Towns, shops and save rooms: harmony and melody only.</summary>
+    public static GameState Safe { get; } = BuiltIn("safe");
+    /// <summary>Sneaking: bass and light percussion, no melody.</summary>
+    public static GameState Stealth { get; } = BuiltIn("stealth");
+    /// <summary>Being chased: drums, bass, harmony and percussion at full intensity, no melody.</summary>
+    public static GameState Chase { get; } = BuiltIn("chase");
+    /// <summary>A boss fight: every layer, including the counter-melody.</summary>
+    public static GameState Boss { get; } = BuiltIn("boss");
+    /// <summary>Menus: a quiet, muffled harmony and bass.</summary>
+    public static GameState Paused { get; } = BuiltIn("paused");
 
     private static GameState BuiltIn(string name)
     {

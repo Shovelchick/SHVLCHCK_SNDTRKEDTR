@@ -22,7 +22,8 @@ public class GameStateTests
         Assert.Equal(SongRenderer.OpenCutoff, GameState.Exploration.Cutoff);
         Assert.Equal(800f, GameState.LowHealth.Cutoff);
         Assert.Equal([Role.Melody, Role.CounterMelody], GameState.LowHealth.Muted);
-        Assert.Empty(GameState.Combat.Muted);
+        Assert.Equal([Role.CounterMelody], GameState.Combat.Muted);
+        Assert.Empty(GameState.Boss.Muted);
     }
 
     [Theory]
@@ -70,8 +71,8 @@ public class GameStateTests
     }
 
     [Fact]
-    public void ACombatStatePlaysEveryLayer() =>
-        Assert.All(Enum.GetValues<Role>(), role => Assert.True(GameState.Combat.Plays(role, GameState.Combat.Intensity)));
+    public void ABossStatePlaysEveryLayer() =>
+        Assert.All(Enum.GetValues<Role>(), role => Assert.True(GameState.Boss.Plays(role, GameState.Boss.Intensity)));
 
     [Fact]
     public void AMusicEventIsAPlainValue()

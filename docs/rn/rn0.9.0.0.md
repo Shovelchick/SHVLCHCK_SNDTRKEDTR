@@ -24,6 +24,9 @@ Songs now have two more sections, C and Break, so a theme lasts longer before it
 - Five remixes on the MOOD tab, shown in two rows of checkboxes: Faster (tempo x1.25), Happier (tempo x1.1, major, melody up an octave), Half-time (drums at half speed at the same tempo: the first two beats of each bar are stretched over the bar, so the snare moves to beat 3), Swing (off-beat eighths delayed by a sixth of a beat, every part but the Pad) and Muffled (cutoff at 1,200 Hz). Faster and Slower turn each other off, as do Happier and Sadder; a project file holding both of a pair plays neither. The rest combine freely. The notes in the project are never changed.
 - `Remix.Faster`, `Remix.Happier`, `Remix.HalfTime`, `Remix.Swing` and `Remix.Muffled`. The project schema accepts them in `remix`. `Arranger.Version` is still 1: existing remixes come out as before.
 - `Role.Pad`, `Role.CounterMelody`, `Role.Label()`, the `Pad` and `CounterMelody` channels of `Mix` and of the style, the `Pad` and `CounterMelody` patches and programs of `InstrumentSettings`, and the `Pad` and `CounterMelody` thresholds of `LayerThresholds`.
+- Five more built-in game states, beside Exploration, Combat and Low health. Safe (intensity 0.35): harmony and melody only, for towns, shops and save rooms. Stealth (0.80): bass and light percussion, no melody. Chase (1.00): drums, bass, harmony and percussion, no melody. Boss (1.00): every part, counter-melody included. Paused (0.20, 600 Hz low-pass): quiet, muffled harmony and bass, for menus. The Pad plays in Boss, and stays out of Safe, Stealth, Chase and Paused. It plays as before in Combat, Exploration and Low health.
+- `GameState.Safe`, `Stealth`, `Chase`, `Boss` and `Paused`, and `StateSettings.Required`, the three names every project must keep. Game packs mix all eight states unless the caller passes its own, and `SoundtrackSetup.cs` has a method for each state in the pack (`Safe()`, `Stealth()`, `Chase()`, `Boss()` and `Paused()`).
+- Game simulator checkboxes on STATES: Boss fight, Being chased, Sneaking, In a safe place and Game paused, beside Health and Enemies nearby. When several apply the first match wins, in the order Paused, Low health (health below 0.30), Boss, Chase, Combat, Stealth, Safe, then Exploration. A line under the checkboxes names the state that won and why. The rules are `StateSimulator.Choose`, which is easy to copy into a game.
 
 ### Changed
 
@@ -39,11 +42,15 @@ Songs now have two more sections, C and Break, so a theme lasts longer before it
 - Projects saved before this open with empty Pad and Counter-melody parts and the sound and mixer strips of their style. Vary the song to write them. The project schema lists the new fields. Part locks use one bit a part, so seven fit, and bar locks are still ten bars of each of the six sections.
 - In the editor the part tick boxes on EDIT sit on their own line, so seven fit a 1080-wide window.
 - On STATES the stinger buttons wrap four to a row, so the last button of a row is no longer cut off at the edge of its column. The editor lays out the same at its 1080 minimum as at the default 1100 width, because content is capped at 1080.
+- Combat now mutes the Counter-melody, so Boss, which plays every part, sounds bigger. Projects keep the states they saved, so only new projects and projects without saved states change. A project that saved only the original three states still offers the five new ones with their defaults; validation still requires only `exploration`, `combat` and `low health`.
+- A game pack's state mixes go from three to eight, so a pack is bigger and takes longer to export. For one song (seed 1, WAV, Release build) the pack grew from 272 MB to 402 MB (about 26 MB a mix) and export went from 26 to 37 seconds. Pass `states` to `GamePack.Export` to export fewer.
+- On STATES the state buttons wrap three to a row (they no longer fit one row), and the simulator column is taller, so the Layers list may scroll in a short window. The five new states have no shortcut; F1 to F3 are unchanged.
 
 ## Known issues
 
 - The new sections, the pack break, the Pad and the Counter-melody have been tested but not heard on screen. The new synth sounds and genre patterns are first guesses, so expect to tune them by ear. Listen to the Break and to C in a few genres.
 - The five new remixes have been tested but not heard on screen. Half-time drops the second half of each bar's drum notes, so fills are lost, and Swing only moves off-beat eighths, not sixteenths. Listen to both in a few genres.
+- The five new states have been tested but not heard on screen. Their intensities, cutoffs and muted parts are first guesses (Stealth keeps only bass and percussion, Paused only bass and harmony), so expect to tune them by ear. Whether the Pad should play in each new state was not decided; it plays in Boss only.
 - The break in a pack is one mix with all its layers on. The game state's muting and intensity do not change it.
 - Releases 0.5.0 to 0.8.x do not exist; the version jumps from 0.4.0.
 - Existing issues listed in earlier releases are not addressed by this release.
@@ -59,3 +66,7 @@ Songs now have two more sections, C and Break, so a theme lasts longer before it
 - In a game using the pack's `SoundtrackSetup.cs`, call `PlayBreak()` and check the break plays on the next bar and A starts afterwards.
 - Export MIDI, import it again and check all six sections come back.
 - Open a project saved by 0.4.0 and check it opens.
+- On STATES, click each of the eight states and listen. Safe should be warm and sparse, Stealth tense with no tune, Chase driving with no tune, Boss fuller than Combat, and Paused quiet and muffled.
+- In the simulator, tick Boss fight, Being chased, Sneaking, In a safe place and Game paused in turn and together, and check the line under them names the state in the order Paused, Low health, Boss, Chase, Combat, Stealth, Safe, Exploration.
+- Check the STATES tab at the minimum window width of 1080: all eight state buttons and the five checkboxes are visible and not cut off.
+- Export a game pack and check `states/` holds eight mixes and that `SoundtrackSetup.cs` has a method for each.

@@ -36,7 +36,7 @@ public sealed class WavExporterTests : IDisposable
     public void LoopFileMatchesLaterPassesOfLivePlayback(int seed)
     {
         var song = Composer.Compose((ulong)seed);
-        var export = WavExporter.Export(song, GameState.Combat, _folder, "theme", bpm: 120);
+        var export = WavExporter.Export(song, GameState.Boss, _folder, "theme", bpm: 120);
         const int Intro = 2 * 96_000, Loop = 32 * 96_000;
 
         var live = new SongRenderer(new CompiledSong(song)) { Bpm = 120 };

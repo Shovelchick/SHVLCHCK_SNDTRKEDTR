@@ -151,7 +151,7 @@ internal sealed partial class EditorGame : Xna.Game
     private Waveform? _waveform;
     private readonly List<Xna.Color[]> _captures = [];
     private float _health = 1;
-    private bool _enemies;
+    private bool _enemies, _boss, _chased, _sneaking, _inSafePlace, _paused;
     private readonly string? _smokeScreenshot;
     private readonly string _settingsPath;
     private EditorSettings _settings;
@@ -1507,8 +1507,10 @@ internal sealed partial class EditorGame : Xna.Game
         // A change of state happens at the next bar line, so the bar now playing is the last one before it.
         var next = status.Playing && status.PendingState != status.State ? status.PendingState : null;
         var barPlayed = (float)(status.Position % Music.TicksPerBar / Music.TicksPerBar);
+        var shown = 0;
         foreach (var state in _model.States)
         {
+            if (shown++ % 3 != 0) ImGui.SameLine(); // three to a row so the buttons stay inside the left column
             var current = state.Name == status.State;
             var label = char.ToUpperInvariant(state.Name[0]) + state.Name[1..];
             var coming = state.Name == next;
@@ -1519,9 +1521,7 @@ internal sealed partial class EditorGame : Xna.Game
             Tip($"Change the music to {state.Name} on the next bar." + (shortcut >= 0 ? $" Shortcut: F{shortcut + 1}." : ""));
             if (state.Name == "combat")
                 _combatButton = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
-            ImGui.SameLine();
         }
-        ImGui.NewLine();
         ImGui.Text(status.PendingState is { } pending ? $"Changing to {pending} on the next bar" : " ");
 
         var intensity = status.Intensity;
@@ -1563,9 +1563,22 @@ internal sealed partial class EditorGame : Xna.Game
         Tip("The player's health. Below 0.30 the music switches to low health.");
         changed |= ImGui.Checkbox("Enemies nearby", ref _enemies);
         Tip("Switch the music to combat while enemies are near.");
+        changed |= ImGui.Checkbox("Boss fight", ref _boss);
+        Tip("A boss is fighting the player. Every part plays, counter-melody included.");
+        changed |= ImGui.Checkbox("Being chased", ref _chased);
+        Tip("Something is chasing the player: a driving mix with no melody.");
+        changed |= ImGui.Checkbox("Sneaking", ref _sneaking);
+        Tip("The player is sneaking: bass and light percussion only.");
+        changed |= ImGui.Checkbox("In a safe place", ref _inSafePlace);
+        Tip("A town, shop or save room: harmony and melody only.");
+        changed |= ImGui.Checkbox("Game paused", ref _paused);
+        Tip("The game is paused: a quiet, muffled mix.");
+        var (state, reason) = StateSimulator.Choose(new GameSituation(_health, _enemies, _boss, _chased, _sneaking, _inSafePlace, _paused));
+        ImGui.TextWrapped($"State: {state}, because {reason}.");
+        Tip($"The first rule that matches wins, in this order: {StateSimulator.Order}.");
         if (changed)
         {
-            var wanted = _model.State(_health < 0.3f ? "low health" : _enemies ? "combat" : "exploration");
+            var wanted = _model.State(state);
             if (wanted.Name != (status.PendingState ?? status.State)) _model.SetState(wanted);
         }
 

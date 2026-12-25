@@ -18,6 +18,9 @@ SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [rele
 - Projects saved before this open with empty Pad and Counter-melody parts, with the sound and mixer strip of their style. Vary the song to write them.
 - Five more remixes on the MOOD tab: **Faster**, **Happier**, **Half-time**, **Swing** and **Muffled**. Faster and Slower turn each other off, as do Happier and Sadder; the rest combine freely. They change only how the song is played, so the notes stay as written. Projects saved before this are unchanged.
 - On STATES the stinger buttons wrap four to a row, so none is cut off at the edge of its column.
+- Five more game states: **Safe** (harmony and melody, for towns and save rooms), **Stealth** (bass and light percussion, no melody), **Chase** (drums, bass, harmony and percussion at full intensity, no melody), **Boss** (every part, counter-melody included) and **Paused** (quiet, muffled harmony and bass for menus). They are also in the game library and in exported game packs, and `SoundtrackSetup.cs` gets a method for each. Combat now leaves the Counter-melody out, so Boss sounds bigger; the Pad plays in Combat and Boss, and stays out of the other new states.
+- The game simulator has five more checkboxes: Boss fight, Being chased, Sneaking, In a safe place and Game paused. When several are ticked the first match wins, in the order Paused, Low health, Boss, Chase, Combat, Stealth, Safe, Exploration, and the simulator shows which state won and why.
+- On STATES the state buttons wrap three to a row. The five new states have no keyboard shortcut; F1 to F3 are unchanged.
 - The version has four numbers. The editor window title and a pack's README show all four. NuGet drops a trailing zero, so the packages are 0.9.0.
 
 ## 0.4.0 (2026-12-24)

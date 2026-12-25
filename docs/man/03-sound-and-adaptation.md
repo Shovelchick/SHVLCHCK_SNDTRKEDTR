@@ -78,7 +78,12 @@ automatically raise overall volume: it determines which roles are eligible to pl
 | State | Intensity | Filter | Default active roles (before mixer/arrangement) |
 | --- | ---: | --- | --- |
 | Exploration | 0.40 | Open | Harmony, Pad, Bass, Melody |
-| Combat | 1.00 | Open | All seven |
+| Combat | 1.00 | Open | All but the Counter-melody (muted) |
+| Safe | 0.35 | Open | Harmony, Melody (Drums, Bass, Percussion, Pad, Counter-melody muted) |
+| Stealth | 0.80 | Open | Bass, Percussion (Drums, Harmony, Melody, Pad, Counter-melody muted) |
+| Chase | 1.00 | Open | Drums, Bass, Harmony, Percussion (Melody, Pad, Counter-melody muted) |
+| Boss | 1.00 | Open | All seven |
+| Paused | 0.20 | 600 Hz low-pass | Bass, Harmony (everything else muted) |
 | Low health | 0.55 | 800 Hz low-pass | Harmony, Pad, Bass, Drums (Melody and Counter-melody explicitly muted) |
 
 The threshold to join each layer is Harmony 0.00, Pad 0.10, Bass 0.15, Melody 0.30, Drums 0.50, Counter-melody 0.55,
@@ -87,7 +92,7 @@ Percussion 0.75. A layer that is already on can remain on until intensity falls 
 Muted roles stay silent regardless of intensity. The mixer and generated notes also
 determine whether a role is audible.
 
-These are defaults, not fixed rules for schema 4 projects. The `states` array holds names, intensity, cutoff (Hz) and muted roles; the `layers` object holds each role threshold and hysteresis. Edit the project JSON to customize them. Preserve the names `exploration`, `combat` and `low health`; extra uniquely named states are allowed. F1–F3 and the simulator use the three original names.
+These are defaults, not fixed rules for schema 4 projects. The `states` array holds names, intensity, cutoff (Hz) and muted roles; the `layers` object holds each role threshold and hysteresis. Edit the project JSON to customize them. Preserve the names `exploration`, `combat` and `low health`; extra uniquely named states are allowed. A project that saved only the original three still gets `safe`, `stealth`, `chase`, `boss` and `paused` with their defaults. F1–F3 change to the first three states; the other five have no shortcut.
 
 ### Change states in the editor
 
@@ -106,16 +111,20 @@ settings, not the transient intensity slider.
 
 The simulator is in the right side of the STATES tab.
 
-| Health | Enemies nearby | Requested state |
-| --- | --- | --- |
-| Below 0.30 | Either | Low health |
-| At least 0.30 | Checked | Combat |
-| At least 0.30 | Unchecked | Exploration |
+Besides Health and Enemies nearby, it has five checkboxes: Boss fight, Being chased, Sneaking, In a safe place and Game paused. Several can be ticked at once, so the simulator tries these rules in order and the first match wins. The line under the checkboxes names the state that won and why.
 
-Set Health to 1.0, check Enemies nearby, and wait a bar. Lower Health to 0.2; low health
-takes precedence. Restore Health to 0.8 with enemies still nearby, then uncheck the box.
-This exercises all three states with one composition. It demonstrates state logic you can
-adapt to a real game; the engine does not read a game's player health itself.
+| Order | Rule | State |
+| ---: | --- | --- |
+| 1 | Game paused is ticked | Paused |
+| 2 | Health is below 0.30 | Low health |
+| 3 | Boss fight is ticked | Boss |
+| 4 | Being chased is ticked | Chase |
+| 5 | Enemies nearby is ticked | Combat |
+| 6 | Sneaking is ticked | Stealth |
+| 7 | In a safe place is ticked | Safe |
+| 8 | None of the above | Exploration |
+
+Set Health to 1.0, check Enemies nearby, and wait a bar. Check Boss fight and the music grows (the Counter-melody joins). Lower Health to 0.2; low health takes precedence. Check Game paused and everything else gives way to the quiet, muffled mix. Untick them one by one to hear each state in turn. The same order is easy to copy into a game; the engine does not read a game's player health itself, so adapt this logic to your own game.
 
 ## Section transitions, crossfades and ending
 

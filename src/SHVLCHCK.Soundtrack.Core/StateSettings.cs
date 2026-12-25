@@ -7,12 +7,20 @@ namespace SHVLCHCK.Soundtrack.Core;
 /// <summary>A project's named game state, intensity, filter and muted layers.</summary>
 public sealed record StateSettings(string Name, float Intensity, float Cutoff, IReadOnlyList<Role> Muted)
 {
-    /// <summary>The original three built-in game states.</summary>
+    /// <summary>The states every project must have: the original three built-in ones.</summary>
+    public static IReadOnlyList<string> Required { get; } = Array.AsReadOnly(["exploration", "combat", "low health"]);
+
+    /// <summary>The built-in game states.</summary>
     public static IReadOnlyList<StateSettings> Defaults { get; } = Array.AsReadOnly<StateSettings>(
     [
         new("exploration", 0.4f, 16_000, []),
-        new("combat", 1, 16_000, []),
+        new("combat", 1, 16_000, Array.AsReadOnly<Role>([Role.CounterMelody])),
         new("low health", 0.55f, 800, Array.AsReadOnly<Role>([Role.Melody, Role.CounterMelody])),
+        new("safe", 0.35f, 16_000, Array.AsReadOnly<Role>([Role.Drums, Role.Bass, Role.Percussion, Role.Pad, Role.CounterMelody])),
+        new("stealth", 0.8f, 16_000, Array.AsReadOnly<Role>([Role.Drums, Role.Harmony, Role.Melody, Role.Pad, Role.CounterMelody])),
+        new("chase", 1, 16_000, Array.AsReadOnly<Role>([Role.Melody, Role.Pad, Role.CounterMelody])),
+        new("boss", 1, 16_000, []),
+        new("paused", 0.2f, 600, Array.AsReadOnly<Role>([Role.Drums, Role.Melody, Role.Percussion, Role.Pad, Role.CounterMelody])),
     ]);
 }
 
