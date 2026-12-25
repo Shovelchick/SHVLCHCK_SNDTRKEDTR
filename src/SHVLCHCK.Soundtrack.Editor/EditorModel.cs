@@ -142,12 +142,20 @@ internal sealed class EditorModel
     public void SetStyle(string style) =>
         Change(Project with { Style = style, Mix = Catalog.FindStyle(style).Mix, Instruments = InstrumentSettings.From(style, Project.Song.Genre) }, "style");
 
+    /// <summary>Replaces the music with a template's. The project's name, description, author, version, website, notes and notices stay.</summary>
     public void UsePreset(Preset preset) => Change(
         Project.FromSeed(preset.Seed, preset.Genre, preset.Style) with
         {
             Mood = preset.Mood,
             Remix = preset.Remix,
             SoundFont = Project.SoundFont,
+            Name = Project.Name,
+            Description = Project.Description,
+            Author = Project.Author,
+            Version = Project.Version,
+            Notes = Project.Notes,
+            Notices = Project.Notices,
+            Website = Project.Website,
         }, "template");
 
     /// <summary>Sets the project's name, description, author, version, website, notes and notices.</summary>
@@ -332,6 +340,43 @@ internal sealed class EditorModel
             .Select(f => Path.GetFileNameWithoutExtension(f)).Distinct().Order()]
         : [];
 
+    /// <summary>
+    /// The file of every saved project: those in the projects folder and those in a folder of their own inside it (one level
+    /// down). A project is listed once, by its file name, whichever extension it has and however many copies there are; the
+    /// copy in the projects folder wins, then the first folder by name. A recovery copy named autosave is never listed.
+    /// </summary>
+    public IReadOnlyList<string> ProjectFiles()
+    {
+        if (!Directory.Exists(ProjectFolder)) return [];
+        var found = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        void Scan(string folder)
+        {
+            try
+            {
+                foreach (var extension in (string[])[ProjectFile.Extension, ProjectFile.LegacyExtension])
+                    foreach (var file in Directory.EnumerateFiles(folder, "*" + extension).Order())
+                    {
+                        var name = Path.GetFileNameWithoutExtension(file);
+                        if (!name.Equals("autosave", StringComparison.OrdinalIgnoreCase)) found.TryAdd(name, file);
+                    }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A folder that cannot be read has no projects to list.
+            }
+        }
+        Scan(ProjectFolder);
+        try
+        {
+            foreach (var folder in Directory.EnumerateDirectories(ProjectFolder).Order()) Scan(folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The folders that were found are used.
+        }
+        return [.. found.Values];
+    }
+
     /// <summary>Saves the project in the projects folder under this name.</summary>
     public void Save(string name) => Try("Save", () => Write(PathOf(name)));
 
@@ -481,31 +526,31 @@ internal sealed class EditorModel
     /// <summary>A game pack for every saved project.</summary>
     public void ExportAllPacks()
     {
-        var (names, format, folder, packs) = (ProjectNames(), Format, ProjectFolder, PackFolder);
+        var (files, format, packs) = (ProjectFiles(), Format, PackFolder);
         Start("Batch export", JobKind.Pack, report =>
         {
             var failed = new List<string>();
-            for (var i = 0; i < names.Count; i++)
+            for (var i = 0; i < files.Count; i++)
                 try
                 {
-                    var name = names[i];
-                    var (first, share) = ((double)i / names.Count, 1.0 / names.Count);
-                    report(first, $"Project {i + 1} of {names.Count}: {name}");
-                    var project = ProjectFile.Load(ExistingPath(folder, name));
+                    var (path, name) = (files[i], Path.GetFileNameWithoutExtension(files[i]));
+                    var (first, share) = ((double)i / files.Count, 1.0 / files.Count);
+                    report(first, $"Project {i + 1} of {files.Count}: {name}");
+                    var project = ProjectFile.Load(path);
                     var arranged = project.Arrange();
-                    var bank = project.SoundFont is { } path ? SoundBank.Load(path) : null;
+                    var bank = project.SoundFont is { } font ? SoundBank.Load(font) : null;
                     var sound = Sound.From(project, bank, arranged.Cutoff);
                     GamePack.ExportArchive(arranged.Song, PackPath(packs, project.Name, name), format,
                         project.Tempo * arranged.TempoScale, project.Octave, sound,
                         [.. project.EffectiveStates.Select(s => GameState.FromProject(project, s.Name))],
-                        progress: (done, what) => report(first + done * share, $"Project {i + 1} of {names.Count}: {name}. {what}"));
+                        progress: (done, what) => report(first + done * share, $"Project {i + 1} of {files.Count}: {name}. {what}"));
                 }
                 // One bad project should not stop the rest.
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
                 {
-                    failed.Add($"{names[i]} ({e.Message})");
+                    failed.Add($"{Path.GetFileNameWithoutExtension(files[i])} ({e.Message})");
                 }
-            var done = $"Exported {names.Count - failed.Count} of {names.Count} projects into {packs}";
+            var done = $"Exported {files.Count - failed.Count} of {files.Count} projects into {packs}";
             return failed.Count == 0 ? done : $"{done}. Failed: {string.Join(", ", failed)}";
         });
     }

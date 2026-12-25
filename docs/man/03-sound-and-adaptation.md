@@ -107,11 +107,8 @@ These are defaults, not fixed rules for schema 5 projects. The `states` array ho
 ![STATES tab: the eight game-state buttons with Combat chosen, the Intensity slider, the stinger buttons, the Game simulator and the layer meters](images/states-tab.png)
 
 The left side of **STATES** is **Game state** (the eight buttons and the **Intensity** slider) and **Stingers**. The
-right side is the **Game simulator** and the **Layers**, one meter for each part. A filled meter means the part is playing.
-The tab fits the minimum window width of 1080; in a window of the default height the lowest meters are below the
-bottom strip, so scroll down to see all seven.
-
-![STATES tab scrolled down, showing the Pad and Counter-melody meters at the bottom of the list](images/states-scrolled-layers.png)
+right side is the **Game simulator** and, under it, the **Layers**: one meter for each of the seven parts, in two columns. A filled meter means the part is playing.
+All seven meters are visible at the default window size and at the minimum width of 1080, without scrolling.
 
 1. Open **STATES** and play the theme (the Play icon is at the left of the bottom strip).
 2. Click **Combat**. A pending-state message indicates the next bar transition.

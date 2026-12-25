@@ -83,8 +83,7 @@ The built-in screenshot command can exercise the supported scales.
 | Native dialog unavailable | Use typed MIDI/SoundFont paths; Save/Load can use project-folder fallbacks. macOS uses osascript, Windows PowerShell/WinForms, Linux zenity or kdialog. |
 | Recovery prompt keeps returning | Recover then save, or discard only if you no longer need the unsaved work. Verify that the `config` folder beside the program is writable. |
 | Project rejected | Check the reported field and value. Schema 5 rejects unknown fields; use the [project schema](../schema/project.schema.json) for canonical names. Older ZIP projects remain supported. Preserve the original. |
-| Batch export skips files | Only saved `.SHVLCHCK_SNDTRK_project` and `.shvlproj` files directly in the projects folder are included, not those saved in a project's own folder. Inspect reported failures and bank paths. |
-| Project details gone after choosing a template | A template starts a fresh project and clears NAME, AUTHOR and the other details. Choose the template first, then fill them in. |
+| Batch export skips files | Projects in the projects folder and in the folders inside it are included; deeper folders and recovery files are not. Inspect reported failures and bank paths. |
 | Pack overwrites an old version | Use a separate export destination or archive earlier packs before exporting again. |
 | Loop repeats intro / clicks at seam | Check player loop-point support and use manifest frame bounds or the loop-only WAV. Test the actual target decoder. |
 | StemPlayer cannot read pack | Verify the manifest and relative files; stems must be 48 kHz stereo, WAV (16-bit) or Ogg Vorbis. |
@@ -180,8 +179,6 @@ See the [screenshot guide](screenshots.md) for the unattended UI smoke command.
 - Stem playback reads WAV and Ogg Vorbis packs only; fixed tempo/key/notes and no live cue/event interface
   for stems; memory use grows with pack length, and an OGG pack takes the same memory as a WAV one once decoded.
 - No MP3/FLAC export in the current audio format list.
-- Batch export finds only projects saved directly in the projects folder, not in a folder of their own.
-- Choosing a template clears the project's NAME, AUTHOR and other details.
 - The custom-drawn controls do not expose screen-reader semantics; keyboard and
   scale features are limited as described above.
 - The pictures in this manual were captured on Windows 11 only. See [screenshot guide](screenshots.md).

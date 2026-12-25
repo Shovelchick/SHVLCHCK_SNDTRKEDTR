@@ -4,6 +4,16 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.9.13.0 (2026-12-25)
+
+> Please see the [release notes](rn/rn0.9.13.0.md) for more details.
+
+- Choosing a template keeps the project's NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES and NOTICES. Only the music changes. NEW still clears them.
+- "Export all saved projects" also finds projects saved in their own folders, exports each project once and skips recovery files.
+- On STATES the seven layer meters are in two columns under the simulator, so all are visible at the default window size and at the minimum width without scrolling.
+- The manual describes the fixes.
+- The version is 0.9.13.0.
+
 ## 0.9.12.0 (2026-12-25)
 
 > Please see the [release notes](rn/rn0.9.12.0.md) for more details.

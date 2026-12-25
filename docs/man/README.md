@@ -1,6 +1,6 @@
 # SHVLCHCK Soundtrack Editor manual
 
-**Version:** 0.9.12.0 · **Product:** SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR) · **Updated 25 December 2026**
+**Version:** 0.9.13.0 · **Product:** SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR) · **Updated 25 December 2026**
 
 This manual covers the desktop soundtrack editor, music production workflow, adaptive audio
 runtime, and integration into a MonoGame game. It describes the implementation at the source
@@ -46,7 +46,7 @@ unrestricted song timeline. See [limitations](06-reference.md#known-limitations)
 manual use. Then follow the quick start in [chapter 1](01-getting-started.md).
 
 **About the illustrations:** every picture in this manual is a real capture of the editor window at
-version 0.9.12.0, taken on Windows 11 with a sample project, in `images/`. They show the editor at its
+versions 0.9.12.0 and 0.9.13.0 (the title bar shows which), taken on Windows 11 with a sample project, in `images/`. They show the editor at its
 default window size. Your window may differ a little in size, and a picture shows one moment of a
 program that is playing music. The [screenshot guide](screenshots.md) says how they were made.
 

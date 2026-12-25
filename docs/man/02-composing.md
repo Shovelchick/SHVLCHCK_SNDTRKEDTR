@@ -23,8 +23,8 @@ The same words, with how they fit together, are on the [Key ideas](concepts.md) 
 
 Templates are starting points, not audio recordings. Selecting one replaces the current
 composition and its tempo, style, mix, mood, remix and locks, while preserving a loaded
-SoundFont path. It also starts a fresh project, so the NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES and
-NOTICES on PROJECT are cleared: choose the template first, then fill them in. Save important work first.
+SoundFont path. The details on PROJECT (NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES and
+NOTICES) are kept, so you can choose a template at any time. The music changes, so save important work first.
 Choose a template at the top of the **SONG** tab, in **Starting point**, beside Genre and Style.
 
 ![The Template list open on the SONG tab, showing Overworld, Night drive, Boss fight, Town, Menu, Arcade rush, Royal court and Neon dungeon](images/song-template-list.png)

@@ -2,7 +2,7 @@
 
 [Manual contents](README.md)
 
-The pictures in this manual are real captures of the running editor, version 0.9.12.0, made on
+The pictures in this manual are real captures of the running editor, versions 0.9.12.0 and 0.9.13.0 (the title bar shows which), made on
 Windows 11. Nothing is drawn by hand or taken from the old prototype.
 
 ## How these were made
@@ -31,7 +31,7 @@ Windows 11. Nothing is drawn by hand or taken from the old prototype.
 | `edit-remix-version.png` | EDIT tab showing the remix version, with **Keep it and edit** | [Chapter 2](02-composing.md#edit-the-notes) |
 | `states-tab.png` | STATES tab with Combat chosen | [Chapter 3](03-sound-and-adaptation.md#change-states-in-the-editor) |
 | `states-simulator-boss.png` | The simulator choosing Boss | [Chapter 3](03-sound-and-adaptation.md#game-simulator-exercise) |
-| `states-scrolled-layers.png` | STATES tab scrolled to show all seven layer meters | [Chapter 3](03-sound-and-adaptation.md#change-states-in-the-editor) |
+
 | `files-tab.png` | FILES tab | [Chapter 4](04-projects-and-exports.md#export-a-wav-or-ogg-mix) |
 | `game-pack-panel.png` | Export game pack panel, everything ticked | [Chapter 4](04-projects-and-exports.md#choose-what-goes-in-the-pack) |
 | `game-pack-panel-partial.png` | The panel with a smaller choice | [Chapter 4](04-projects-and-exports.md#choose-what-goes-in-the-pack) |

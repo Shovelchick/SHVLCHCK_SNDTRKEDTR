@@ -1679,15 +1679,21 @@ internal sealed partial class EditorGame : Xna.Game
             if (wanted.Name != (status.PendingState ?? status.State)) _model.SetState(wanted);
         }
 
+        // Two columns of meters, so that all seven fit under the simulator without scrolling.
         Section("Layers");
+        var spacing = Gui.GetStyle().ItemSpacing.X;
+        var labelWidth = 0f;
         foreach (var role in Enum.GetValues<Role>())
         {
+            // The second meter of a row starts at the same place in every row.
+            if ((int)role % 2 == 1) Gui.SameLine(0, Math.Max(spacing, 250 - 110 - spacing - labelWidth));
             Gui.PushStyleColor(GuiCol.PlotHistogram, PartColor(role));
-            Gui.ProgressBar(status.LayerGains[(int)role], new Vector2(260, 0), "");
+            Gui.ProgressBar(status.LayerGains[(int)role], new Vector2(110, 0), "");
             Gui.PopStyleColor();
             Tip($"How loud the {role.Label().ToLowerInvariant()} layer is right now. Layers fade in and out with intensity.");
             Gui.SameLine();
             Gui.TextColored(PartColor(role), role.Label());
+            labelWidth = Gui.CalcTextSize(role.Label()).X;
         }
     }
 

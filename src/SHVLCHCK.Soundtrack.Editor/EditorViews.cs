@@ -281,7 +281,7 @@ internal sealed partial class EditorGame
         Tip("Choose what to put in a game pack, then save it as one compressed .sndtrk file.");
         Gui.SameLine();
         if (Gui.Button("Export all saved projects")) _model.ExportAllPacks();
-        Tip("Save a game pack, with every component, for each project in the projects folder.");
+        Tip("Save a game pack, with every component, for each project in the projects folder and in the folders inside it.");
         Gui.EndDisabled();
         JobBar(JobKind.Pack);
         FolderLine(_model.PackFolder, "pack");

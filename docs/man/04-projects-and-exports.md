@@ -275,10 +275,10 @@ the same embedded tags; verify the target decoder and loop seam.
 
 ## Batch export
 
-1. Ensure every project to export is saved directly in the projects folder;
-   nested folders are not searched. This matters because the editor offers to save each project in a
-   folder of its own (see [Project folders](#project-folders)): a project saved that way is not found by the
-   batch. Save it with **Not now** in the prompt, or copy the project file up into the projects folder.
+1. Ensure every project to export is saved in the projects folder or in a folder inside it. The editor offers
+   to save each project in a folder of its own (see [Project folders](#project-folders)), and the batch finds
+   those projects too. A project that exists in both places, or as both a `.SHVLCHCK_SNDTRK_project` and a
+   `.shvlproj` file, is exported once, and recovery (autosave) files are skipped. Folders deeper than one level are not searched.
 2. Open **Files**, select WAV or OGG and click **Export all saved projects**.
 3. The editor makes a `<project NAME or file name>.sndtrk` file in the game-pack folder for each
    saved project. It does not include unsaved work in this batch.

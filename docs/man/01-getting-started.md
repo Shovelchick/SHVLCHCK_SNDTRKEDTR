@@ -105,7 +105,7 @@ the MOOD tab reports the arranged playing tempo/mode.
 8. Open **PROJECT**, type a file name such as `overworld-demo` under FILE and click **SAVE**.
    The editor offers to create a folder for the project; accept it. Then choose a location for the
    `.SHVLCHCK_SNDTRK_project` file. SAVE is enabled after a project change. Fill in NAME and the other fields
-   if you like, but note that choosing a template clears them, so choose the template first.
+   if you like; they stay when you choose another template.
 9. On **STATES** select Exploration, then open **FILES** and click **Export WAV**. A bar shows the progress.
    The status strip should then report the two output filenames, saved in the project's folder (the
    **Saved in** line on FILES says where).
