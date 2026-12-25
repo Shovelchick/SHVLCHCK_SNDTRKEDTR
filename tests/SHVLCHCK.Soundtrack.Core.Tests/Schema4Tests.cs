@@ -111,6 +111,22 @@ public sealed class Schema4Tests : IDisposable
     }
 
     [Fact]
+    public void PublishedSchemaLimitsMatchTheCode()
+    {
+        var schema = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "project.schema.json")))!;
+        var defs = schema["$defs"]!;
+        Assert.Equal(ProjectFile.SchemaVersion, schema["properties"]!["schemaVersion"]!["const"]!.GetValue<int>());
+        var parts = Enum.GetValues<Role>().Length;
+        Assert.Equal(parts, defs["section"]!["properties"]!["tracks"]!["minItems"]!.GetValue<int>());
+        Assert.Equal(parts, defs["section"]!["properties"]!["tracks"]!["maxItems"]!.GetValue<int>());
+        Assert.Equal(parts - 1, defs["track"]!["properties"]!["role"]!["anyOf"]![1]!["maximum"]!.GetValue<int>());
+        var allRemixes = Enum.GetValues<Remix>().Aggregate(Remix.None, (all, flag) => all | flag);
+        Assert.Equal((int)allRemixes, defs["project"]!["properties"]!["remix"]!["anyOf"]![1]!["maximum"]!.GetValue<int>());
+        Assert.Equal(Stingers.Versions - 1, defs["stinger"]!["properties"]!["alternates"]!["maxItems"]!.GetValue<int>());
+        Assert.Contains("alternates", defs["stinger"]!["required"]!.AsArray().Select(r => r!.GetValue<string>()));
+    }
+
+    [Fact]
     public void MatchingSnapshotIsUsedAndChangedInputsInvalidateIt()
     {
         var root = Save(Project.FromSeed(1) with { Mood = new Mood(0.5f) });

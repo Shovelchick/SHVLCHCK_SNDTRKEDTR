@@ -60,7 +60,17 @@ public sealed record StingerNote(Role Role, int Step, int Length, int Root, int 
 public sealed record StingerDrum(int Step, int Pitch);
 
 /// <summary>The saved relative events and duration of a cue.</summary>
-public sealed record StingerDefinition(int Bars, IReadOnlyList<StingerNote> Notes, IReadOnlyList<StingerDrum> Drums);
+/// <param name="Bars">How many bars the cue lasts.</param>
+/// <param name="Notes">The pitched events.</param>
+/// <param name="Drums">The drum events.</param>
+/// <param name="Alternates">
+/// The second and third version of the cue, saved with it so that later changes to the built-in tunes cannot alter
+/// an old song. Empty when the cue has one version. Null in an alternate itself, which has no versions of its own,
+/// and in a cue read from a project saved before schema 5, until it is loaded.
+/// </param>
+public sealed record StingerDefinition(int Bars, IReadOnlyList<StingerNote> Notes, IReadOnlyList<StingerDrum> Drums,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<StingerDefinition>? Alternates = null);
 
 /// <summary>Interprets the saved or original cue definitions in a sounding key and chord.</summary>
 public static class Stingers
@@ -68,20 +78,26 @@ public static class Stingers
     /// <summary>How many versions every cue has. The first is the cue in a project; the others are built in.</summary>
     public const int Versions = 3;
 
-    /// <summary>The original cue definitions, loaded from embedded data. These are the first version of each cue.</summary>
+    /// <summary>
+    /// The original cue definitions, loaded from embedded data, each holding its other versions in
+    /// <see cref="StingerDefinition.Alternates"/>. A new project starts from these and saves all of them.
+    /// </summary>
     public static IReadOnlyDictionary<StingerKind, StingerDefinition> Defaults { get; } =
         new System.Collections.ObjectModel.ReadOnlyDictionary<StingerKind, StingerDefinition>(
-            Enum.GetValues<StingerKind>().ToDictionary(kind => kind, kind => Read(kind)));
+            Enum.GetValues<StingerKind>().ToDictionary(kind => kind, kind => Read(kind) with
+            {
+                Alternates = Array.AsReadOnly(Enumerable.Range(2, Versions - 1).Select(version => Read(kind, version)).ToArray()),
+            }));
 
     /// <summary>
-    /// The second and third version of each cue, loaded from embedded data. They are not saved in a project, so a
-    /// project made before they existed has them too.
+    /// Whether a saved cue has the original tune, whatever versions it holds. A project saved before schema 5
+    /// did not hold the versions, so one with the original tune gets the built-in versions when it is loaded.
     /// </summary>
-    public static IReadOnlyDictionary<StingerKind, IReadOnlyList<StingerDefinition>> Alternates { get; } =
-        new System.Collections.ObjectModel.ReadOnlyDictionary<StingerKind, IReadOnlyList<StingerDefinition>>(
-            Enum.GetValues<StingerKind>().ToDictionary(kind => kind, kind =>
-                (IReadOnlyList<StingerDefinition>)Array.AsReadOnly(
-                    Enumerable.Range(2, Versions - 1).Select(version => Read(kind, version)).ToArray())));
+    internal static bool IsOriginal(StingerKind kind, StingerDefinition saved)
+    {
+        var original = Defaults[kind];
+        return saved.Bars == original.Bars && saved.Notes.SequenceEqual(original.Notes) && saved.Drums.SequenceEqual(original.Drums);
+    }
 
     private static StingerDefinition Read(StingerKind kind, int version = 1)
     {
@@ -104,29 +120,25 @@ public static class Stingers
     /// <summary>How many versions a cue has in a project.</summary>
     /// <param name="kind">Which cue.</param>
     /// <param name="definitions">The saved definitions, or the original ones.</param>
-    /// <returns>
-    /// <see cref="Versions"/>, or one when the project's definition of the cue is not the original, because the
-    /// built-in versions would not suit a tune that has been changed.
-    /// </returns>
-    public static int VersionsOf(StingerKind kind, IReadOnlyDictionary<StingerKind, StingerDefinition>? definitions = null)
-    {
-        if (definitions is null || !definitions.TryGetValue(kind, out var saved)) return Versions;
-        var original = Defaults[kind];
-        return ReferenceEquals(saved, original) || saved.Bars == original.Bars
-            && saved.Notes.SequenceEqual(original.Notes) && saved.Drums.SequenceEqual(original.Drums) ? Versions : 1;
-    }
+    /// <returns>One for the saved cue and one for each of its saved alternates: <see cref="Versions"/>, unless the cue has no alternates.</returns>
+    public static int VersionsOf(StingerKind kind, IReadOnlyDictionary<StingerKind, StingerDefinition>? definitions = null) =>
+        1 + (Saved(kind, definitions).Alternates?.Count ?? 0);
+
+    private static StingerDefinition Saved(StingerKind kind, IReadOnlyDictionary<StingerKind, StingerDefinition>? definitions) =>
+        definitions is not null && definitions.TryGetValue(kind, out var saved) ? saved : Defaults[kind];
 
     /// <summary>The definition of one version of a cue.</summary>
     /// <param name="kind">Which cue.</param>
     /// <param name="definitions">The saved definitions, or the original ones.</param>
-    /// <param name="version">Which version, from 0 to <see cref="Versions"/> - 1. The first is the saved one. A changed cue has only that one, which every number returns.</param>
+    /// <param name="version">Which version, from 0 to <see cref="Versions"/> - 1. The first is the saved cue, the others its saved alternates. A cue without alternates has only the first, which every number returns.</param>
     /// <returns>The definition.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="version"/> is not a version.</exception>
     public static StingerDefinition Definition(StingerKind kind, IReadOnlyDictionary<StingerKind, StingerDefinition>? definitions = null, int version = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(version);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(version, Versions);
-        return version == 0 || VersionsOf(kind, definitions) == 1 ? (definitions ?? Defaults)[kind] : Alternates[kind][version - 1];
+        var saved = Saved(kind, definitions);
+        return version == 0 || saved.Alternates is not { Count: > 0 } alternates ? saved : alternates[Math.Min(version, alternates.Count) - 1];
     }
 
     /// <summary>Interprets one stinger.</summary>

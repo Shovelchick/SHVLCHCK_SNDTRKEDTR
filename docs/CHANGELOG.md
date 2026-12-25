@@ -4,6 +4,15 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.9.1.0 (2026-12-25)
+
+> Please see the [release notes](rn/rn0.9.1.0.md) for more details.
+
+- The published project schema now matches what the editor saves: seven parts in a section, and any combination of the nine remixes in `remix`. Before, it rejected every saved project.
+- A project now saves all three versions of every stinger, so later changes to the built-in tunes cannot alter an old song.
+- The project format is schema 5. Schema 1 to 4 projects still open, with the built-in stinger versions added to any cue that still has its original tune, and are saved as schema 5.
+- The version is 0.9.1.0.
+
 ## 0.9.0.0 (2026-12-25)
 
 > Please see the [release notes](rn/rn0.9.0.0.md) for more details.

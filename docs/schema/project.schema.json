@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "SHVLCHCK Soundtrack project schema 4",
-  "description": "Canonical schema 4 project. The loader additionally checks cross-field constraints and accepts legacy schemas 1\u20133.",
+  "title": "SHVLCHCK Soundtrack project schema 5",
+  "description": "Canonical schema 5 project. The loader additionally checks cross-field constraints and accepts legacy schemas 1\u20134.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
     "schemaVersion": {
-      "const": 4,
+      "const": 5,
       "description": "Project format version."
     },
     "project": {
@@ -124,8 +124,8 @@
             "$ref": "#/$defs/track",
             "description": "Role track."
           },
-          "minItems": 5,
-          "maxItems": 5
+          "minItems": 7,
+          "maxItems": 7
         }
       },
       "required": [
@@ -790,7 +790,7 @@
         "pitch"
       ]
     },
-    "stinger": {
+    "stingerVersion": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -821,6 +821,50 @@
         "bars",
         "notes",
         "drums"
+      ]
+    },
+    "stinger": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bars": {
+          "type": "integer",
+          "description": "Cue duration in bars.",
+          "minimum": 1,
+          "maximum": 1118481
+        },
+        "notes": {
+          "type": "array",
+          "description": "Pitched cue events.",
+          "items": {
+            "$ref": "#/$defs/stingerNote",
+            "description": "Pitched event."
+          }
+        },
+        "drums": {
+          "type": "array",
+          "description": "Fixed drum events.",
+          "items": {
+            "$ref": "#/$defs/stingerDrum",
+            "description": "Drum event."
+          }
+        },
+        "alternates": {
+          "type": "array",
+          "description": "The second and third version of the cue, saved with it. Either empty, for a cue with one version, or exactly two.",
+          "items": {
+            "$ref": "#/$defs/stingerVersion",
+            "description": "One more version of the cue."
+          },
+          "minItems": 0,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "bars",
+        "notes",
+        "drums",
+        "alternates"
       ]
     },
     "stingerDefinitions": {
@@ -954,7 +998,7 @@
             {
               "type": "integer",
               "minimum": 0,
-              "maximum": 15
+              "maximum": 511
             }
           ]
         },

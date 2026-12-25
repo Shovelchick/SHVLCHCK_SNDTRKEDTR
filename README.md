@@ -4,7 +4,7 @@
 
   <br>
 
-  ![VERSION](https://img.shields.io/badge/Version-0.9.0.0-teal?style=for-the-badge)<br>
+  ![VERSION](https://img.shields.io/badge/Version-0.9.1.0-teal?style=for-the-badge)<br>
   <br>
   ![.NET](https://img.shields.io/badge/.NET-11.0-purple?style=flat-square)&nbsp;&nbsp;
   ![LANGUAGE](https://img.shields.io/badge/Language-C%23-blue?style=flat-square)&nbsp;&nbsp;
@@ -18,7 +18,7 @@
 
 **SHVLCHCK Soundtrack Editor** (SHVLCHCK_SNDTRKEDTR) is a game soundtrack editor and runtime, written in C# on .NET 11 with MonoGame. It composes a theme from a seed, lets you shape it, and exports it either as audio files or as a game pack that your game plays and adapts while it runs.
 
-Repository: <https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR> · Version 0.9.0.0
+Repository: <https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR> · Version 0.9.1.0
 
 ## What it does
 
@@ -154,7 +154,7 @@ Tested on Windows 11 only. The CI workflow builds and tests on Windows, Ubuntu a
 
 ## Documentation
 
-- [Project file schema 4](docs/schema/project.schema.json): saved instruments, arrangement snapshots, game states, thresholds and stinger definitions
+- [Project file schema 5](docs/schema/project.schema.json): saved instruments, arrangement snapshots, game states, thresholds and stinger definitions
 - [Manual](docs/man/README.md): getting started, composing, sound and adaptation, projects and exports, game integration, reference
 - [Changelog](docs/CHANGELOG.md) and [release notes](docs/rn/)
 - [Architecture and plan](docs/ARCHITECTURE.md)

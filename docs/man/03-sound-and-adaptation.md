@@ -92,7 +92,7 @@ Percussion 0.75. A layer that is already on can remain on until intensity falls 
 Muted roles stay silent regardless of intensity. The mixer and generated notes also
 determine whether a role is audible.
 
-These are defaults, not fixed rules for schema 4 projects. The `states` array holds names, intensity, cutoff (Hz) and muted roles; the `layers` object holds each role threshold and hysteresis. Edit the project JSON to customize them. Preserve the names `exploration`, `combat` and `low health`; extra uniquely named states are allowed. A project that saved only the original three still gets `safe`, `stealth`, `chase`, `boss` and `paused` with their defaults. F1–F3 change to the first three states; the other five have no shortcut.
+These are defaults, not fixed rules for schema 5 projects. The `states` array holds names, intensity, cutoff (Hz) and muted roles; the `layers` object holds each role threshold and hysteresis. Edit the project JSON to customize them. Preserve the names `exploration`, `combat` and `low health`; extra uniquely named states are allowed. A project that saved only the original three still gets `safe`, `stealth`, `chase`, `boss` and `paused` with their defaults. F1–F3 change to the first three states; the other five have no shortcut.
 
 ### Change states in the editor
 
@@ -163,14 +163,13 @@ In the editor the stinger buttons are on the **STATES** tab, under Game state.
 | Reinforcements | Reinforcements | Allies or a power-up arriving in the middle of a fight |
 
 Every stinger has three versions, so a cue heard hundreds of times does not sound the same each time. The
-first version is the original tune and the other two are built in. A game still asks for a stinger by
+first version is the original tune and the other two are built in, and a project saves all three. A game still asks for a stinger by
 its name, and the player chooses a version for itself, never the same one twice in a row for that
 stinger. To ask for one, pass its number: `Stinger(StingerKind.ItemGet, version: 1)` plays the second
 version (counting from 0). In the editor, a click on a stinger button plays the first version and each
 click after that plays the next, then the first again; the button's tooltip says which is next. The
 `MusicEvent` raised when a stinger begins has the version that played in `Version`.
-A stinger whose saved definition has been edited in JSON has only that one version, because the built-in
-versions would not suit a changed tune.
+A cue whose `alternates` list is emptied in JSON has only its first version.
 
 **Dialog** is not a stinger: it lowers music temporarily (two seconds in the editor).
 In a game, use `Duck` with an appropriate duration and gain for your dialogue.
@@ -179,7 +178,7 @@ Trigger cues once per event, not every frame. Listen for the boundary timing; do
 expect the cue to sound at the exact frame the button is pressed. The exported stingers
 are fixed one-shots in the exported theme's key, not dynamically reharmonized audio.
 
-The definitions of all fifteen cues are saved in `stingerDefinitions`. Their duration is in bars, pitched events use sixteenth-note steps, relative degrees and velocities, and drum events use fixed MIDI pitches. `followsChord` makes the degree follow the sounding chord. Edit these settings in JSON, keeping all fifteen names. A project saved before Failure and Reinforcements existed gets their original definitions when it is opened. Only the first version of each cue is saved; the other two are built in. Refer to the [project schema](../schema/project.schema.json).
+The definitions of all fifteen cues are saved in `stingerDefinitions`. Their duration is in bars, pitched events use sixteenth-note steps, relative degrees and velocities, and drum events use fixed MIDI pitches. `followsChord` makes the degree follow the sounding chord. Edit these settings in JSON, keeping all fifteen names. A project saved before Failure and Reinforcements existed gets their original definitions when it is opened. Each cue also holds its second and third version in `alternates` (none, or exactly two), so a later change to the built-in tunes cannot alter an old song. Refer to the [project schema](../schema/project.schema.json).
 
 Source references: [game state and thresholds](../../src/SHVLCHCK.Soundtrack.Runtime/GameState.cs),
 [runtime player](../../src/SHVLCHCK.Soundtrack.Runtime/SoundtrackPlayer.cs),

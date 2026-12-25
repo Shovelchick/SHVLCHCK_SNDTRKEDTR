@@ -82,7 +82,7 @@ internal sealed record ArrangementInput(Song Song, Mood Mood, Remix Remix);
 public static class ProjectFile
 {
     /// <summary>The file layout this version writes.</summary>
-    public const int SchemaVersion = 4;
+    public const int SchemaVersion = 5;
     /// <summary>The file extension, with its dot.</summary>
     public const string Extension = ".SHVLCHCK_SNDTRK_project";
     /// <summary>The extension projects had before version 0.2.2. They are still read, and are saved with the new one.</summary>
@@ -104,7 +104,8 @@ public static class ProjectFile
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(project);
         project = project with { Instruments = project.EffectiveInstruments, Snapshot = project.CaptureArrangement(),
-            States = project.EffectiveStates, Layers = project.EffectiveLayers, StingerDefinitions = project.EffectiveStingers };
+            States = project.EffectiveStates, Layers = project.EffectiveLayers,
+            StingerDefinitions = project.EffectiveStingers.ToDictionary(c => c.Key, c => c.Value with { Alternates = c.Value.Alternates ?? [] }) };
         var root = new JsonObject
         {
             ["schemaVersion"] = SchemaVersion,
@@ -149,7 +150,7 @@ public static class ProjectFile
                     Require(field is "schemaVersion" or "project", field, "unknown field");
             var project = root!["project"].Deserialize(version == SchemaVersion ? Strict.Project : CoreJson.Default.Project)
                 ?? throw new InvalidDataException("The project is empty.");
-            project = project with { Instruments = project.EffectiveInstruments, States = project.EffectiveStates, Layers = project.EffectiveLayers, StingerDefinitions = WithNewCues(project.EffectiveStingers) };
+            project = project with { Instruments = project.EffectiveInstruments, States = project.EffectiveStates, Layers = project.EffectiveLayers, StingerDefinitions = WithNewCues(project.EffectiveStingers, version < SchemaVersion) };
             if (version == SchemaVersion) Validate(project);
             return project;
         }
@@ -159,11 +160,16 @@ public static class ProjectFile
         }
     }
 
-    // Projects saved before a cue existed get its original definition.
-    private static IReadOnlyDictionary<StingerKind, StingerDefinition> WithNewCues(IReadOnlyDictionary<StingerKind, StingerDefinition> saved) =>
-        Enum.GetValues<StingerKind>().All(saved.ContainsKey)
-            ? saved
-            : Enum.GetValues<StingerKind>().ToDictionary(kind => kind, kind => saved.TryGetValue(kind, out var definition) ? definition : Stingers.Defaults[kind]);
+    // Projects saved before a cue existed get its original definition. Before schema 5 the second and third version
+    // of a cue were not saved: a cue that still has the original tune gets the built-in versions, and an edited
+    // one keeps only its own, as it always played.
+    private static IReadOnlyDictionary<StingerKind, StingerDefinition> WithNewCues(IReadOnlyDictionary<StingerKind, StingerDefinition> saved, bool migrate)
+    {
+        StingerDefinition Cue(StingerKind kind) => !saved.TryGetValue(kind, out var definition) ? Stingers.Defaults[kind]
+            : !migrate || definition.Alternates is not null ? definition
+            : Stingers.IsOriginal(kind, definition) ? Stingers.Defaults[kind] : definition with { Alternates = [] };
+        return Enum.GetValues<StingerKind>().ToDictionary(kind => kind, Cue);
+    }
 
     // C repeats B, and the break is the first bars of A without drums or tune. Both are meant to be varied afterwards.
     private static void AddMissingSections(JsonNode? song)
@@ -281,6 +287,21 @@ public static class ProjectFile
         {
             var path = $"project.stingerDefinitions.{kind}";
             Require(definition is not null, path, "definition cannot be null");
+            Require(definition.Alternates is { } alternates && (alternates.Count == 0 || alternates.Count == Stingers.Versions - 1),
+                $"{path}.alternates", $"requires none or {Stingers.Versions - 1} versions");
+            ValidateCue(definition, path);
+            for (var i = 0; i < definition.Alternates!.Count; i++)
+            {
+                var alternate = definition.Alternates[i];
+                Require(alternate is not null && alternate.Alternates is null, $"{path}.alternates", "a version cannot hold versions");
+                ValidateCue(alternate, $"{path}.alternates[{i}]");
+            }
+        }
+    }
+
+    private static void ValidateCue(StingerDefinition definition, string path)
+    {
+        {
             Require(definition.Bars is > 0 and <= int.MaxValue / Music.TicksPerBar, $"{path}.bars", "invalid bar count");
             var steps = definition.Bars * (Music.TicksPerBar / Music.TicksPerStep);
             foreach (var note in definition.Notes)

@@ -75,18 +75,64 @@ public sealed class StingerAndProjectTests : IDisposable
     }
 
     [Fact]
-    public void ACueThatHasBeenChangedHasOnlyItsOwnVersion()
+    public void ACueHoldsItsOwnVersionsAndAFileKeepsAllThree()
     {
         var definitions = Stingers.Defaults.ToDictionary();
         var changed = definitions[StingerKind.Victory];
         definitions[StingerKind.Victory] = changed with { Bars = changed.Bars + 1 };
 
+        // Changing the first version leaves the saved alternates alone, and a cue without any has one version.
+        Assert.Equal(Stingers.Versions, Stingers.VersionsOf(StingerKind.Victory, definitions));
+        Assert.Equal(changed.Bars + 1, Stingers.Bars(StingerKind.Victory, definitions));
+        Assert.Equal(changed.Alternates![0].Bars, Stingers.Bars(StingerKind.Victory, definitions, 1));
+        definitions[StingerKind.Victory] = changed with { Alternates = [] };
         Assert.Equal(1, Stingers.VersionsOf(StingerKind.Victory, definitions));
-        Assert.Equal(Stingers.Versions, Stingers.VersionsOf(StingerKind.LevelUp, definitions));
-        Assert.Equal(changed.Bars + 1, Stingers.Bars(StingerKind.Victory, definitions, 2));
-        // The same tune read from a project file, not the same object, is still the original.
-        var copy = Stingers.Defaults.ToDictionary(p => p.Key, p => p.Value with { Notes = [.. p.Value.Notes] });
-        Assert.Equal(Stingers.Versions, Stingers.VersionsOf(StingerKind.Victory, copy));
+        Assert.Equal(changed.Bars, Stingers.Bars(StingerKind.Victory, definitions, 2));
+
+        // The versions are written to the file, so a later change to the built-in tunes cannot alter the song.
+        var path = Path_("versions");
+        ProjectFile.Save(path, Project.FromSeed(3));
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        var victory = root["project"]!["stingerDefinitions"]!["Victory"]!;
+        Assert.Equal(Stingers.Versions - 1, victory["alternates"]!.AsArray().Count);
+        victory["alternates"]![1]!["bars"] = 7;
+        File.WriteAllText(path, root.ToJsonString());
+        var loaded = ProjectFile.Load(path);
+        Assert.Equal(7, Stingers.Bars(StingerKind.Victory, loaded.EffectiveStingers, 2));
+        Assert.Equal(Stingers.Defaults[StingerKind.Victory].Bars, Stingers.Bars(StingerKind.Victory, loaded.EffectiveStingers, 0));
+    }
+
+    [Fact]
+    public void ASchema4ProjectGetsTheBuiltInVersionsOnlyForCuesThatAreStillTheOriginal()
+    {
+        var path = Path_("schema4");
+        ProjectFile.Save(path, Project.FromSeed(4));
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        root["schemaVersion"] = 4;
+        var cues = root["project"]!["stingerDefinitions"]!.AsObject();
+        foreach (var (_, cue) in cues) cue!.AsObject().Remove("alternates");
+        cues["Victory"]!["bars"] = cues["Victory"]!["bars"]!.GetValue<int>() + 1;
+        File.WriteAllText(path, root.ToJsonString());
+
+        var loaded = ProjectFile.Load(path);
+        Assert.Equal(1, Stingers.VersionsOf(StingerKind.Victory, loaded.EffectiveStingers));
+        Assert.Equal(Stingers.Versions, Stingers.VersionsOf(StingerKind.LevelUp, loaded.EffectiveStingers));
+        Assert.Equal(Stingers.Defaults[StingerKind.LevelUp].Alternates![1].Bars, Stingers.Bars(StingerKind.LevelUp, loaded.EffectiveStingers, 2));
+
+        ProjectFile.Save(path, loaded);
+        Assert.Equal(ProjectFile.SchemaVersion, System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!["schemaVersion"]!.GetValue<int>());
+        Assert.Equal(1, Stingers.VersionsOf(StingerKind.Victory, ProjectFile.Load(path).EffectiveStingers));
+    }
+
+    [Fact]
+    public void ASchema5CueWithoutItsVersionsIsRejected()
+    {
+        var path = Path_("missing");
+        ProjectFile.Save(path, Project.FromSeed(4));
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        root["project"]!["stingerDefinitions"]!["Victory"]!.AsObject().Remove("alternates");
+        File.WriteAllText(path, root.ToJsonString());
+        Assert.Contains("alternates", Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path)).Message);
     }
 
     [Fact]
