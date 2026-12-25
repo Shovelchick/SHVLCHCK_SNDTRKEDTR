@@ -33,13 +33,6 @@
 - Allow user to choose Hz
 - Allow the user to choose what is exported into pack (some games may not need stingers, etc.)
 
-Choosing a template clears NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES and NOTICES (UsePreset in EditorModel.cs).
-
-Export all saved projects only looks at the top of the projects folder. SAVE offers to put each project in its own folder, so those projects are skipped.
-
-On STATES at the default window height, the Pad and Counter-melody meters sit under the bottom strip until you scroll.
-
-
 
 ### PROJECT tab
 
