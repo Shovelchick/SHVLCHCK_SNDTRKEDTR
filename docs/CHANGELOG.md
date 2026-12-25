@@ -14,6 +14,9 @@ SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [rele
 - Added the project JSON schema and frozen 0.3.6 regression fixtures.
 - The default projects folder is now `Project`, made at startup. The Project tab's heading reads PROJECT instead of FILE.
 - Save starts in `Project/<name>/`, and asks before creating it when it is missing. The folder of the project last saved or opened is the default for its audio, game pack and MIDI exports and for the MIDI and SoundFont pickers, unless Options sets a folder.
+- Added the Ambient, Horror, Synthwave and Orchestral genres, the Soft pads, Retro synth and Handheld styles, and one preset for each new genre. Existing seeds compose the same songs.
+- On EDIT, tick several parts to see their notes together, each in its own color. Clicks add or remove notes in the part ticked last.
+- Fixed: exporting a single song from FILES always wrote WAV. It now follows the WAV or OGG choice, and the button reads Export WAV or Export OGG.
 
 ## 0.3.6 (2026-12-18)
 

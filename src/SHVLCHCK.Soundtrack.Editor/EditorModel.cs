@@ -419,7 +419,7 @@ internal sealed class EditorModel
         var name = $"{Project.Song.Genre}-{Project.Song.Seed}-{Project.Style}-{_requested.Name}"
             .ToLowerInvariant().Replace(' ', '-');
         var files = WavExporter.Export(
-            Arranged.Song, _requested, WavFolder, name, PlayingTempo, Project.Octave, CurrentSound());
+            Arranged.Song, _requested, WavFolder, name, PlayingTempo, Project.Octave, CurrentSound(), Format);
         Message = $"Saved {Path.GetFileName(files.FullPath)} and {Path.GetFileName(files.LoopPath)} in {WavFolder}";
     });
 

@@ -155,10 +155,10 @@ the exact result with ordinary Generate seed.
 ## Edit the notes
 
 1. Open **EDIT**.
-2. Select Intro, A, B or Outro, then a role: Drums, Bass, Harmony, Melody, Percussion.
+2. Select Intro, A, B or Outro, then tick one or more parts (one checkbox for each part, in the part's color). Every ticked part is drawn in its own color, and the part ticked last is drawn solid while the others are fainter. Unticking the last shown part is not possible, as one part always stays shown.
 3. The note grid has time increasing left to right and pitch increasing bottom to top.
    Strong vertical lines divide bars; smaller lines divide beats.
-4. Click an empty location to add a note. Click an existing note to remove it.
+4. Click an empty location to add a note to the part ticked last. Click an existing note of that part to remove it. The other ticked parts are for reference and are not changed.
 5. Click a numbered bar header to toggle its variation lock.
 6. Play the theme. A playhead appears when the displayed section is playing.
 

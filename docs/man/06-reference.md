@@ -70,7 +70,7 @@ The built-in screenshot command can exercise the supported scales.
 | Realistic sounds synthetic | Load a readable licensed .sf2 file and choose Realistic. Verify the loaded path; simple synth fallback is intentional without a bank. |
 | Echo controls disabled | Sampled SoundFont sound does not support the per-role echo path. |
 | Part equalizer rows disabled | A SoundFont plays every part through one sampler. Use the Master row, or switch to a synth style. |
-| Note click has no effect | Inspect the displayed section/role. If viewing shaped notes, use Keep it and edit. Pitched notes snap to scale pitches. |
+| Note click has no effect | Inspect the displayed section and the part ticked last, which is the one clicks change. If viewing shaped notes, use Keep it and edit. Pitched notes snap to scale pitches. |
 | Locked notes changed | Locks affect Vary the rest only, not full generation, genre/templates, manual edits or arrangement transforms. |
 | Waveform out of date | Click Draw/Redraw after changes or choosing a new state. |
 | Save disabled | No project changes are pending. Change a project control or generate a new theme first. |

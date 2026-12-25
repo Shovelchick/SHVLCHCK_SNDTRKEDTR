@@ -20,7 +20,10 @@ internal sealed partial class EditorGame
     private Mood _mood;
     private bool _moodHeld;
     private SectionKind _shown = SectionKind.A;
-    private Role _part = Role.Melody;
+    // The parts shown on the EDIT tab. Clicks change the one ticked last, so it is clear which is being edited.
+    private readonly List<Role> _shownParts = [Role.Melody];
+
+    private Role _part => _shownParts[^1];
 
     private void ShapePanel()
     {
@@ -93,15 +96,16 @@ internal sealed partial class EditorGame
         foreach (var role in Enum.GetValues<Role>())
         {
             ImGui.PushStyleColor(ImGuiCol.Text, PartColor(role));
-            if (ImGui.RadioButton(role.ToString(), _part == role)) _part = role;
+            var on = _shownParts.Contains(role);
+            if (ImGui.Checkbox($"{role}##show", ref on)) ShowPart(role, on);
             ImGui.PopStyleColor();
-            Tip($"Show the {role.ToString().ToLowerInvariant()} notes.");
+            Tip($"Show the {role.ToString().ToLowerInvariant()} notes. The part ticked last is the one that clicks change.");
             ImGui.SameLine();
         }
         ImGui.NewLine();
 
         if (_model.CanEditNotes)
-            ImGui.TextDisabled("Click to add or remove a note. Click a bar number to lock that bar.");
+            ImGui.TextDisabled($"Click to add or remove a note in {_part}, the part ticked last. Click a bar number to lock that bar.");
         else
         {
             ImGui.TextDisabled("Showing the mood or remix version.");
@@ -113,14 +117,25 @@ internal sealed partial class EditorGame
         PianoRoll(status);
     }
 
+    // Ticking a part shows it and makes it the one that clicks change; unticking keeps at least one part shown.
+    private void ShowPart(Role role, bool on)
+    {
+        _shownParts.Remove(role);
+        if (on || _shownParts.Count == 0) _shownParts.Add(role);
+    }
+
+    private static bool IsDrums(Role role) => role is Role.Drums or Role.Percussion;
+
     private void PianoRoll(PlayerStatus status)
     {
         var section = _model.Arranged.Song[_shown];
-        var notes = section[_part].Notes;
-        var drums = _part is Role.Drums or Role.Percussion;
+        var drums = _shownParts.All(IsDrums);
         // Drum parts have a fixed range; others follow their notes with room to add more.
-        var low = drums ? 34 : (notes.Count > 0 ? notes.Min(n => n.Pitch) : 60) - 4;
-        var high = drums ? 48 : Math.Max(low + 20, (notes.Count > 0 ? notes.Max(n => n.Pitch) : 72) + 4);
+        var pitched = _shownParts.Where(r => !IsDrums(r)).SelectMany(r => section[r].Notes).ToList();
+        var low = (pitched.Count > 0 ? pitched.Min(n => n.Pitch) : 60) - 4;
+        var high = Math.Max(low + 20, (pitched.Count > 0 ? pitched.Max(n => n.Pitch) : 72) + 4);
+        if (drums) (low, high) = (34, 48);
+        else if (_shownParts.Any(IsDrums)) (low, high) = (Math.Min(low, 34), Math.Max(high, 48));
 
         const float Keys = 40, Header = 22, Height = 305;
         var width = ImGui.GetContentRegionAvail().X - Keys;
@@ -158,10 +173,16 @@ internal sealed partial class EditorGame
                 locked ? $"{bar + 1} locked" : $"{bar + 1}");
         }
 
-        foreach (var note in notes.Where(n => n.Pitch >= low && n.Pitch <= high))
-            draw.AddRectFilled(new Vector2(X(note.Start), Y(note.Pitch)),
-                new Vector2(Math.Max(X(note.Start) + 3, X(note.Start + note.Length)), Y(note.Pitch) + row - 1),
-                ImGui.GetColorU32(PartColor(_part)), 2);
+        // The part being edited is drawn last and solid; the others are a little fainter.
+        foreach (var role in _shownParts)
+        {
+            var colour = PartColor(role);
+            if (role != _part) colour.W = 0.6f;
+            foreach (var note in section[role].Notes.Where(n => n.Pitch >= low && n.Pitch <= high))
+                draw.AddRectFilled(new Vector2(X(note.Start), Y(note.Pitch)),
+                    new Vector2(Math.Max(X(note.Start) + 3, X(note.Start + note.Length)), Y(note.Pitch) + row - 1),
+                    ImGui.GetColorU32(colour), 2);
+        }
 
         if (status.Playing && status.Section == _shown)
             draw.AddLine(new Vector2(X(status.Position), grid.Y), new Vector2(X(status.Position), grid.Y + Height),
@@ -245,8 +266,9 @@ internal sealed partial class EditorGame
             ImGui.SameLine();
         }
         ImGui.NewLine();
-        if (ImGui.Button("Export WAV")) _model.Export();
-        Tip("Save the current game state's mix as a WAV file, with a version that loops.");
+        var chosen = _model.Format.ToString().ToUpperInvariant();
+        if (ImGui.Button($"Export {chosen}")) _model.Export();
+        Tip($"Save the current game state's mix as a {chosen} file, with a version that loops.");
         FolderLine(_model.WavFolder, "audio");
 
         Section("Game pack");

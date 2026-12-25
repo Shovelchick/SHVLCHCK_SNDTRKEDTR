@@ -718,6 +718,23 @@ public sealed class EditorModelDetailTests : IDisposable
     }
 
     [Fact]
+    public void ExportFollowsTheChosenAudioFormat()
+    {
+        var model = Model();
+        model.SetTempo(240);
+        model.WavFolder = Path.Combine(_folder, "oggs");
+        model.Format = SHVLCHCK.Soundtrack.Export.AudioFormat.Ogg;
+        model.Export();
+        var name = "adventure-1-chiptune-exploration";
+        foreach (var file in new[] { name + ".ogg", name + "-loop.ogg" })
+        {
+            var path = Path.Combine(_folder, "oggs", file);
+            Assert.Equal("OggS", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(path), 0, 4));
+        }
+        Assert.False(File.Exists(Path.Combine(_folder, "oggs", name + ".wav")));
+    }
+
+    [Fact]
     public void ExportNamesTheStateItWasMadeFor()
     {
         var model = Model();

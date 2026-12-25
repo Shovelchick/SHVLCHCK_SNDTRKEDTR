@@ -12,7 +12,7 @@ machines. Nothing is written to the user profile.
 | `config` | `settings.json` and `editor.json`. This folder cannot be moved |
 | `autosave` | The recovery copy of unsaved work, `autosave.SHVLCHCK_SNDTRK_project` |
 | `Project` | Saved projects. Save and Load open here; each project can have its own folder inside, which is where its audio, game packs, MIDI and SoundFont choices start |
-| `soundtracks` | Exported WAV files |
+| `soundtracks` | Exported WAV or OGG files |
 | `sndtrk` | Exported game packs, one `.sndtrk` file each |
 | `midi` | Exported MIDI files |
 
@@ -78,11 +78,11 @@ lose recent edits.
 The loader supports older schemas 1–3, sets defaults for the first schema and rejects
 future versions. Keep the original when migrating or diagnosing a damaged archive.
 
-## Export a WAV mix
+## Export a WAV or OGG mix
 
 1. Set the desired game state on **STATES**, for example Exploration.
 2. Confirm the composition, tempo, octave, style and mixer.
-3. Open **FILES** and click **Export WAV**. Under the button the editor shows the folder it saves to, with an **Open folder** button.
+3. Open **FILES** and choose WAV or OGG, then click **Export WAV** or **Export OGG** (the button follows the choice). Under the button the editor shows the folder it saves to, with an **Open folder** button.
 4. Locate both files in the `soundtracks` folder (or the exported-audio folder set in Options).
 
 For example, Adventure seed 1 in Chiptune/Exploration generates:
@@ -91,11 +91,14 @@ adventure-1-chiptune-exploration.wav
 adventure-1-chiptune-exploration-loop.wav
 ```
 
+With OGG chosen the files are `adventure-1-chiptune-exploration.ogg` and `adventure-1-chiptune-exploration-loop.ogg`.
+
 The full WAV is the intro followed by **two passes** of A/B, with loop metadata pointing
 to the second pass. This lets release and effect tails come from the first pass. The
 `-loop.wav` file is that second pass alone, ready for continuous repetition. Neither
-includes the outro. These files are 48 kHz, stereo, 16-bit PCM WAV. The WAV export does
-not honor the OGG format radio button on Files; it always writes WAV.
+includes the outro. WAV files are 48 kHz, stereo, 16-bit PCM. OGG files are Ogg Vorbis, with the
+loop points stored as `LOOPSTART` and `LOOPLENGTH` tags. Both land in the same audio folder.
+OGG is lossy and the engine's built-in stem player cannot read it; use WAV for game-pack stems.
 
 A host that ignores embedded loop points will play the full file once or repeat from its
 beginning, including the intro. Use the loop-only file for simple looping or configure

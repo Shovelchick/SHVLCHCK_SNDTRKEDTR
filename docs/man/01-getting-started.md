@@ -65,7 +65,7 @@ The only color scheme is black and white.
 | EQUALIZER | Five bands for each part and for the whole mix, with a curve showing the result |
 | MOOD | Energy, tension, brightness, remix checkboxes and variation locks |
 | STATES | Game state, intensity, stingers, the game simulator and the layer meters |
-| EDIT | Section and role selector, editable note grid and bar locks |
+| EDIT | Section selector, part checkboxes, editable note grid and bar locks |
 | FILES | Waveform of the whole song; audio (WAV/OGG) export; game pack and batch export; MIDI import and export; SoundFont loader; an Open folder button for each export |
 | Bottom strip | In the middle, the play, stop and end buttons. On the left, `Seed` and the song's seed number, followed by as much of the genre, style, key and tempo as fits (on PROJECT, the messages about what has just been saved or loaded; on FILES, nothing yet). On the right, the playing section, bar and beat with four round beat lights: red on the current beat, white on the others, and white rings when nothing plays. Other messages, such as export results and audio errors, appear under the row |
 
