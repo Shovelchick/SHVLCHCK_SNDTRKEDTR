@@ -4,6 +4,13 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.9.5.0 (2026-12-25)
+
+> Please see the [release notes](rn/rn0.9.5.0.md) for more details.
+
+- Version update only. There are no other changes yet.
+- The version is 0.9.5.0.
+
 ## 0.9.4.0 (2026-12-25)
 
 > Please see the [release notes](rn/rn0.9.4.0.md) for more details.

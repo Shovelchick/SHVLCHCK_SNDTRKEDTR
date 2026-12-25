@@ -20,7 +20,7 @@ runs on Windows and macOS.
 - **Whoever fixes a bug owns it.** Every library replaced is a library whose bugs are now ours, so each step adds tests for the
   cases that matter.
 
-## Where things stand (0.9.4.0)
+## Where things stand (0.9.5.0)
 
 | Library | Used for | Status |
 |---------|----------|--------|
