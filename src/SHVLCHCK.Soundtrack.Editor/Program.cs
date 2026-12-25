@@ -8,8 +8,8 @@ using System.Runtime.InteropServices;
 // A single-file publish unpacks its native libraries into a temp folder that MonoGame's own
 // loader never searches, so load them through the host first. The system then hands the
 // already-loaded module back when MonoGame asks for it by name.
-var natives = OperatingSystem.IsWindows() ? new[] { "SDL2.dll", "openal.dll", "cimgui.dll" }
-    : OperatingSystem.IsMacOS() ? new[] { "libSDL2-2.0.0.dylib", "libopenal.dylib", "cimgui.dylib" }
+var natives = OperatingSystem.IsWindows() ? new[] { "SDL2.dll", "openal.dll" }
+    : OperatingSystem.IsMacOS() ? new[] { "libSDL2-2.0.0.dylib", "libopenal.dylib" }
     : [];
 foreach (var native in natives)
     NativeLibrary.TryLoad(native, typeof(SHVLCHCK.Soundtrack.Editor.EditorGame).Assembly, null, out _);

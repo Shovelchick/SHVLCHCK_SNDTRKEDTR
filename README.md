@@ -4,7 +4,7 @@
 
   <br>
 
-  ![VERSION](https://img.shields.io/badge/Version-0.3.6-teal?style=for-the-badge)<br>
+  ![VERSION](https://img.shields.io/badge/Version-0.9.13.0-teal?style=for-the-badge)<br>
   <br>
   ![.NET](https://img.shields.io/badge/.NET-11.0-purple?style=flat-square)&nbsp;&nbsp;
   ![LANGUAGE](https://img.shields.io/badge/Language-C%23-blue?style=flat-square)&nbsp;&nbsp;
@@ -18,12 +18,12 @@
 
 **SHVLCHCK Soundtrack Editor** (SHVLCHCK_SNDTRKEDTR) is a game soundtrack editor and runtime, written in C# on .NET 11 with MonoGame. It composes a theme from a seed, lets you shape it, and exports it either as audio files or as a game pack that your game plays and adapts while it runs.
 
-Repository: <https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR> · Version 0.3.6
+Repository: <https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR> · Version 0.9.13.0
 
 ## What it does
 
-- **Composes from a seed.** The same seed, genre and style always give the same theme. Four genres (adventure, classical, rock, pop) in three styles (chiptune, electronic, and realistic through a SoundFont you provide), plus templates, locks for parts and bars you want to keep, and new variations.
-- **Adapts to the game.** Five layers (drums, bass, harmony, melody, percussion) and game states (exploration, combat, low health) that change on the bar, an intensity control, crossfades between themes, stingers on the beat in the current key, ducking for dialogue, and events for beats, sections and states.
+- **Composes from a seed.** The same seed, genre and style always give the same theme. Eight genres (adventure, classical, rock, pop, ambient, horror, synthwave, orchestral) in six styles (chiptune, electronic, soft pads, retro synth, handheld, and realistic through a SoundFont you provide), plus templates, locks for parts and bars you want to keep, and new variations.
+- **Adapts to the game.** Seven layers (drums, bass, harmony, melody, percussion, pad, counter-melody) and eight game states (exploration, combat, low health, safe, stealth, chase, boss, paused) that change on the bar, an intensity control, crossfades between themes, stingers on the beat in the current key, ducking for dialogue, and events for beats, sections and states.
 - **Mixes it.** Volume, pan, mute, solo, reverb, echo, tempo and octave, and a five-band equalizer for each part and for the whole mix.
 - **Edits it.** Mood sliders (energy, tension, brightness), simple, complex, slower and sadder remixes, and a piano roll for notes.
 - **Exports it.** WAV and OGG with loop points, MIDI export and import, and game packs.
@@ -55,7 +55,7 @@ The editor is portable. It writes nothing to your user profile; everything lives
 | Folder | What it holds |
 | --- | --- |
 | `config` | `settings.json` (what Options changes) and `editor.json` (defaults: folder names, window and text sizes, audio latencies, autosave interval, the song the editor opens with, and the part colors) |
-| `projects` | Saved projects |
+| `Project` | Saved projects, one folder for each project |
 | `soundtracks` | Exported WAV and OGG files |
 | `sndtrk` | Exported game packs |
 | `midi` | Exported and imported MIDI files |
@@ -66,7 +66,7 @@ Options can point the project, audio, pack, MIDI and recovery folders somewhere 
 ## File formats
 
 - **`.SHVLCHCK_SNDTRK_project`** is a project: indented JSON that you can read and edit by hand. Older `.shvlproj` files still load, and older schemas are upgraded.
-- **`.sndtrk`** is a game pack: a zip file holding a folder named after the project, with `manifest.json`, one mix for each game state, one stem for each part, stingers, the outro, the song as MIDI, a `README.md` with setup steps and a ready-to-paste `SoundtrackSetup.cs` written for that pack. Unzip one to see the layout. A pack in Ogg Vorbis gets the README but no C# file, because the stem player reads WAV.
+- **`.sndtrk`** is a game pack: a zip file holding a folder named after the project, with `manifest.json`, one mix for each game state, one stem for each part, stingers, the outro, the break, the song as MIDI (you choose which of these go in when you export; the manifest names the rest as `not-included-in-game-pack`), a `README.md` with setup steps and a ready-to-paste `SoundtrackSetup.cs` written for that pack. Unzip one to see the layout. A pack in Ogg Vorbis gets the same files, and the stem player decodes it when it loads.
 
 ## Build and run
 
@@ -80,27 +80,30 @@ dotnet run --project samples/SampleGame
 dotnet test --solution SHVLCHCK.Soundtrack.slnx
 ```
 
-### Publish a single file
+### Publish the editor
 
-This makes one self-contained program, without symbol and documentation files beside it:
+This makes a self-contained program in a folder, without symbol and documentation files. It is a folder and not a single file because OpenAL Soft (`openal.dll`) is licensed under the LGPL and must stay a separate file that users can replace; see [NOTICES](docs/NOTICES.md).
 
 ```powershell
 dotnet publish src/SHVLCHCK.Soundtrack.Editor -c Release -r win-x64 --self-contained `
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:DebugType=None -p:DebugSymbols=false -p:GenerateDocumentationFile=false
+  -p:DebugType=None -p:DebugSymbols=false -p:GenerateDocumentationFile=false `
+  -o artifacts/editor-win-x64
 ```
+
+For macOS use the same command with `-r osx-arm64` (Apple silicon) or `-r osx-x64` (Intel) and its own output folder. How the macOS app will be shipped is undecided, and the build has not been tried on a Mac.
 
 - `-p:DebugType=None -p:DebugSymbols=false` leave out the `.pdb` files.
 - `-p:GenerateDocumentationFile=false` leaves out the `.xml` documentation files, which the projects otherwise write.
-- Use another runtime identifier for another system, such as `linux-x64`, `osx-arm64` or `osx-x64`. How the macOS app will be shipped is undecided.
-- A single-file publish keeps the SHVLCHCK libraries inside the program, so game packs it exports have no libraries beside them; that is why a pack's README tells you where to get them.
-- The `config`, `projects` and other folders are created beside the program, so put it in a folder you can write to.
+- Ship the whole folder. It holds the program, the native libraries (`SDL2.dll` and `openal.dll` on Windows) and a `licenses` folder with the license texts, which must go with it.
+- Do not add `-p:PublishSingleFile=true`: it packs OpenAL Soft inside the program, where users cannot replace it.
+- The SHVLCHCK libraries are in the folder, but a game pack still has none: a pack's README tells you where to get the libraries for your game.
+- The `config`, `Project` and other folders are created beside the program, so put the folder where you can write to it.
 
 ## Use a game pack in a MonoGame game
 
 1. Copy the `.sndtrk` file into your game's content folder and have it copied beside the game when it is built (`<None Include="Content/theme.sndtrk" CopyToOutputDirectory="PreserveNewest" />`).
-2. Get the libraries. They are not in the pack. Clone this repository and add a project reference from your game to `src/SHVLCHCK.Soundtrack.MonoGame` (it brings the other SHVLCHCK.Soundtrack projects and NAudio with it), or build it and reference the built DLLs. Keep your own MonoGame package (DesktopGL, WindowsDX and so on). The packages are not published to NuGet yet; they are licensed under Apache 2.0 and `dotnet pack SHVLCHCK.Soundtrack.slnx -c Release -o artifacts` makes them (see [src/PACKAGE.md](src/PACKAGE.md)).
-3. Copy the pack's `SoundtrackSetup.cs` into your project and change its namespace. It has a method for each state in that pack and for each stinger.
+2. Get the libraries. They are not in the pack. Clone this repository and add a project reference from your game to `src/SHVLCHCK.Soundtrack.MonoGame` (it brings the other SHVLCHCK.Soundtrack projects with it), or build it and reference the built DLLs. Keep your own MonoGame package (DesktopGL, WindowsDX and so on). The packages are not published to NuGet yet; they are licensed under Apache 2.0 and `dotnet pack SHVLCHCK.Soundtrack.slnx -c Release -o artifacts` makes them (see [src/PACKAGE.md](src/PACKAGE.md)).
+3. Copy the pack's `SoundtrackSetup.cs` into your project and change its namespace. It has methods for the built-in states present in that pack, `SetStateByName` for extra states, and methods for each stinger.
 4. Use it in your `Game` class:
 
 ```csharp
@@ -128,9 +131,11 @@ The runtime can synthesise the music as it plays, which adds tempo, mood and key
 ```csharp
 var music = new SoundtrackPlayer();
 var output = new SoundtrackOutput(music.Render);
-music.Play(AdventureComposer.Compose(seed: 1));
+var project = ProjectFile.Load(projectPath);
+var arrangement = project.Arrange();
+music.Play(arrangement.Song, bpm: project.Tempo * arrangement.TempoScale, sound: Sound.From(project, cutoff: arrangement.Cutoff));
 
-music.SetState(GameState.Combat);    // takes effect on the next bar
+music.SetState(GameState.FromProject(project, "combat"));    // takes effect on the next bar
 music.SetIntensity(0.7f);
 music.GoTo(SectionKind.B);           // at the next four bar phrase
 music.Stinger(StingerKind.Victory);  // on the next beat, in the current key
@@ -152,6 +157,7 @@ Tested on Windows 11 only. The CI workflow builds and tests on Windows, Ubuntu a
 
 ## Documentation
 
+- [Project file schema 5](docs/schema/project.schema.json): saved instruments, arrangement snapshots, game states, thresholds and stinger definitions
 - [Manual](docs/man/README.md): getting started, composing, sound and adaptation, projects and exports, game integration, reference
 - [Changelog](docs/CHANGELOG.md) and [release notes](docs/rn/)
 - [Architecture and plan](docs/ARCHITECTURE.md)

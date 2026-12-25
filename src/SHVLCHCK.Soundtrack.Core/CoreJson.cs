@@ -20,4 +20,6 @@ namespace SHVLCHCK.Soundtrack.Core;
 [JsonSerializable(typeof(Genre))]
 [JsonSerializable(typeof(Style))]
 [JsonSerializable(typeof(Project))]
+[JsonSerializable(typeof(ArrangementInput))]
+[JsonSerializable(typeof(StingerDefinition))]
 internal sealed partial class CoreJson : JsonSerializerContext;

@@ -274,6 +274,22 @@ public sealed class EditorModelDetailTests : IDisposable
     }
 
     [Fact]
+    public void FasterAndSlowerAndHappierAndSadderTurnEachOtherOffAndTheRestCombine()
+    {
+        var model = Model();
+        model.ToggleRemix(Remix.Slower);
+        model.ToggleRemix(Remix.Faster);
+        Assert.Equal(Remix.Faster, model.Project.Remix);
+        model.ToggleRemix(Remix.Sadder);
+        model.ToggleRemix(Remix.Happier);
+        Assert.Equal(Remix.Faster | Remix.Happier, model.Project.Remix);
+        model.ToggleRemix(Remix.HalfTime);
+        model.ToggleRemix(Remix.Swing);
+        model.ToggleRemix(Remix.Muffled);
+        Assert.Equal(Remix.Faster | Remix.Happier | Remix.HalfTime | Remix.Swing | Remix.Muffled, model.Project.Remix);
+    }
+
+    [Fact]
     public void KeepingAnArrangementBakesItIntoTheSongAndClearsTheMoodAndRemix()
     {
         var model = Model();
@@ -627,25 +643,34 @@ public sealed class EditorModelDetailTests : IDisposable
     }
 
     [Fact]
-    public void ExportingMidiNamesTheFileAfterTheSongAndMakesTheFolder()
+    public async Task ExportingMidiNamesTheFileAfterTheSongAndMakesTheFolder()
     {
         var model = Model();
         model.MidiFolder = Path.Combine(_folder, "midi", "deep");
         model.ExportMidi();
+        await Finish(model);
         var file = Path.Combine(_folder, "midi", "deep", "adventure-1-chiptune.mid");
         Assert.True(File.Exists(file));
         Assert.Equal($"Saved {file}", model.Message);
     }
 
     [Fact]
-    public void ExportingMidiWritesTheArrangedSongNotTheStoredOne()
+    public async Task ExportingMidiWritesTheArrangedSongNotTheStoredOne()
     {
         var model = Model();
         model.MidiFolder = Path.Combine(_folder, "midi");
         model.SetMood(new Mood(Energy: 1));
         model.ExportMidi();
+        await Finish(model);
         var read = SHVLCHCK.Soundtrack.Export.MidiFiles.Read(Directory.GetFiles(Path.Combine(_folder, "midi")).Single());
         Assert.Equal((int)Math.Round(model.PlayingTempo), read.Bpm);
+    }
+
+    // The export runs in the background; wait for it and let the model pick up its result.
+    private static async Task Finish(EditorModel model)
+    {
+        if (model.Job is { } job) await job;
+        model.Update(TimeSpan.Zero);
     }
 
     // ---- playing ----
@@ -705,12 +730,13 @@ public sealed class EditorModelDetailTests : IDisposable
     // ---- exports ----
 
     [Fact]
-    public void ExportWritesAFullAndALoopFileNamedAfterTheSongAndState()
+    public async Task ExportWritesAFullAndALoopFileNamedAfterTheSongAndState()
     {
         var model = Model();
         model.SetTempo(240);
         model.WavFolder = Path.Combine(_folder, "wavs");
         model.Export();
+        await Finish(model);
         var name = "adventure-1-chiptune-exploration";
         Assert.True(File.Exists(Path.Combine(_folder, "wavs", name + ".wav")));
         Assert.True(File.Exists(Path.Combine(_folder, "wavs", name + "-loop.wav")));
@@ -718,13 +744,32 @@ public sealed class EditorModelDetailTests : IDisposable
     }
 
     [Fact]
-    public void ExportNamesTheStateItWasMadeFor()
+    public async Task ExportFollowsTheChosenAudioFormat()
+    {
+        var model = Model();
+        model.SetTempo(240);
+        model.WavFolder = Path.Combine(_folder, "oggs");
+        model.Format = SHVLCHCK.Soundtrack.Export.AudioFormat.Ogg;
+        model.Export();
+        await Finish(model);
+        var name = "adventure-1-chiptune-exploration";
+        foreach (var file in new[] { name + ".ogg", name + "-loop.ogg" })
+        {
+            var path = Path.Combine(_folder, "oggs", file);
+            Assert.Equal("OggS", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(path), 0, 4));
+        }
+        Assert.False(File.Exists(Path.Combine(_folder, "oggs", name + ".wav")));
+    }
+
+    [Fact]
+    public async Task ExportNamesTheStateItWasMadeFor()
     {
         var model = Model();
         model.SetTempo(240);
         model.WavFolder = Path.Combine(_folder, "wavs");
         model.SetState(GameState.LowHealth);
         model.Export();
+        await Finish(model);
         Assert.True(File.Exists(Path.Combine(_folder, "wavs", "adventure-1-chiptune-low-health.wav")));
     }
 
@@ -824,9 +869,7 @@ public sealed class KnownEditorModelProblems : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    [Fact(Skip = "Bug: EditorModel.Write calls File.Delete on the recovery copy, which throws DirectoryNotFoundException " +
-        "when the autosave folder does not exist (for example a custom folder that was removed). The project file is " +
-        "written, but the user is told 'Save failed'.")]
+    [Fact]
     public void SavingWorksEvenIfTheAutosaveFolderDoesNotExist()
     {
         var model = new EditorModel(Path.Combine(_folder, "projects"), Path.Combine(_folder, "never-made"));

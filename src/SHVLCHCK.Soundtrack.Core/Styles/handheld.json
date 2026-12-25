@@ -1,0 +1,12 @@
+{
+  "name": "Handheld", "drumKit": "Chip",
+  "bass": { "wave": "Triangle", "level": 0.3 },
+  "harmony": { "wave": "Pulse", "duty": 0.125, "level": 0.07 },
+  "melody": { "wave": "Pulse", "duty": 0.25, "level": 0.14 },
+  "pad": { "wave": "Triangle", "level": 0.09, "attack": 0.08, "decay": 0.3, "sustain": 0.8, "release": 0.3 },
+  "counterMelody": { "wave": "Pulse", "duty": 0.125, "level": 0.07 },
+  "mix": {
+    "drums": {}, "bass": {}, "harmony": { "pan": -0.2 }, "melody": { "pan": 0.1 }, "percussion": { "pan": 0.2 }, "pad": { "pan": 0 }, "counterMelody": { "pan": -0.2 },
+    "roomSize": 0.2, "echoBeats": 0.5, "echoFeedback": 0.15
+  }
+}

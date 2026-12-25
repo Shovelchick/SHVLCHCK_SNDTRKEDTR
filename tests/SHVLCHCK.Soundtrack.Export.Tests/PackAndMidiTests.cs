@@ -2,8 +2,7 @@
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
-using NAudio.Midi;
-using NVorbis;
+using SHVLCHCK.Soundtrack.Audio.Midi;
 using SHVLCHCK.Soundtrack.Audio;
 using SHVLCHCK.Soundtrack.Core;
 using SHVLCHCK.Soundtrack.Runtime;
@@ -25,15 +24,12 @@ public sealed class PackAndMidiTests : IDisposable
         for (var i = 0; i < samples.Length; i++) samples[i] = 0.5f * MathF.Sin(MathF.Tau * 440 * (i / 2) / 48_000);
         AudioFile.Write(At("tone.ogg"), AudioFormat.Ogg, samples, 48_000, "note", (100, 40_000));
 
-        using var reader = new VorbisReader(At("tone.ogg"));
-        Assert.Equal((2, 48_000), (reader.Channels, reader.SampleRate));
-        Assert.Equal(48_000, reader.TotalSamples);
-        Assert.Equal("100", reader.Tags.GetTagSingle("LOOPSTART"));
-        Assert.Equal("39900", reader.Tags.GetTagSingle("LOOPLENGTH"));
-        var back = new float[samples.Length];
-        var read = 0;
-        while (read < back.Length && reader.ReadSamples(back, read, Math.Min(4096, back.Length - read)) is var n and > 0) read += n;
-        Assert.InRange(samples.Zip(back, (a, b) => Math.Abs(a - b)).Average(), 0, 0.02f);
+        var audio = OggVorbisDecoder.Decode(At("tone.ogg"));
+        Assert.Equal((2, 48_000), (audio.Channels, audio.SampleRate));
+        Assert.Equal(48_000, audio.Frames);
+        Assert.Equal("100", audio.Tags["LOOPSTART"]);
+        Assert.Equal("39900", audio.Tags["LOOPLENGTH"]);
+        Assert.InRange(samples.Zip(audio.Samples, (a, b) => Math.Abs(a - b)).Average(), 0, 0.02f);
     }
 
     [Theory]
@@ -45,9 +41,9 @@ public sealed class PackAndMidiTests : IDisposable
         var read = PackManifest.Load(_folder);
 
         Assert.Equal(written.LoopStart, read.LoopStart);
-        Assert.Equal((3, 5, Enum.GetValues<StingerKind>().Length), (read.States.Count, read.Stems.Count, read.Stingers.Count));
+        Assert.Equal((8, 7, Enum.GetValues<StingerKind>().Length), (read.States.Count, read.Stems.Count, read.Stingers.Count));
         Assert.All(
-            [.. read.States.Values, .. read.Stems.Values, .. read.Stingers.Values, read.Outro, read.Midi],
+            [.. read.States.Values, .. read.Stems.Values, .. read.Stingers.Values, read.Outro, read.Break!, read.Midi],
             file => Assert.True(new FileInfo(At(file)).Length > 500, file));
     }
 
@@ -79,6 +75,56 @@ public sealed class PackAndMidiTests : IDisposable
     }
 
     [Fact]
+    public void AnOggPackPlaysLikeTheWavPackOfTheSameSong()
+    {
+        var song = Composer.Compose(4);
+        GamePack.Export(song, At("wav"), AudioFormat.Wav, bpm: 150);
+        GamePack.Export(song, At("ogg"), AudioFormat.Ogg, bpm: 150);
+
+        var (wav, ogg) = (StemPlayer.Load(At("wav"), GameState.Combat), StemPlayer.Load(At("ogg"), GameState.Combat));
+        Assert.True(ogg.HasBreak);
+        var (a, b) = (new float[96_000], new float[96_000]);
+        wav.Render(a);
+        ogg.Render(b);
+
+        double Rms(float[] s) => Math.Sqrt(s.Average(x => (double)x * x));
+        double error = Math.Sqrt(a.Zip(b, (x, y) => (double)(x - y) * (x - y)).Average());
+        Assert.True(Rms(b) > 0.01);
+        Assert.True(error < Rms(a) * 0.3, $"error {error}, signal {Rms(a)}");
+
+        // The loop, the break and a change of state all work from Ogg stems.
+        Assert.True(ogg.PlayBreak(onBar: false));
+        ogg.SetState(GameState.Exploration, onBar: false);
+        var more = new float[96_000];
+        for (var i = 0; i < 20; i++) ogg.Render(more);
+        Assert.Equal(GameState.Exploration, ogg.State);
+        Assert.Contains(more, s => s != 0);
+    }
+
+    [Fact]
+    public void AnOggPackCompressedIntoOneFilePlaysAndItsStingersLoad()
+    {
+        var file = At("ogg.sndtrk");
+        var manifest = GamePack.ExportArchive(Composer.Compose(4), file, AudioFormat.Ogg, bpm: 150);
+        var samples = new float[48_000];
+        StemPlayer.Load(file).Render(samples);
+        Assert.Contains(samples, s => Math.Abs(s) > 0.001f);
+
+        var (stinger, rate) = PackAudio.Read(file, manifest.Stingers.Values.First());
+        Assert.Equal(48_000, rate);
+        Assert.Contains(stinger, s => s != 0);
+    }
+
+    [Fact]
+    public void AStemFileThatIsNeitherWavNorOggIsRefused()
+    {
+        GamePack.Export(Composer.Compose(4), _folder, AudioFormat.Wav, bpm: 150);
+        var stem = At(PackManifest.Load(_folder).Stems["Drums"]);
+        File.WriteAllBytes(stem, new byte[1000]);
+        Assert.Throws<InvalidDataException>(() => StemPlayer.Load(_folder));
+    }
+
+    [Fact]
     public void APackCompressedIntoOneFileHoldsTheSameFilesAndPlays()
     {
         var file = At("theme.sndtrk");
@@ -87,7 +133,7 @@ public sealed class PackAndMidiTests : IDisposable
         Assert.False(Directory.Exists(At("theme")));
         var read = PackManifest.Load(file);
         Assert.Equal(written.LoopStart, read.LoopStart);
-        Assert.All([.. read.States.Values, .. read.Stems.Values, read.Outro], name =>
+        Assert.All([.. read.States.Values, .. read.Stems.Values, read.Outro, read.Break!], name =>
             Assert.True(PackManifest.ReadFile(file, name).Length > 500, name));
         var samples = new float[4800];
         StemPlayer.Load(file).Render(samples);
@@ -111,27 +157,23 @@ public sealed class PackAndMidiTests : IDisposable
         Assert.Contains("Exploration()", code);
         Assert.Contains("Combat()", code);
         Assert.Contains("PlayStinger", code);
+        Assert.Contains("PlayBreak", code);
         var readme = zip.Entries.First(e => e.FullName.EndsWith("/README.md"));
         using var text = new StreamReader(readme.Open());
-        Assert.Contains("Get the libraries", text.ReadToEnd());
+        var instructions = text.ReadToEnd();
+        Assert.Contains("Get the libraries", instructions);
+        Assert.Contains("break.wav", instructions);
     }
 
     [Fact]
-    public void APackInOggGetsAReadmeButNoSetupFile()
+    public void APackInOggGetsAReadmeAndASetupFile()
     {
         var file = At("ogg.sndtrk");
         GamePack.ExportArchive(Composer.Compose(4), file, AudioFormat.Ogg, bpm: 150);
         using var zip = System.IO.Compression.ZipFile.OpenRead(file);
         var names = zip.Entries.Select(e => e.FullName).ToList();
         Assert.Contains(names, n => n.EndsWith("/README.md"));
-        Assert.DoesNotContain(names, n => n.EndsWith("/SoundtrackSetup.cs"));
-    }
-
-    [Fact]
-    public void APackInOggCannotBePlayedFromStems()
-    {
-        GamePack.Export(Composer.Compose(4), _folder, AudioFormat.Ogg, bpm: 150);
-        Assert.Throws<InvalidDataException>(() => StemPlayer.Load(_folder));
+        Assert.Contains(names, n => n.EndsWith("/SoundtrackSetup.cs"));
     }
 
     [Theory]
@@ -195,5 +237,45 @@ public sealed class PackAndMidiTests : IDisposable
     {
         File.WriteAllText(At("bad.mid"), "not MIDI at all");
         Assert.Throws<InvalidDataException>(() => MidiFiles.Read(At("bad.mid")));
+    }
+
+    [Fact]
+    public void TheStemPlayerPlaysTheBreakAndThenReturnsToTheLoop()
+    {
+        var song = Composer.Compose(4);
+        var manifest = GamePack.Export(song, _folder, bpm: 120);
+        Assert.Equal("break.wav", manifest.Break);
+        Assert.Equal(4 * 96_000, manifest.BreakFrames);
+
+        var player = StemPlayer.Load(_folder);
+        Assert.True(player.HasBreak);
+        var plain = StemPlayer.Load(_folder);
+        Assert.True(player.PlayBreak(onBar: false));
+
+        // The first bar of the break is not the first bar of the song.
+        var withBreak = new float[96_000 * 2];
+        var without = new float[96_000 * 2];
+        player.Render(withBreak);
+        plain.Render(without);
+        Assert.NotEqual(without, withBreak);
+
+        // After the break the music carries on, and stays within range.
+        var after = new float[96_000 * 2 * 4];
+        player.Render(after);
+        var next = new float[96_000 * 2];
+        player.Render(next);
+        Assert.Contains(next, s => Math.Abs(s) > 0.001f);
+        Assert.All(next, s => Assert.InRange(s, -1f, 1f));
+    }
+
+    [Fact]
+    public void APackWithoutABreakStillPlays()
+    {
+        var manifest = GamePack.Export(Composer.Compose(4), _folder, bpm: 120);
+        (manifest with { Break = null, BreakFrames = 0 }).Save(_folder);
+
+        var player = StemPlayer.Load(_folder);
+        Assert.False(player.HasBreak);
+        Assert.False(player.PlayBreak());
     }
 }

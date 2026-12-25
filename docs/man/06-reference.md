@@ -11,14 +11,14 @@ touching the file. Delete the file to get a fresh one.
 
 | Setting | Built-in value | Meaning |
 | --- | --- | --- |
-| `folders.projects`, `soundtracks`, `packs`, `midi`, `autosave` | `projects`, `soundtracks`, `sndtrk`, `midi`, `autosave` | Names of the folders made beside the program. One plain name each; `config` is not allowed. Options can still point each one somewhere else |
+| `folders.projects`, `soundtracks`, `packs`, `midi`, `autosave` | `Project`, `soundtracks`, `sndtrk`, `midi`, `autosave` | Names of the folders made beside the program. One plain name each; `config` is not allowed. Options can still point each one somewhere else |
 | `window.width`, `height` | 1100, 820 | Size of the window when it opens |
 | `window.contentWidth` | 1080 | The widest the editor is drawn, and the narrowest the window can be (600 to 4000) |
 | `font.size` | 17 | Text size (8 to 48) |
 | `audio.outputLatencyMs`, `fallbackLatencyMs` | 140, 200 | How long after a block is queued it is heard, with the dedicated and the fallback output |
 | `audio.autosaveSeconds` | 5 | How often unsaved work is saved for recovery |
 | `newProject.seed`, `genre`, `style` | 1, Adventure, Chiptune | The song the editor opens with |
-| `partColors` | drums `#F24D4D`, bass `#F7D940`, harmony `#5999FF`, melody `#59D973`, percussion `#FF9933` | The color of each part, as `#RRGGBB`. The master stays white |
+| `partColors` | drums `#F24D4D`, bass `#F7D940`, harmony `#5999FF`, melody `#59D973`, percussion `#FF9933`, pad `#B07CFF`, countermelody `#F266B3` | The color of each part, as `#RRGGBB`. The master stays white |
 
 The `config` folder's own name, the settings you change in Options (`settings.json`) and the file formats are not in
 this file.
@@ -28,6 +28,11 @@ this file.
 The Help icon (question mark, upper right) displays the shortcut list. The Options icon (gear)
 opens the tooltip and folder settings. The Notifications icon (page) displays the ownership
 notice. Hover tooltips explain individual controls.
+
+![The Help panel on the PROJECT tab: a short description of the tab, the keyboard shortcuts and a tip about tooltips](images/help-panel.png)
+
+Help changes with the tab: the first section describes the tab you are on, and the keyboard and tips sections
+are the same everywhere.
 
 | Shortcut | Action |
 | --- | --- |
@@ -70,18 +75,18 @@ The built-in screenshot command can exercise the supported scales.
 | Realistic sounds synthetic | Load a readable licensed .sf2 file and choose Realistic. Verify the loaded path; simple synth fallback is intentional without a bank. |
 | Echo controls disabled | Sampled SoundFont sound does not support the per-role echo path. |
 | Part equalizer rows disabled | A SoundFont plays every part through one sampler. Use the Master row, or switch to a synth style. |
-| Note click has no effect | Inspect the displayed section/role. If viewing shaped notes, use Keep it and edit. Pitched notes snap to scale pitches. |
+| Note click has no effect | Inspect the displayed section and the part ticked last, which is the one clicks change. If viewing shaped notes, use Keep it and edit. Pitched notes snap to scale pitches. |
 | Locked notes changed | Locks affect Vary the rest only, not full generation, genre/templates, manual edits or arrangement transforms. |
 | Waveform out of date | Click Draw/Redraw after changes or choosing a new state. |
 | Save disabled | No project changes are pending. Change a project control or generate a new theme first. |
-| Cannot find project or exports | Check the Folders in Options; exported audio, game packs and MIDI each have their own folder, which is not necessarily the last native Save dialog directory. |
+| Cannot find project or exports | Read the **Saved in** line under the export button on FILES, and check the Folders in Options. Exports go to the folder of the project you last saved or opened, unless Options sets a folder for audio, game packs or MIDI. |
 | Native dialog unavailable | Use typed MIDI/SoundFont paths; Save/Load can use project-folder fallbacks. macOS uses osascript, Windows PowerShell/WinForms, Linux zenity or kdialog. |
 | Recovery prompt keeps returning | Recover then save, or discard only if you no longer need the unsaved work. Verify that the `config` folder beside the program is writable. |
-| Project rejected | Check that the file is readable JSON (or an older zip holding `project.json`) with a compatible schema version. Preserve the original and use a compatible version. |
-| Batch export skips files | Only saved `.SHVLCHCK_SNDTRK_project` and `.shvlproj` files directly in the projects folder are included. Inspect reported failures and bank paths. |
+| Project rejected | Check the reported field and value. Schema 5 rejects unknown fields; use the [project schema](../schema/project.schema.json) for canonical names. Older ZIP projects remain supported. Preserve the original. |
+| Batch export skips files | Projects in the projects folder and in the folders inside it are included; deeper folders and recovery files are not. Inspect reported failures and bank paths. |
 | Pack overwrites an old version | Use a separate export destination or archive earlier packs before exporting again. |
 | Loop repeats intro / clicks at seam | Check player loop-point support and use manifest frame bounds or the loop-only WAV. Test the actual target decoder. |
-| StemPlayer cannot read pack | Export WAV, not OGG; verify manifest and relative files, 48 kHz and 16-bit stereo format. |
+| StemPlayer cannot read pack | Verify the manifest and relative files; stems must be 48 kHz stereo, WAV (16-bit) or Ogg Vorbis. |
 | MIDI sounds different in another program | MIDI is note data; instrument, effects, key handling and tempo interpretation depend on the host. |
 
 ## Repository component reference
@@ -89,11 +94,11 @@ The built-in screenshot command can exercise the supported scales.
 | Component | Responsibilities | Depends on |
 | --- | --- | --- |
 | [Core](../../src/SHVLCHCK.Soundtrack.Core/) | Song, notes, theory, generator, catalog, project file, mood/remix, history and locks | .NET base libraries |
-| [Audio](../../src/SHVLCHCK.Soundtrack.Audio/) | Sequencer, synth instruments, SoundFont bank, role buses, effects, renderer | Core; NAudio |
+| [Audio](../../src/SHVLCHCK.Soundtrack.Audio/) | Sequencer, synth instruments, SoundFont bank, role buses, effects, renderer, MIDI files, SoundFont player | Core |
 | [Runtime](../../src/SHVLCHCK.Soundtrack.Runtime/) | Adaptive states, transitions, stingers, music events, manifest and stem playback | Audio, Core |
 | [MonoGame](../../src/SHVLCHCK.Soundtrack.MonoGame/) | Output adapter, OpenAL and fallback | Runtime, MonoGame |
 | [Export](../../src/SHVLCHCK.Soundtrack.Export/) | Offline render, WAV/OGG, MIDI and pack write | Runtime/Audio/Core; OggVorbisEncoder |
-| [Editor](../../src/SHVLCHCK.Soundtrack.Editor/) | Desktop UI, edit model, dialogs, local settings and export orchestration | MonoGame adapter, Export, DesktopGL, Hexa.NET.ImGui |
+| [Editor](../../src/SHVLCHCK.Soundtrack.Editor/) | Desktop UI, edit model, dialogs, local settings and export orchestration | MonoGame adapter, Export, DesktopGL |
 | [SampleGame](../../samples/SampleGame/) | Reference game and keyboard-driven runtime demonstration | MonoGame adapter |
 | [Tests](../../tests/) | Unit and integration tests organized by library | xUnit v3, Microsoft.Testing.Platform |
 | [Spikes](../../spikes/) | Historical feasibility experiments | See spike README |
@@ -168,15 +173,15 @@ See the [screenshot guide](screenshots.md) for the unattended UI smoke command.
   rights and external banks need valid deployed locations.
 - No single-sample or SFZ import, DAW-class piano editing, arbitrary plugin host,
   look-ahead limiter or LUFS loudness normalization.
-- The engine uses a 4/4 grid, Major, Minor, Mixolydian and Dorian modes and five roles with existing genre
+- The engine uses a 4/4 grid, Major, Minor, Mixolydian and Dorian modes and seven roles with existing genre
   patterns; seed generation is not a substitute for unrestricted composition.
 - Sampled sound does not support synth echo/drive effects.
-- WAV-only built-in stem playback; fixed tempo/key/notes and no live cue/event interface
-  for stems; memory use grows with pack length.
+- Stem playback reads WAV and Ogg Vorbis packs only; fixed tempo/key/notes and no live cue/event interface
+  for stems; memory use grows with pack length, and an OGG pack takes the same memory as a WAV one once decoded.
 - No MP3/FLAC export in the current audio format list.
-- Custom-drawn ImGui controls do not expose screen-reader semantics; keyboard and
+- The custom-drawn controls do not expose screen-reader semantics; keyboard and
   scale features are limited as described above.
-- Screen captures require graphical initialization. See [screenshot guide](screenshots.md).
+- The pictures in this manual were captured on Windows 11 only. See [screenshot guide](screenshots.md).
 
 ## Report a reproducible issue
 

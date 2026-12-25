@@ -1,13 +1,13 @@
 # 5. Game integration
 
-[Manual contents](README.md) · [Previous](04-projects-and-exports.md) · [Next: Reference](06-reference.md)
+[Manual contents](README.md) · [Key ideas](concepts.md) · [Previous](04-projects-and-exports.md) · [Next: Reference](06-reference.md)
 
 ## Choose a playback strategy
 
 | Strategy | Advantages | Trade-offs |
 | --- | --- | --- |
 | Live synthesis: `SoundtrackPlayer` | Gameplay-driven state, section, tempo, octave, mood revisions, key-aware cues and events | Needs synthesis CPU and suitable audio output |
-| Pre-rendered stems: `StemPlayer` | Synchronized adaptive layers with lower synthesis cost | Loads WAV stems into RAM; fixed tempo/key/notes; fewer runtime controls |
+| Pre-rendered stems: `StemPlayer` | Synchronized adaptive layers with lower synthesis cost | Loads WAV or OGG stems into RAM (OGG is decoded at load); fixed tempo/key/notes; fewer runtime controls |
 | Ordinary audio playback | Use existing audio system with state mixes or loop-only files | Game must implement transitions, cue mixing and loop handling |
 
 Only the live runtime can generate new arrangements and stingers as it plays. Exporting a
@@ -17,7 +17,7 @@ project to audio is not required to use the live player.
 
 The engine's libraries target `net10.0;net11.0`. Add the correct MonoGame package for
 your target platform alongside the adapter. The editor is not required by a game.
-The current repository packages are version 0.3.6 and are not published according to
+The current repository packages are version 0.9.13 (check `Directory.Build.props`) and are not published according to
 the project README.
 
 Build the packages from the engine repository root:
@@ -32,7 +32,7 @@ For a separate non-centrally-managed game project, add a reference such as:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SHVLCHCK.Soundtrack.MonoGame" Version="0.3.6" />
+  <PackageReference Include="SHVLCHCK.Soundtrack.MonoGame" Version="0.9.13" />
 </ItemGroup>
 ```
 
@@ -135,6 +135,8 @@ enemy status changes. Store the previous **requested** value to avoid sending th
 command repeatedly while the change is pending.
 
 ```csharp
+// GameState also has Safe, Stealth, Chase, Boss and Paused. The editor's simulator picks between all eight
+// in this order, first match wins: Paused, Low health, Boss, Chase, Combat, Stealth, Safe, Exploration.
 private GameState _requestedState = GameState.Exploration;
 
 private void UpdateMusicState(float healthFraction, bool enemiesNearby)
@@ -163,18 +165,16 @@ mood and remix transformations. Run on the game/control thread, not the audio ca
 
 ```csharp
 var project = ProjectFile.Load(projectPath);
-var arrangement = Arranger.Arrange(project.Song, project.Mood, project.Remix);
+var arrangement = project.Arrange();
 
 // Resolve the SoundFont from a deployed path if this project requires one.
 SoundBank? bank = project.SoundFont is { } path
     ? SoundBank.Load(path)  // replace path with the resolved deployed path
     : null;
 
-var sound = new Sound(
-    Catalog.FindStyle(project.Style),
-    project.Mix,
-    bank,
-    arrangement.Cutoff);
+var sound = Sound.From(project, bank, arrangement.Cutoff);
+
+_music.SetState(GameState.FromProject(project, "exploration"), Quantize.Immediate);
 
 _music.SetOctave(project.Octave);
 _music.Play(
@@ -186,6 +186,10 @@ _music.Play(
 Here `projectPath` is an existing `.SHVLCHCK_SNDTRK_project` file path (or an older `.shvlproj`) provided by your game.
 Handle missing/corrupt files and bank loading errors, and choose an appropriate fallback
 theme if needed. For a shipped Chiptune or Electronic project, no bank is needed.
+For states, call `GameState.FromProject(project, name)` instead of the static presets.
+The saved stinger definitions follow the live theme through `Sound.From`. When exporting a project's
+pack directly, supply `project.EffectiveStates.Select(s => GameState.FromProject(project, s.Name)).ToArray()`
+as the `states` argument to `GamePack.ExportArchive`.
 
 ### Revise a playing theme or crossfade
 
@@ -198,6 +202,7 @@ _music.Revise(arrangement.Song, cutoff: arrangement.Cutoff);
 _music.SetTempo(song.Bpm * arrangement.TempoScale);
 
 _music.GoTo(SectionKind.B);  // next four-bar phrase
+_music.GoTo(SectionKind.Break);  // four quiet bars, then back to A
 _music.Play(Composer.Compose(73, "Rock"),
     fadeSeconds: 2, sound: Sound.Of("Electronic")); // different cue
 ```
@@ -223,7 +228,7 @@ Bar and Phrase (four bars).
 | SetOctave(octaves) | Clamp -2 to +2 |
 | SetMix(mix) | Change active mix; another Play brings its own sound |
 | GoTo(section, when) | Phrase; request section |
-| Stinger(kind, when) | Beat; key-aware cue + underlying duck |
+| Stinger(kind, when, version) | Beat; key-aware cue + underlying duck. Without a version, one of three is chosen that is not the one played last |
 | Duck(level, seconds) | 0.3 gain for 2 seconds |
 | End(when) | Bar; outro then stop |
 | Stop() | Immediate command, subject to already-buffered audio |
@@ -249,13 +254,13 @@ var stealth = new GameState(
 _music.SetState(stealth);
 ```
 
-Custom states are supplied by your game; the editor and default pack export only expose
-the three built-in states. The export API accepts custom states for state-mix rendering
-through its optional `states` argument.
+The editor and the pack panel offer the eight built-in states (plus any extra states saved in the project's
+JSON). A state of your own that is not in the project is supplied by your game. The export API accepts custom
+states for state-mix rendering through its optional `states` argument.
 
 ## Play pre-rendered stems
 
-Export a WAV game pack first. Pass the `.sndtrk` file to `StemPlayer.Load`, or an unpacked
+Export a game pack first, in WAV or OGG. Pass the `.sndtrk` file to `StemPlayer.Load`, or an unpacked
 pack folder (the directory containing `manifest.json`), not the manifest file itself.
 
 ```csharp
@@ -267,7 +272,10 @@ _stems = StemPlayer.Load("sndtrk/adventure-1-chiptune.sndtrk"); // or a pack fol
 _stemOutput = new SoundtrackOutput(_stems.Render);
 
 // When game state changes:
-_stems.SetState(GameState.Combat); // next bar by default
+_stems.SetStateByName("combat"); // next bar by default; reads saved pack settings when present
+
+// To play the quiet break, then return to the start of A:
+_stems.PlayBreak(); // next bar by default; returns false for a pack without a break
 
 // In Update:
 _stemOutput?.Update();
@@ -279,10 +287,10 @@ _stems = null;
 ```
 
 The field declarations and statements above belong in the corresponding lifecycle
-methods; `packFolder` is your deployed folder path. `StemPlayer` reads 48 kHz,
-16-bit stereo WAV stems into memory (do not use an OGG pack). It aligns all stems
+methods; `packFolder` is your deployed folder path. `StemPlayer` reads 48 kHz stereo
+stems into memory, either 16-bit WAV or Ogg Vorbis. An OGG pack is much smaller on disk, but its stems are decoded when the pack loads, which takes a moment (do it behind a loading screen), and the decoded music takes the same memory as a WAV pack. It aligns all stems
 and loops according to the manifest. State changes fade gains and adjust the filter.
-Its public control interface has State, SetState and Render; it is not a drop-in
+Its public control interface has State, SetState, SetStateByName, HasBreak, PlayBreak and Render; it is not a drop-in
 replacement for all live player capabilities. For a different intensity, submit a new
 GameState with that intensity. There is no live note/tempo editing, built-in stinger
 trigger or beat event API in StemPlayer; play the pack's one-shots separately through
@@ -294,9 +302,22 @@ intentionally mix separate streams.
 Every `.sndtrk` file the editor exports holds, beside the stems and `manifest.json`:
 
 - `README.md`: setup steps for MonoGame, the pack's contents, how to get the runtime libraries, and the loop points for any other engine.
-- `SoundtrackSetup.cs`: a class written for that pack. It loads the pack, plays and updates it, changes state with `SetState`, has a method for each state the pack contains (for example `Combat()`), and plays each stinger by name. Copy it into your game and change its namespace.
+- `SoundtrackSetup.cs`: a class written for that pack. It loads the pack, plays and updates it, changes state with `SetState`, has a method for each state the pack contains (for example `Combat()`), and plays each stinger by name (`PlayStinger("Victory")` plays a different one of its three versions each time, `PlayStinger("Victory", 0)` a particular one). Copy it into your game and change its namespace.
 
-The runtime libraries are not in the pack. The README says how to get them: build the repository and reference `SHVLCHCK.Soundtrack.MonoGame`, reference the built DLLs, or use NuGet packages if they are published. A pack exported as OGG gets only the README, because `StemPlayer` needs WAV.
+### What a pack leaves out
+
+The editor can export a pack without some of its components (see [Choose what goes in the pack](04-projects-and-exports.md#choose-what-goes-in-the-pack)).
+manifest.json still lists every state, part and stinger, with `not-included-in-game-pack` instead of a file name for each one left out; PackManifest.IsIncluded(entry) tests for it.
+A game can still ask for anything, and nothing crashes:
+
+| The game asks for | A pack that leaves it out gives |
+| --- | --- |
+| A state | The state still plays, made from the stems the pack has, because every state's settings stay in the manifest. The mix file of the state is for other engines |
+| A part (stem) | That part is silent. A pack with no stems at all cannot be loaded by StemPlayer, which throws InvalidDataException saying so, and has no SoundtrackSetup.cs |
+| A stinger | Nothing plays. SoundtrackSetup.HasStinger(name) says whether it is there, and the generated method for it does nothing |
+| The break | PlayBreak() returns false and nothing plays. HasBreak says whether it is there |
+
+The runtime libraries are not in the pack. The README says how to get them: build the repository and reference `SHVLCHCK.Soundtrack.MonoGame`, reference the built DLLs, or use NuGet packages if they are published. A pack exported as OGG gets the same files, and the generated `SoundtrackSetup.cs` decodes its stingers with `PackSounds.Load`.
 
 ## Audio output and deployment
 

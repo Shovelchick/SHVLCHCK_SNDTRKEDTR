@@ -77,7 +77,7 @@ The editor, the exporter and the game runtime all use the same render path, so w
 ```
 src/
   SHVLCHCK.Soundtrack.Core        Song model, music theory, composer, presets, project format. BCL only.
-  SHVLCHCK.Soundtrack.Audio       Sequencer, instruments, buses, effects, offline render. Uses NAudio.
+  SHVLCHCK.Soundtrack.Audio       Sequencer, instruments, buses, effects, offline render. Written in this repository: MIDI files, filters, effects and the SoundFont player (see `docs/dev/OWN-CODE-PLAN.md`).
   SHVLCHCK.Soundtrack.Runtime     Adaptive director, states, transitions, stingers, events.
   SHVLCHCK.Soundtrack.MonoGame    Output adapter: own OpenAL stream, DynamicSoundEffectInstance fallback.
   SHVLCHCK.Soundtrack.Export      WAV, OGG, MIDI, stems, batch.
@@ -90,7 +90,7 @@ samples/
 
 A game references `MonoGame` (which brings in Runtime, Audio and Core). It never references the editor or export code.
 
-**Target frameworks.** The editor targets `net11.0`. The libraries multi-target `net10.0;net11.0`, so games on the current LTS release can use them. .NET 11 is a standard-term release ([support policy coverage](https://www.infoworld.com/article/4191704/end-of-support-looms-for-net-8-and-net-9.html)). NAudio 3 needs `net9.0` or later.
+**Target frameworks.** The editor targets `net11.0`. The libraries multi-target `net10.0;net11.0`, so games on the current LTS release can use them. .NET 11 is a standard-term release ([support policy coverage](https://www.infoworld.com/article/4191704/end-of-support-looms-for-net-8-and-net-9.html)).
 
 **MonoGame.** Use the latest 3.8.x (NuGet showed 3.8.6.1). It builds and runs on .NET 11.
 
@@ -100,7 +100,7 @@ A game references `MonoGame` (which brings in Runtime, Audio and Core). It never
 
 - Time is in ticks (480 per quarter note). Seconds come from a tempo map.
 - `Song` has key, scale, chord progression, tempo, sections and tracks.
-- A `Track` has a **role** (drums, bass, harmony, melody, pad, percussion). Roles drive layers and stems.
+- A `Track` has a **role** (drums, bass, harmony, melody, percussion, pad, counter-melody). Roles drive layers and stems.
 - A `Section` is intro, loop body (A, B, bridge) or outro, with its own markers and exit points.
 - The model is immutable. An edit produces a new version that shares unchanged parts, which makes undo and redo simple and lets the audio thread read a stable snapshot.
 
@@ -119,8 +119,8 @@ A game references `MonoGame` (which brings in Runtime, Audio and Core). It never
 - Internal format: 32-bit float, stereo, 48 kHz, in blocks of about 512 frames.
 - A dedicated render thread mixes, converts to 16-bit PCM and feeds its own OpenAL stream, so a slow game frame does not cause a dropout. It queues 6 blocks, about 64 ms, and on macOS the thread takes the real-time (time-constraint) policy, without which it is woken late when other apps are busy. Measured latency on Windows with 6 blocks queued is about 115 to 165 ms.
 - The render path does not allocate or take locks, to avoid garbage collection stutter. Game and UI threads send commands through a queue. Volume and filter changes are smoothed.
-- Instruments implement NAudio's `IMidiInstrument`. Phase 1 has a small synth (pulse, triangle, saw, noise, ADSR, one filter). Phase 3 adds NAudio's `SoundFontSampler` for realistic styles.
-- One bus per role, each with volume, pan, mute, solo and an effect chain, then a master chain with a limiter. NAudio already has reverb, delay, chorus, EQ, compressor and limiter effects.
+- Instruments are `SynthInstrument` (pulse, triangle, saw, noise, ADSR, one filter) and the SoundFont player in `SoundFontSynth`, which reads `.sf2` files with our own reader. Both are written in this repository from the file format specifications.
+- One bus per role, each with volume, pan, mute, solo and an effect chain, then a master chain with a limiter. The effects (reverb, echo, chorus, equalizer, low-pass filter) are in `SHVLCHCK.Soundtrack.Audio/Dsp`.
 
 ### 4.4 Adaptive director (the priority)
 
@@ -164,16 +164,16 @@ music.Update(gameTime);
 
 ### 4.8 Editor UI
 
-MonoGame has no editor widgets. The editor uses **Dear ImGui through Hexa.NET.ImGui**, with a custom theme and our own MonoGame renderer. The phase 0 spike showed docking, theming and a scrolling note grid. Keep all editor logic in view models outside the UI calls, so the library can be swapped.
+MonoGame has no editor widgets. The editor draws its own interface with our own code in `src/SHVLCHCK.Soundtrack.Editor/Ui/`: a TrueType reader and glyph atlas for the embedded Roboto fonts, a draw list that turns shapes and text into triangles, an immediate-mode layer (windows, tables, tabs, popups, text boxes, keyboard navigation) and a MonoGame renderer. Keep all editor logic in view models outside the UI calls.
 
 ### 4.9 Export
 
 | Format | How | Note |
 |--------|-----|------|
-| WAV | `WaveFileWriter` (NAudio.Core) | Phase 1 |
-| OGG | `OggVorbisEncoder` (managed) | Confirm its license first. The alternative is NAudio.SoundFile, which needs the native libsndfile (LGPL) shipped alongside. |
-| FLAC, MP3, Opus | NAudio.SoundFile + libsndfile | Later, optional |
-| MIDI | NAudio.Midi | Import needs a screen to assign roles to tracks |
+| WAV | `WavFile` and `WavExporter` (our own writer) | Phase 1 |
+| OGG | `OggVorbisEncoder` (managed) to write, our own `OggVorbisDecoder` to read game packs | Encoder license checked; it stays the one outside library for this |
+| FLAC, MP3, Opus | Not planned | Would need a native library such as libsndfile shipped alongside |
+| MIDI | `MidiFile` (our own reader and writer) | Import needs a screen to assign roles to tracks |
 | Stems | one offline render per role bus | Stems include bus effects but not the master limiter, so their sum only approximates the full mix |
 
 ### 4.10 Licensing (R17)
@@ -193,11 +193,13 @@ Notes:
 
 All three are MIT licensed, so code may be copied or depended on if the copyright and license notice travels with it. Keep a `THIRD-PARTY-NOTICES.md`. None of them were modified.
 
-### NAudio (Mark Heath): depend on it through NuGet
+### NAudio (Mark Heath): was to be a NuGet dependency
 
-The local clone is the 3.4.0 development line. NuGet showed 3.3.0.
+> **Superseded in 0.9.2.0.** The engine no longer depends on NAudio. Its MIDI files, filters, effects and SoundFont player are written in this repository, from the file format specifications. This section records the original choice. The plan is in `docs/dev/OWN-CODE-PLAN.md`.
 
-| Need | Already in NAudio |
+The local clone was the 3.4.0 development line. NuGet showed 3.3.0.
+
+| Need | What NAudio had |
 |------|-------------------|
 | Tempo | `LiveTempoMap` (tempo changes while playing) |
 | Scheduling | `EventTimeline<T>`, `SwingTransform` |
@@ -206,9 +208,9 @@ The local clone is the 3.4.0 development line. NuGet showed 3.3.0.
 | Offline render | `OfflineMidiRenderer` as the pattern |
 | MIDI and WAV files | `MidiFile`, `WaveFileWriter` |
 
-Use `NAudio.Core`, `NAudio.Midi` and `NAudio.Sampler`, which are cross-platform. Do not use the Windows-only output packages, since MonoGame does the output. `NAudio.Sampler` references `NAudio.SoundFile`, so check in phase 3 whether playing an `.sf2` file needs the native libsndfile.
+The plan was to use `NAudio.Core`, `NAudio.Midi` and `NAudio.Sampler`, which are cross-platform, and not the Windows-only output packages, since MonoGame does the output. `NAudio.Sampler` references `NAudio.SoundFile`, so check in phase 3 whether playing an `.sf2` file needs the native libsndfile.
 
-This removes a large part of the work. NAudio knows nothing about sections, layers or game state, and that part is ours. Phase 0 showed that its loop handling can leave a note hanging and cannot exit into an outro, so we write our own section sequencer on the same interfaces.
+That would have removed a large part of the work. NAudio knows nothing about sections, layers or game state, and that part is ours. Phase 0 showed that its loop handling can leave a note hanging and cannot exit into an outro, so the section sequencer was always going to be our own.
 
 ### Duack (Danilo Saiu): borrow patterns and small pieces, no dependency
 

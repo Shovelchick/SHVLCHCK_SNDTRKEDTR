@@ -28,4 +28,5 @@ public enum MusicEventKind
 /// <param name="Name">The section, state or stinger, where there is one.</param>
 /// <param name="Bar">Bar within the section, from 1.</param>
 /// <param name="Beat">Beat within the bar, from 1.</param>
-public readonly record struct MusicEvent(MusicEventKind Kind, string Name, int Bar, int Beat);
+/// <param name="Version">For a stinger, which of its versions began, from 0.</param>
+public readonly record struct MusicEvent(MusicEventKind Kind, string Name, int Bar, int Beat, int Version = 0);

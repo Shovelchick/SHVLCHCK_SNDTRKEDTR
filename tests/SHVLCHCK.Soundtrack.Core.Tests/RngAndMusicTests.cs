@@ -202,14 +202,14 @@ public class LocksTests
     {
         var all = new Locks();
         foreach (var kind in Enum.GetValues<SectionKind>())
-            for (var bar = 0; bar < 16; bar++) all = all.Toggle(kind, bar);
-        Assert.Equal(ulong.MaxValue, all.Bars);
+            for (var bar = 0; bar < 10; bar++) all = all.Toggle(kind, bar);
+        Assert.Equal((1UL << 60) - 1, all.Bars);
     }
 }
 
 public class MixTests
 {
-    private static Mix Plain() => new(new Channel(), new Channel(), new Channel(), new Channel(), new Channel());
+    private static Mix Plain() => new(new Channel(), new Channel(), new Channel(), new Channel(), new Channel(), new Channel(), new Channel());
 
     [Fact]
     public void TheIndexerAndWithAgreeForEveryRole()

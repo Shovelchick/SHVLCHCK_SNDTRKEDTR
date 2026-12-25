@@ -10,12 +10,18 @@ namespace SHVLCHCK.Soundtrack.Core;
 /// <summary>
 /// What is played: progressions, patterns, tempo range and instruments. Patterns are lists of
 /// <c>[step, length, scale degrees above the chord root...]</c>, with sixteen steps to a bar.
+/// The pad holds each chord as the notes of one of <c>PadVoicings</c> (scale degrees above the chord root), joining
+/// repeats of a chord for up to <c>PadHold</c> bars. The counter-melody plays <c>CounterRhythms</c>
+/// (<c>[step, length]</c> pairs) a few steps below the tune. Both fall back to plain triads and the genre's own
+/// rhythms when a genre leaves them out.
 /// </summary>
 public sealed record Genre(
     string Name, int TempoMin, int TempoSteps, Mode[] Modes, Dictionary<Mode, int[][][]> Progressions,
     int[][] Kicks, int[] Snares, int HatChance, int[] HatEvery, bool Fill, int[][] Toms, bool Shaker,
     int[][][] Bass, int[][] Arpeggios, int[][][] Chords, int[][][] Rhythms,
-    int BassProgram, int HarmonyProgram, int MelodyProgram)
+    int BassProgram, int HarmonyProgram, int MelodyProgram,
+    int[][]? PadVoicings = null, int PadHold = 2, int PadProgram = 89,
+    int[][][]? CounterRhythms = null, int CounterProgram = 73)
 {
     /// <summary>Reads a genre from JSON.</summary>
     /// <param name="json">The genre file's text.</param>
@@ -30,9 +36,19 @@ public sealed record Genre(
             && genre.Modes.All(m => genre.Progressions.TryGetValue(m, out var p) && p.Length >= 2
                 && p.All(pair => pair.Length == 2 && pair.All(half => half.Length == 4)))
             && genre.Kicks.Length > 0 && genre.HatEvery.Length == 2 && genre.Toms.Length > 0
-            && genre.Bass.Length > 0 && genre.Rhythms.Length > 0 && (genre.Arpeggios.Length > 0 || genre.Chords.Length > 0);
+            && genre.Bass.Length > 0 && genre.Rhythms.Length > 0 && (genre.Arpeggios.Length > 0 || genre.Chords.Length > 0)
+            && genre.PadHold >= 1 && genre.Voicings.All(v => v.Length > 0)
+            && genre.Answers.All(rhythm => rhythm.Length > 0 && rhythm.All(hit => hit.Length == 2 && hit[0] is >= 0 and < 16 && hit[1] > 0));
         return usable ? genre : throw new InvalidDataException($"The genre {genre.Name} is incomplete.");
     }
+
+    /// <summary>The chords the pad plays, as scale degrees above the chord root.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int[][] Voicings => PadVoicings is { Length: > 0 } ? PadVoicings : [[0, 2, 4]];
+
+    /// <summary>The rhythms the counter-melody plays, as <c>[step, length]</c> pairs.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int[][][] Answers => CounterRhythms is { Length: > 0 } ? CounterRhythms : Rhythms;
 }
 
 /// <summary>The shape of a synth voice's oscillator.</summary>
@@ -69,10 +85,40 @@ public sealed record Patch(
 /// <param name="Bass">The bass voice.</param>
 /// <param name="Harmony">The chord voice.</param>
 /// <param name="Melody">The lead voice.</param>
+/// <param name="Pad">The voice of the long chords.</param>
+/// <param name="CounterMelody">The quieter second tune.</param>
 /// <param name="Mix">The mixer settings a new project starts with.</param>
 /// <param name="Sampled">Plays through a SoundFont the user supplies instead of the synth.</param>
 public sealed record Style(
-    string Name, DrumKit DrumKit, Patch Bass, Patch Harmony, Patch Melody, Mix Mix, bool Sampled = false);
+    string Name, DrumKit DrumKit, Patch Bass, Patch Harmony, Patch Melody, Patch Pad, Patch CounterMelody, Mix Mix,
+    bool Sampled = false);
+
+/// <summary>The saved instrument settings and SoundFont programs of a project.</summary>
+public sealed record InstrumentSettings(
+    DrumKit DrumKit, Patch Bass, Patch Harmony, Patch Melody, Patch Pad, Patch CounterMelody, bool Sampled,
+    int BassProgram, int HarmonyProgram, int MelodyProgram, int PadProgram, int CounterProgram)
+{
+    /// <summary>Copies the current style and genre settings.</summary>
+    /// <param name="style">The style name.</param>
+    /// <param name="genre">The genre name.</param>
+    /// <returns>The instrument settings.</returns>
+    public static InstrumentSettings From(string style, string genre)
+    {
+        var found = Catalog.FindStyle(style);
+        return new InstrumentSettings(found.DrumKit, found.Bass, found.Harmony, found.Melody, found.Pad, found.CounterMelody, found.Sampled, 0, 0, 0, 0, 0)
+            .WithGenre(genre);
+    }
+
+    /// <summary>Updates only the SoundFont programs for a genre.</summary>
+    /// <param name="genre">The genre name.</param>
+    /// <returns>The updated settings.</returns>
+    public InstrumentSettings WithGenre(string genre)
+    {
+        var found = Catalog.Genres.FirstOrDefault(g => g.Name == genre) ?? Catalog.Genres[0];
+        return this with { BassProgram = found.BassProgram, HarmonyProgram = found.HarmonyProgram, MelodyProgram = found.MelodyProgram,
+            PadProgram = found.PadProgram, CounterProgram = found.CounterProgram };
+    }
+}
 
 /// <summary>A named starting point.</summary>
 public sealed record Preset(
@@ -83,11 +129,11 @@ public static class Catalog
 {
     /// <summary>The genres that ship with the engine.</summary>
     public static IReadOnlyList<Genre> Genres { get; } =
-        [.. new[] { "adventure", "classical", "rock", "pop" }.Select(n => Genre.Parse(Embedded($"Genres.{n}")))];
+        [.. new[] { "adventure", "classical", "rock", "pop", "ambient", "horror", "synthwave", "orchestral" }.Select(n => Genre.Parse(Embedded($"Genres.{n}")))];
 
     /// <summary>The styles that ship with the engine.</summary>
     public static IReadOnlyList<Style> Styles { get; } =
-        [.. new[] { "chiptune", "electronic", "realistic" }.Select(n => Read(Embedded($"Styles.{n}"), CoreJson.Default.Style))];
+        [.. new[] { "chiptune", "electronic", "realistic", "softpads", "retrosynth", "handheld" }.Select(n => Read(Embedded($"Styles.{n}"), CoreJson.Default.Style))];
 
     /// <summary>The presets that ship with the engine.</summary>
     public static IReadOnlyList<Preset> Presets { get; } =
@@ -100,6 +146,10 @@ public static class Catalog
         new("Arcade rush", "Rock", "Chiptune", 8),
         new("Royal court", "Classical", "Chiptune", 5),
         new("Neon dungeon", "Adventure", "Electronic", 13),
+        new("Drifting", "Ambient", "Soft pads", 3, new Mood(Energy: -0.4f)),
+        new("Crypt", "Horror", "Soft pads", 9, new Mood(Tension: 0.6f)),
+        new("Chrome highway", "Synthwave", "Retro synth", 27),
+        new("Final battle", "Orchestral", "Electronic", 40, new Mood(Energy: 0.5f, Tension: 0.5f)),
     ];
 
     /// <exception cref="InvalidDataException">No genre has that name.</exception>

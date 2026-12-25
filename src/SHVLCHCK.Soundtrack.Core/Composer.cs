@@ -5,7 +5,9 @@
 namespace SHVLCHCK.Soundtrack.Core;
 
 /// <summary>
-/// Writes a 4/4 theme from a genre and a seed: a two bar intro, two eight bar sections and a two bar outro.
+/// Writes a 4/4 theme from a genre and a seed: a two bar intro, three eight bar sections (A, B and C), a four bar
+/// break and a two bar outro. Every section has seven parts: drums, bass, harmony, melody, percussion, a pad and a
+/// counter-melody that answers the melody.
 /// The genre holds hand authored patterns and progressions; the seed chooses and varies them.
 /// </summary>
 public static class Composer
@@ -47,16 +49,45 @@ public static class Composer
         var other = progressions[(chosen + 1 + setup.Next(progressions.Length - 1)) % progressions.Length];
         var (bridge, turn) = (other[0], other[1]);
 
+        // C takes a third progression when the genre has one, and otherwise A's own two halves the other way round.
+        // These draws come after the ones above, so A and B come out as they did before C existed.
+        var spare = Enumerable.Range(0, progressions.Length)
+            .Where(i => i != chosen && !ReferenceEquals(progressions[i], other)).ToArray();
+        var (contrast, resolve) = (answer, call);
+        if (spare.Length > 0)
+        {
+            var third = progressions[spare[setup.Next(spare.Length)]];
+            (contrast, resolve) = (third[0], third[1]);
+        }
+
         int[] a = [.. call, .. answer];
         int[] b = [.. bridge, .. turn];
+        int[] c = [.. contrast, .. resolve];
         int[] intro = [0, a[^1]];
 
         return new Song(seed, Version, tonic, mode, bpm,
             Write(seed, genre, "intro", intro, tonic, mode),
             Write(seed, genre, "loop", a, tonic, mode),
             Write(seed, genre, "b", b, tonic, mode),
+            Write(seed, genre, "c", c, tonic, mode),
+            Quiet(Write(seed, genre, "break", Rest(call), tonic, mode)),
             Ending(seed, genre, tonic, mode), genre.Name);
     }
+
+    // Four bars for the break: the first three chords of the call, then the dominant, which asks for A to return.
+    private static int[] Rest(IReadOnlyList<int> call) => [call[0], call[1], call[2], 4];
+
+    // Mostly harmony and light percussion: no drums or tune, and the bass holds one note a bar.
+    private static Section Quiet(Section section) => section with
+    {
+        Tracks = [.. section.Tracks.Select(track => track.Role switch
+        {
+            Role.Drums or Role.Melody or Role.CounterMelody => new Track(track.Role, []),
+            Role.Bass => new Track(track.Role, [.. track.Notes.Where(n => n.Start % Music.TicksPerBar == 0)
+                .Select(n => n with { Length = Music.TicksPerBar - Music.TicksPerStep / 4, Velocity = n.Velocity * 3 / 4 })]),
+            _ => new Track(track.Role, [.. track.Notes.Select(n => n with { Velocity = Math.Max(1, n.Velocity * 3 / 4) })]),
+        })],
+    };
 
     /// <summary>
     /// Writes the unlocked parts again from another seed. Key, tempo and chords stay, so what is kept
@@ -74,9 +105,13 @@ public static class Composer
         Section Again(SectionKind kind)
         {
             var old = song[kind];
-            var fresh = kind == SectionKind.Outro
-                ? Ending(seed, genre, song.Tonic, song.Mode)
-                : Write(seed, genre, old.Name, [.. old.Chords], song.Tonic, song.Mode);
+            Section Written() => Write(seed, genre, old.Name, [.. old.Chords], song.Tonic, song.Mode);
+            var fresh = kind switch
+            {
+                SectionKind.Outro => Ending(seed, genre, song.Tonic, song.Mode),
+                SectionKind.Break => Quiet(Written()),
+                _ => Written(),
+            };
             return old with
             {
                 Tracks = [.. old.Tracks.Select(track => locks.Part(track.Role) ? track : new Track(track.Role,
@@ -94,6 +129,8 @@ public static class Composer
             Intro = Again(SectionKind.Intro),
             A = Again(SectionKind.A),
             B = Again(SectionKind.B),
+            C = Again(SectionKind.C),
+            Break = Again(SectionKind.Break),
             Outro = Again(SectionKind.Outro),
         };
     }
@@ -113,6 +150,7 @@ public static class Composer
                 Role.Bass => [Long(36, 0, 100)],
                 Role.Harmony => [Long(60, 0, 70), Long(60, 2, 70), Long(60, 4, 70)],
                 Role.Melody => [Long(72, 0, 100)],
+                Role.Pad => [Long(48, 0, 62), Long(48, 2, 62), Long(48, 4, 62)],
                 _ => Array.Empty<Note>(),
             },
         ]))]);
@@ -122,14 +160,69 @@ public static class Composer
     private static Section Write(ulong seed, Genre genre, string name, int[] chords, int tonic, Mode mode)
     {
         Rng Stream(Role role) => new(seed, $"{name}/{role}");
+        var melody = Melody(Stream(Role.Melody), genre, chords, tonic, mode);
         return new Section(name, chords.Length, chords,
         [
             new Track(Role.Drums, Drums(Stream(Role.Drums), genre, chords.Length)),
             new Track(Role.Bass, Bass(Stream(Role.Bass), genre, chords, tonic, mode)),
             new Track(Role.Harmony, Harmony(Stream(Role.Harmony), genre, chords, tonic, mode)),
-            new Track(Role.Melody, Melody(Stream(Role.Melody), genre, chords, tonic, mode)),
+            new Track(Role.Melody, melody),
             new Track(Role.Percussion, Percussion(Stream(Role.Percussion), genre, chords.Length)),
+            // The two newer parts have streams of their own, so the five above come out as they always did.
+            new Track(Role.Pad, Pad(Stream(Role.Pad), genre, chords, tonic, mode)),
+            new Track(Role.CounterMelody, Counter(Stream(Role.CounterMelody), genre, chords, melody, tonic, mode)),
         ]);
+    }
+
+    // One chord at a time, held for the bar. A chord that comes round again is joined on, up to the genre's limit.
+    private static List<Note> Pad(Rng rng, Genre genre, int[] chords, int tonic, Mode mode)
+    {
+        var voicing = rng.Pick<int[]>(genre.Voicings);
+        var notes = new List<Note>();
+        for (var bar = 0; bar < chords.Length;)
+        {
+            var bars = 1;
+            while (bars < genre.PadHold && bar + bars < chords.Length && chords[bar + bars] == chords[bar]) bars++;
+            foreach (var above in voicing)
+                notes.Add(new Note(bar * Music.TicksPerBar, bars * Music.TicksPerBar - Step / 4,
+                    Music.Pitch(48 + tonic, mode, chords[bar] + above), 58));
+            bar += bars;
+        }
+        return Sorted(notes);
+    }
+
+    // A quieter tune that answers the melody: it plays its own rhythm and sits a third or more below whatever the
+    // melody is doing, on chord tones at the strong beats and scale tones elsewhere.
+    private static List<Note> Counter(Rng rng, Genre genre, int[] chords, List<Note> melody, int tonic, Mode mode)
+    {
+        int[][][] motif = [rng.Pick<int[][]>(genre.Answers), rng.Pick<int[][]>(genre.Answers)];
+        var answerRhythm = rng.Pick<int[][]>(genre.Answers);
+        var notes = new List<Note>();
+        for (var bar = 0; bar < chords.Length; bar++)
+        {
+            var rhythm = bar % 4 == 3 ? answerRhythm : motif[bar % 2];
+            foreach (var hit in rhythm)
+            {
+                var start = bar * Music.TicksPerBar + hit[0] * Step;
+                var heard = melody.LastOrDefault(n => n.Start <= start).Pitch;
+                var reference = heard > 0 ? heard : 74 + tonic;
+                var strong = hit[0] % 4 == 0;
+                var pitch = Nearest(reference - 6, tonic, mode, strong ? chords[bar] : null, reference - 3);
+                notes.Add(new Note(start, hit[1] * Step - Step / 4, pitch, strong ? 66 : 56));
+            }
+        }
+        return notes;
+    }
+
+    // The pitch nearest to <wanted> that is in the key (and a chord tone of <chord>, if given) and no higher than <highest>.
+    private static int Nearest(int wanted, int tonic, Mode mode, int? chord, int highest)
+    {
+        bool Fits(int pitch) => pitch <= highest && pitch >= 48 + tonic && Music.InScale(pitch, tonic, mode)
+            && (chord is not { } c || Enumerable.Range(0, 3).Any(i => Music.Pitch(tonic, mode, c + 2 * i) % 12 == pitch % 12));
+        for (var distance = 0; distance <= 12; distance++)
+            foreach (var candidate in (int[])[wanted - distance, wanted + distance])
+                if (Fits(candidate)) return candidate;
+        return chord is null ? Math.Min(wanted, highest) : Nearest(wanted, tonic, mode, null, highest);
     }
 
     private static Note Hit(int bar, int step, int pitch, int velocity) =>

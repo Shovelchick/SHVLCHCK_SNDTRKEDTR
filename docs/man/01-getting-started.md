@@ -1,6 +1,9 @@
 # 1. Installation and first soundtrack
 
-[Manual contents](README.md) · [Next: Composition and editing](02-composing.md)
+[Manual contents](README.md) · [Key ideas](concepts.md) · [Next: Composition and editing](02-composing.md)
+
+New to soundtrack tools? [Key ideas](concepts.md) explains the words used below (seed, genre, style,
+part, state, stem, pack) in one page.
 
 ## Requirements
 
@@ -9,7 +12,7 @@
 | Editor and sample game | .NET 11 SDK (repository selects 11.0.100, rolling forward to latest feature band) |
 | Libraries | .NET 10 or 11; repository compiles with C# 15 |
 | Desktop framework | MonoGame DesktopGL 3.8.6.1 |
-| Editor UI | Hexa.NET.ImGui 2.2.9 |
+| Editor UI | Own immediate-mode interface code (`Ui/`), drawn with MonoGame |
 | Hardware/environment | Interactive graphical desktop with supported OpenGL and usable audio output |
 | Development | Git checkout of the repository, access to restore its NuGet dependencies |
 | Realistic instrument sounds | Optional, user-supplied `.sf2` SoundFont; none is included |
@@ -37,10 +40,16 @@ The dotnet commands also work in PowerShell from the repository root. Restore ma
 access. Full solution verification requires SDK/runtime support for both target frameworks;
 install the appropriate SDKs/runtimes through your normal development environment.
 
-Expected result: a resizable window titled **SHVLCHCK_SNDTRKEDTR** with the version number, initially displaying
-the SONG tab and a generated Adventure/Chiptune theme with seed 1. If a previous session left
+Expected result: a resizable window titled **SHVLCHCK_SNDTRKEDTR** with the version number, opening on
+the PROJECT tab, with a generated Adventure/Chiptune theme with seed 1 ready on SONG. If a previous session left
 unsaved work, resolve the recovery dialog first (see [recovery](04-projects-and-exports.md#recover-unsaved-work)).
 The initial song does not start playing until requested.
+
+![PROJECT tab: the project row (NEW, file name, SAVE, LOAD), the project details and the ownership text](images/project-tab.png)
+
+The window above is the editor with a sample project open. The tabs run along the top, the play, stop and
+end buttons sit at the bottom, and the three round icons at the upper right open the notifications, options and
+help.
 
 For a previously built Debug editor, run without building:
 
@@ -59,15 +68,22 @@ The only color scheme is black and white.
 | Area | What to find |
 | --- | --- |
 | Title, upper right | Three icon buttons: Notifications (page icon: who owns the software), Options (gear), Help (question mark) |
-| PROJECT | FILE (project file name, SAVE, LOAD), then NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES, NOTICES and the OWNERSHIP text. A white dot after PROJECT means unsaved changes |
+| PROJECT | FILE (NEW, project file name, SAVE, LOAD), then NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES, NOTICES and the OWNERSHIP text. A white dot after PROJECT means unsaved changes |
 | SONG | Template, Genre and Style; seed and sections; a live waveform of the sound as it plays, and under it the whole song with a box showing where the live waveform is |
 | MIXER | Tempo and octave; per-role volume, pan, reverb, echo, mute, solo; shared effects; a note about SoundFonts |
 | EQUALIZER | Five bands for each part and for the whole mix, with a curve showing the result |
 | MOOD | Energy, tension, brightness, remix checkboxes and variation locks |
 | STATES | Game state, intensity, stingers, the game simulator and the layer meters |
-| EDIT | Section and role selector, editable note grid and bar locks |
+| EDIT | Section selector, part checkboxes, editable note grid and bar locks |
 | FILES | Waveform of the whole song; audio (WAV/OGG) export; game pack and batch export; MIDI import and export; SoundFont loader; an Open folder button for each export |
 | Bottom strip | In the middle, the play, stop and end buttons. On the left, `Seed` and the song's seed number, followed by as much of the genre, style, key and tempo as fits (on PROJECT, the messages about what has just been saved or loaded; on FILES, nothing yet). On the right, the playing section, bar and beat with four round beat lights: red on the current beat, white on the others, and white rings when nothing plays. Other messages, such as export results and audio errors, appear under the row |
+
+![SONG tab while a song plays: template, genre and style, the seed, the section buttons, the live waveform and the whole-song waveform](images/song-tab.png)
+
+On SONG, the **LIVE WAVEFORM** moves with the sound as it plays. Under **WHOLE SONG**, the white box marks where
+the live waveform is, and the line labeled **Loop starts** marks where the intro ends and the repeating part begins.
+The bottom strip shows the seed, genre, style, key and tempo on the left and the playing section, bar and beat on
+the right, with the four beat lights.
 
 There are no undo or redo buttons. Use Ctrl+Z and Ctrl+Y (Cmd on a Mac).
 
@@ -87,10 +103,12 @@ the MOOD tab reports the arranged playing tempo/mode.
    part while comparing states.
 7. Choose **MOOD**, adjust one control and release it. Press Play if not playing.
 8. Open **PROJECT**, type a file name such as `overworld-demo` under FILE and click **SAVE**.
-   Choose a location for the `.SHVLCHCK_SNDTRK_project` file. SAVE is enabled after a project
-   change. Fill in NAME and the other fields if you like.
-9. On **STATES** select Exploration, then open **FILES** and click **Export WAV**. The status strip should
-   report the two output filenames, saved in the `soundtracks` folder.
+   The editor offers to create a folder for the project; accept it. Then choose a location for the
+   `.SHVLCHCK_SNDTRK_project` file. SAVE is enabled after a project change. Fill in NAME and the other fields
+   if you like; they stay when you choose another template.
+9. On **STATES** select Exploration, then open **FILES** and click **Export WAV**. A bar shows the progress.
+   The status strip should then report the two output filenames, saved in the project's folder (the
+   **Saved in** line on FILES says where).
 10. For game integration, on **FILES** choose WAV and click **Export game pack**.
     Wait for the success message; do not close the editor while it is exporting.
 

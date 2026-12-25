@@ -1,7 +1,9 @@
-<div align="center">
+# SHVLCHCK_SNDTRK: Development notes
 
-  <img src="../logo/RepositoryTemplate-336x220.png" alt="Repository Template">
+## Publish
 
-  <h1>Development Notes</h1>
+### Windows
 
-</div>
+```text
+dotnet publish src/SHVLCHCK.Soundtrack.Editor -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:GenerateDocumentationFile=false
+```

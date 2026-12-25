@@ -7,7 +7,10 @@ namespace SHVLCHCK.Soundtrack.Core;
 /// <summary>How a theme should feel. Each runs from -1 to 1 and 0 leaves the song as written.</summary>
 public readonly record struct Mood(float Energy = 0, float Tension = 0, float Brightness = 0);
 
-/// <summary>Variants of a theme that can be combined. Simple and complex cancel each other.</summary>
+/// <summary>
+/// Variants of a theme that can be combined. Simple and Complex cancel each other, as do Slower and Faster,
+/// and Sadder and Happier.
+/// </summary>
 [Flags]
 public enum Remix
 {
@@ -25,6 +28,21 @@ public enum Remix
 
     /// <summary>Slower, minor, with a lower melody and a duller tone.</summary>
     Sadder = 8,
+
+    /// <summary>A faster tempo.</summary>
+    Faster = 16,
+
+    /// <summary>Faster, major, with a higher melody.</summary>
+    Happier = 32,
+
+    /// <summary>The drums play at half speed while the tempo stays the same.</summary>
+    HalfTime = 64,
+
+    /// <summary>Off-beat eighth notes are delayed for a shuffled feel.</summary>
+    Swing = 128,
+
+    /// <summary>High frequencies are cut.</summary>
+    Muffled = 256,
 }
 
 /// <summary>A song as it should be played.</summary>
@@ -43,7 +61,9 @@ public sealed record Arrangement(Song Song, double TempoScale, float Cutoff);
 /// </summary>
 public static class Arranger
 {
-    private const float Open = 16_000;
+    /// <summary>The version of the mood and remix algorithm.</summary>
+    public const int Version = 1;
+    private const float Open = 16_000, Muffle = 1200;
     private const int Step = Music.TicksPerStep, Beat = Music.TicksPerBeat, Bar = Music.TicksPerBar;
     private const int Hat = 42, OpenHat = 46;
 
@@ -59,20 +79,26 @@ public static class Arranger
         float energy = Math.Clamp(mood.Energy, -1, 1), tension = Math.Clamp(mood.Tension, -1, 1),
             brightness = Math.Clamp(mood.Brightness, -1, 1);
         if (remix.HasFlag(Remix.Simple) && remix.HasFlag(Remix.Complex)) remix &= ~(Remix.Simple | Remix.Complex);
+        if (remix.HasFlag(Remix.Slower) && remix.HasFlag(Remix.Faster)) remix &= ~(Remix.Slower | Remix.Faster);
+        if (remix.HasFlag(Remix.Sadder) && remix.HasFlag(Remix.Happier)) remix &= ~(Remix.Sadder | Remix.Happier);
 
         var tempo = (1 + 0.15 * energy) * (1 + 0.05 * tension);
         if (remix.HasFlag(Remix.Slower)) tempo *= 0.75;
         if (remix.HasFlag(Remix.Sadder)) tempo *= 0.85;
+        if (remix.HasFlag(Remix.Faster)) tempo *= 1.25;
+        if (remix.HasFlag(Remix.Happier)) tempo *= 1.1;
 
         var cutoff = brightness < 0 ? Open * MathF.Pow(2, 3 * brightness) : Open;
         if (remix.HasFlag(Remix.Sadder)) cutoff = Math.Min(cutoff, 3500);
+        if (remix.HasFlag(Remix.Muffled)) cutoff = Math.Min(cutoff, Muffle);
 
-        var mode = remix.HasFlag(Remix.Sadder) || brightness <= -0.5f ? Mode.Minor
-            : brightness >= 0.5f ? Mode.Major : song.Mode;
-        var lowMelody = remix.HasFlag(Remix.Sadder) || brightness <= -0.5f;
+        var happier = remix.HasFlag(Remix.Happier);
+        var lowMelody = remix.HasFlag(Remix.Sadder) || (brightness <= -0.5f && !happier);
+        var mode = lowMelody ? Mode.Minor
+            : happier || brightness >= 0.5f ? Mode.Major : song.Mode;
 
-        if (energy == 0 && tension == 0 && mode == song.Mode && !lowMelody
-            && (remix & (Remix.Simple | Remix.Complex)) == 0)
+        const Remix Notewise = Remix.Simple | Remix.Complex | Remix.HalfTime | Remix.Swing | Remix.Happier;
+        if (energy == 0 && tension == 0 && mode == song.Mode && !lowMelody && (remix & Notewise) == 0)
             return new Arrangement(song, tempo, cutoff);
 
         Section Change(Section section)
@@ -91,14 +117,18 @@ public static class Arranger
 
                 if (role == Role.Bass && tension > 0.33f) notes = Pulse(notes);
                 if (role is Role.Bass or Role.Harmony && tension < -0.33f) notes = Thin(role, notes);
-                if (role == Role.Harmony && tension > 0.33f) notes = Sevenths(notes, song.Tonic, song.Mode);
+                if (role is Role.Harmony or Role.Pad && tension > 0.33f) notes = Sevenths(notes, song.Tonic, song.Mode);
+
+                if (remix.HasFlag(Remix.HalfTime) && drums) notes = HalfTime(notes);
+                if (remix.HasFlag(Remix.Swing) && role != Role.Pad) notes = Swing(notes);
 
                 return new Track(role, [.. notes.Select(note => note with
                 {
                     Velocity = Math.Clamp((int)Math.Round(note.Velocity * (1 + 0.2 * energy)), 1, 127),
                     Pitch = drums ? note.Pitch
                         : Music.Remap(note.Pitch, song.Tonic, song.Mode, mode)
-                            - (lowMelody && role == Role.Melody ? 12 : 0),
+                            - (lowMelody && role == Role.Melody ? 12 : 0)
+                            + (happier && role == Role.Melody ? 12 : 0),
                 }).OrderBy(n => n.Start).ThenBy(n => n.Pitch)]);
             });
             return section with { Tracks = [.. tracks] };
@@ -110,9 +140,20 @@ public static class Arranger
             Intro = Change(song.Intro),
             A = Change(song.A),
             B = Change(song.B),
+            C = Change(song.C),
+            Break = Change(song.Break),
             Outro = Change(song.Outro),
         }, tempo, cutoff);
     }
+
+    // Plays the first two beats of each bar over the whole bar, so the backbeat moves from beat 2 to beat 3.
+    private static IEnumerable<Note> HalfTime(IEnumerable<Note> notes) => notes
+        .Where(n => n.Start % Bar < 2 * Beat)
+        .Select(n => n with { Start = n.Start / Bar * Bar + n.Start % Bar * 2, Length = n.Length * 2 });
+
+    // Delays each off-beat eighth to two thirds of the way through its beat.
+    private static IEnumerable<Note> Swing(IEnumerable<Note> notes) =>
+        notes.Select(n => n.Start % Beat == Beat / 2 ? n with { Start = n.Start + Beat / 6 } : n);
 
     // Keeps what falls on the strong beats and holds it until the next one.
     private static IEnumerable<Note> Thin(Role role, IEnumerable<Note> notes)
@@ -120,7 +161,7 @@ public static class Arranger
         if (role == Role.Percussion) return [];
         if (role == Role.Drums) return notes.Where(n => n.Start % Beat == 0);
 
-        var grid = role == Role.Melody ? Beat : Beat * 2;
+        var grid = role is Role.Melody or Role.CounterMelody ? Beat : Beat * 2;
         var kept = notes.Where(n => n.Start % grid == 0).ToList();
         var starts = kept.Select(n => n.Start).Distinct().Order().ToList();
         return kept.Select(note =>
@@ -136,7 +177,7 @@ public static class Arranger
     private static IEnumerable<Note> Busy(Role role, IEnumerable<Note> notes, int tonic, Mode mode)
     {
         var all = notes.ToList();
-        if (role == Role.Percussion) return all;
+        if (role is Role.Percussion or Role.Pad) return all; // a pad is meant to be held
         if (role == Role.Drums)
         {
             var hats = all.Where(n => n.Pitch is Hat or OpenHat).Select(n => n.Start).ToHashSet();
@@ -156,7 +197,7 @@ public static class Arranger
             var second = role switch
             {
                 Role.Bass => note.Pitch + 12,
-                Role.Melody => Neighbour(note.Pitch, tonic, mode),
+                Role.Melody or Role.CounterMelody => Neighbour(note.Pitch, tonic, mode),
                 _ => note.Pitch,
             };
             return new[]

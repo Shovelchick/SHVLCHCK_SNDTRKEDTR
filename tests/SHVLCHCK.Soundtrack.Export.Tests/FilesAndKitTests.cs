@@ -47,6 +47,19 @@ public sealed class AudioFileTests : IDisposable
         Assert.Throws<ArgumentNullException>(() => AudioFile.Write(At("a.wav"), AudioFormat.Wav, Tone(10), 48_000, null!));
     }
 
+    [Theory]
+    [InlineData(AudioFormat.Wav)]
+    [InlineData(AudioFormat.Ogg)]
+    public void AFileIsWrittenWholeAndNoTemporaryFileIsLeft(AudioFormat format)
+    {
+        var path = At("a" + AudioFile.Extension(format));
+        File.WriteAllText(path, "old"); // replaced, not appended to
+        AudioFile.Write(path, format, Tone(1000), 48_000, "c");
+
+        Assert.True(new FileInfo(path).Length > 3);
+        Assert.Equal([path], Directory.GetFiles(_folder));
+    }
+
     [Fact]
     public void AWavFileHasAProperHeaderAndTheSamplesAsSixteenBitStereo()
     {
@@ -202,6 +215,20 @@ public class PackKitTests : IDisposable
     }
 
     [Fact]
+    public void ASetupFileLoadsEveryStingerVersionAndNeverRepeatsOne()
+    {
+        GamePack.Export(Composer.Compose(2), _folder, AudioFormat.Wav, bpm: 240);
+        PackKit.Write(_folder, "demo", PackManifest.Load(_folder));
+        var setup = Setup;
+        Assert.Contains("manifest.StingerVersions", setup);
+        Assert.Contains("StingerPicker", setup);
+        Assert.Contains("_picker.Next(name, versions.Length)", setup);
+        Assert.Contains("public void PlayStinger(string name, int version)", setup);
+        Assert.Contains("public void Failure() => PlayStinger(\"Failure\");", setup);
+        Assert.Contains("public void Reinforcements() => PlayStinger(\"Reinforcements\");", setup);
+    }
+
+    [Fact]
     public void ASetupFileHasAMethodForEachStingerSoundOrderedByName()
     {
         PackKit.Write(_folder, "Pack", Manifest(stingers: ["Victory", "Checkpoint", "GameOver"]));
@@ -244,13 +271,21 @@ public class PackKitTests : IDisposable
     }
 
     [Fact]
-    public void AnOggPackGetsNoSetupFileAndTheReadmeSaysToUseWav()
+    public void AnOggPackGetsTheSameSetupFileAndTheReadmeSaysItIsDecodedOnLoad()
     {
         PackKit.Write(_folder, "Pack", Manifest(stemFile: "stems/drums.ogg"));
-        Assert.False(File.Exists(Path.Combine(_folder, PackKit.SetupName)));
-        Assert.Contains("Ogg Vorbis", Readme);
-        Assert.Contains("**WAV**", Readme);
-        Assert.DoesNotContain("Add it to your MonoGame game", Readme);
+        Assert.True(File.Exists(Path.Combine(_folder, PackKit.SetupName)));
+        Assert.Contains("PackSounds.Load(pack, f)", Setup);
+        Assert.Contains("Add it to your MonoGame game", Readme);
+        Assert.Contains("decodes it while the pack loads", Readme);
+        Assert.DoesNotContain("**WAV**", Readme);
+    }
+
+    [Fact]
+    public void AWavPackReadmeDoesNotTalkAboutDecoding()
+    {
+        PackKit.Write(_folder, "Pack", Manifest());
+        Assert.DoesNotContain("decodes it while", Readme);
     }
 
     [Fact]
@@ -299,7 +334,7 @@ public class PackKitTests : IDisposable
     public void TheReadmeNamesTheVersionOfTheEditor()
     {
         PackKit.Write(_folder, "Pack", Manifest());
-        Assert.Matches(@"SHVLCHCK Soundtrack Editor \d+\.\d+\.\d+", Readme);
+        Assert.Matches(@"SHVLCHCK Soundtrack Editor \d+\.\d+\.\d+\.\d+", Readme);
     }
 
     [Fact]
@@ -399,12 +434,12 @@ public sealed class MidiFileDetailTests : IDisposable
         Assert.Throws<InvalidDataException>(() => MidiFiles.Read(At("bad.mid")));
     }
 
-    private static NAudio.Midi.MidiEventCollection Collection() => new(1, 480);
+    private static SHVLCHCK.Soundtrack.Audio.Midi.MidiEventCollection Collection() => new(1, 480);
 
-    private string Save(NAudio.Midi.MidiEventCollection events, string name = "f.mid")
+    private string Save(SHVLCHCK.Soundtrack.Audio.Midi.MidiEventCollection events, string name = "f.mid")
     {
         events.PrepareForExport();
-        NAudio.Midi.MidiFile.Export(At(name), events);
+        SHVLCHCK.Soundtrack.Audio.Midi.MidiFile.Export(At(name), events);
         return At(name);
     }
 
@@ -412,7 +447,7 @@ public sealed class MidiFileDetailTests : IDisposable
     public void AFileWithNoNotesIsInvalidData()
     {
         var events = Collection();
-        events.AddTrack().Add(new NAudio.Midi.TempoEvent(500_000, 0));
+        events.AddTrack().Add(new SHVLCHCK.Soundtrack.Audio.Midi.TempoEvent(500_000, 0));
         Assert.Throws<InvalidDataException>(() => MidiFiles.Read(Save(events)));
     }
 
@@ -421,10 +456,10 @@ public sealed class MidiFileDetailTests : IDisposable
     {
         var events = Collection();
         var track = events.AddTrack();
-        var note = new NAudio.Midi.NoteOnEvent(0, 1, 60, 90, 480);
+        var note = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(0, 1, 60, 90, 480);
         track.Add(note);
         track.Add(note.OffEvent!);
-        var late = new NAudio.Midi.NoteOnEvent(480L * 4 * 400, 1, 60, 90, 480);
+        var late = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(480L * 4 * 400, 1, 60, 90, 480);
         track.Add(late);
         track.Add(late.OffEvent!);
         Assert.Throws<InvalidDataException>(() => MidiFiles.Read(Save(events)));
@@ -439,7 +474,7 @@ public sealed class MidiFileDetailTests : IDisposable
         (int Gm, int Engine)[] folding = [(35, 36), (36, 36), (37, 38), (40, 38), (41, 45), (50, 45), (46, 46), (57, 46), (44, 42), (80, 42)];
         for (var i = 0; i < folding.Length; i++)
         {
-            var hit = new NAudio.Midi.NoteOnEvent(i * 480, 10, folding[i].Gm, 100, 120);
+            var hit = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(i * 480, 10, folding[i].Gm, 100, 120);
             track.Add(hit);
             track.Add(hit.OffEvent!);
         }
@@ -454,7 +489,7 @@ public sealed class MidiFileDetailTests : IDisposable
         foreach (var (channel, pitch) in new[] { (1, 84), (2, 36), (3, 60) })
         {
             var track = events.AddTrack();
-            var note = new NAudio.Midi.NoteOnEvent(0, channel, pitch, 90, 480);
+            var note = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(0, channel, pitch, 90, 480);
             track.Add(note);
             track.Add(note.OffEvent!);
         }
@@ -469,7 +504,7 @@ public sealed class MidiFileDetailTests : IDisposable
     {
         var events = Collection();
         var track = events.AddTrack();
-        var note = new NAudio.Midi.NoteOnEvent(0, 1, 60, 90, 480);
+        var note = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(0, 1, 60, 90, 480);
         track.Add(note);
         track.Add(note.OffEvent!);
         var song = MidiFiles.Read(Save(events));
@@ -482,8 +517,8 @@ public sealed class MidiFileDetailTests : IDisposable
     {
         var events = Collection();
         var track = events.AddTrack();
-        var first = new NAudio.Midi.NoteOnEvent(0, 1, 60, 90, 960);
-        var second = new NAudio.Midi.NoteOnEvent(480, 1, 60, 90, 480);
+        var first = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(0, 1, 60, 90, 960);
+        var second = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(480, 1, 60, 90, 480);
         foreach (var e in new[] { first, second }) { track.Add(e); track.Add(e.OffEvent!); }
         var notes = MidiFiles.Read(Save(events)).A[Role.Melody].Notes;
         Assert.Equal(2, notes.Count);
@@ -495,12 +530,12 @@ public sealed class MidiFileDetailTests : IDisposable
     {
         var events = Collection();
         var named = events.AddTrack();
-        named.Add(new NAudio.Midi.TextEvent("Bass", NAudio.Midi.MetaEventType.SequenceTrackName, 0));
-        var high = new NAudio.Midi.NoteOnEvent(0, 1, 96, 90, 480);
+        named.Add(new SHVLCHCK.Soundtrack.Audio.Midi.TextEvent("Bass", SHVLCHCK.Soundtrack.Audio.Midi.MetaEventType.SequenceTrackName, 0));
+        var high = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(0, 1, 96, 90, 480);
         named.Add(high);
         named.Add(high.OffEvent!);
         var other = events.AddTrack();
-        var low = new NAudio.Midi.NoteOnEvent(0, 2, 40, 90, 480);
+        var low = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(0, 2, 40, 90, 480);
         other.Add(low);
         other.Add(low.OffEvent!);
         var song = MidiFiles.Read(Save(events));
@@ -515,7 +550,7 @@ public sealed class MidiFileDetailTests : IDisposable
         int[] notes = [62, 64, 65, 67, 69, 70, 72, 62, 65, 69, 62, 65, 69, 62];
         for (var i = 0; i < notes.Length; i++)
         {
-            var note = new NAudio.Midi.NoteOnEvent(i * 480, 1, notes[i], 90, 480);
+            var note = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(i * 480, 1, notes[i], 90, 480);
             track.Add(note);
             track.Add(note.OffEvent!);
         }
@@ -548,7 +583,7 @@ public sealed class RenderingValidationTests : IDisposable
         var (samples, intro) = WavExporter.Render(song, GameState.Combat, bpm: 240);
         var frames = (int)Math.Round(song.Intro.LengthTicks * 60.0 / (240 * Music.TicksPerBeat) * SongRenderer.SampleRate);
         Assert.Equal(frames, intro);
-        var loop = (int)Math.Round((song.A.LengthTicks + song.B.LengthTicks) * 60.0 / (240 * Music.TicksPerBeat) * SongRenderer.SampleRate);
+        var loop = (int)Math.Round((2 * song.A.LengthTicks + song.B.LengthTicks + song.C.LengthTicks) * 60.0 / (240 * Music.TicksPerBeat) * SongRenderer.SampleRate);
         Assert.Equal((intro + 2 * loop) * 2, samples.Length);
         Assert.True(samples.Max(Math.Abs) > 0.05f);
     }
@@ -571,7 +606,7 @@ public sealed class RenderingValidationTests : IDisposable
     {
         var song = Composer.Compose(1);
         var open = new GameState("open", 1, SongRenderer.OpenCutoff, []);
-        var muted = new GameState("muted", 1, SongRenderer.OpenCutoff, [Role.Drums, Role.Bass, Role.Harmony, Role.Melody, Role.Percussion]);
+        var muted = new GameState("muted", 1, SongRenderer.OpenCutoff, Enum.GetValues<Role>());
         Assert.Equal(0f, WavExporter.Render(song, muted, bpm: 240).Samples.Max(Math.Abs), 3);
         Assert.True(WavExporter.Render(song, open, bpm: 240).Samples.Max(Math.Abs) > 0.05f);
     }
@@ -602,8 +637,7 @@ public sealed class KnownMidiProblems : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    [Fact(Skip = "Bug: MidiFiles.Read lets EndOfStreamException through for a truncated file, because the " +
-        "catch filter excludes every IOException. A truncated file is damaged input, so it should be InvalidDataException.")]
+    [Fact]
     public void ATruncatedMidiFileIsInvalidData()
     {
         var path = Path.Combine(_folder, "cut.mid");
@@ -632,6 +666,18 @@ public sealed class GamePackStatesTests : IDisposable
         Assert.Equal(Enum.GetNames<StingerKind>().Order(), manifest.Stingers.Keys.Order());
         Assert.All(manifest.Stingers.Values.Append(manifest.Outro).Concat(manifest.Stems.Values),
             file => Assert.True(File.Exists(Path.Combine(_folder, file)), file));
+        // Every stinger has all its versions as files, the first being the one listed on its own.
+        Assert.Equal(Enum.GetNames<StingerKind>().Order(), manifest.StingerVersions!.Keys.Order());
+        Assert.All(manifest.StingerVersions, pair =>
+        {
+            Assert.Equal(Stingers.Versions, pair.Value.Length);
+            Assert.Equal(manifest.Stingers[pair.Key], pair.Value[0]);
+            Assert.Equal(pair.Value.Length, pair.Value.Distinct().Count());
+            Assert.All(pair.Value, file => Assert.True(File.Exists(Path.Combine(_folder, file)), file));
+        });
+        Assert.Equal(Enum.GetValues<StingerKind>().Length * Stingers.Versions, Directory.GetFiles(Path.Combine(_folder, "stingers")).Length);
+        var reread = PackManifest.Load(_folder).StingerVersions!;
+        Assert.All(manifest.StingerVersions, pair => Assert.Equal(pair.Value, reread[pair.Key]));
         Assert.True(File.Exists(Path.Combine(_folder, "song.mid")));
         Assert.Equal(240, manifest.Bpm);
         Assert.Equal(Ownership.Notice, manifest.Notice);

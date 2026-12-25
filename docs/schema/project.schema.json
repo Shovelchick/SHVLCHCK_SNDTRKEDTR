@@ -1,0 +1,1112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SHVLCHCK Soundtrack project schema 5",
+  "description": "Canonical schema 5 project. The loader additionally checks cross-field constraints and accepts legacy schemas 1\u20134.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 5,
+      "description": "Project format version."
+    },
+    "project": {
+      "$ref": "#/$defs/project",
+      "description": "Soundtrack project data."
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "project"
+  ],
+  "$defs": {
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "type": "integer",
+          "description": "Start tick in the section.",
+          "minimum": 0
+        },
+        "length": {
+          "type": "integer",
+          "description": "Length in ticks.",
+          "minimum": 1
+        },
+        "pitch": {
+          "type": "integer",
+          "description": "MIDI note number.",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "velocity": {
+          "type": "integer",
+          "description": "MIDI velocity.",
+          "minimum": 1,
+          "maximum": 127
+        }
+      },
+      "required": [
+        "start",
+        "length",
+        "pitch",
+        "velocity"
+      ]
+    },
+    "track": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "description": "Musical role.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "Drums",
+                "Bass",
+                "Harmony",
+                "Melody",
+                "Percussion",
+                "Pad",
+                "CounterMelody"
+              ]
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            }
+          ]
+        },
+        "notes": {
+          "type": "array",
+          "description": "Ordered note events.",
+          "items": {
+            "$ref": "#/$defs/note",
+            "description": "One note."
+          }
+        }
+      },
+      "required": [
+        "role",
+        "notes"
+      ]
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Section label."
+        },
+        "bars": {
+          "type": "integer",
+          "description": "Length in 4/4 bars.",
+          "minimum": 1,
+          "maximum": 1118481
+        },
+        "chords": {
+          "type": "array",
+          "description": "One chord degree per bar.",
+          "items": {
+            "type": "integer",
+            "description": "Scale degree.",
+            "minimum": 0,
+            "maximum": 6
+          }
+        },
+        "tracks": {
+          "type": "array",
+          "description": "Exactly one track for each role.",
+          "items": {
+            "$ref": "#/$defs/track",
+            "description": "Role track."
+          },
+          "minItems": 7,
+          "maxItems": 7
+        }
+      },
+      "required": [
+        "name",
+        "bars",
+        "chords",
+        "tracks"
+      ]
+    },
+    "song": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "description": "Composition seed.",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "generatorVersion": {
+          "type": "integer",
+          "description": "Version of the generator; zero for import.",
+          "minimum": 0
+        },
+        "tonic": {
+          "type": "integer",
+          "description": "Key pitch class.",
+          "minimum": 0,
+          "maximum": 11
+        },
+        "mode": {
+          "description": "Scale mode.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "Major",
+                "Mixolydian",
+                "Dorian",
+                "Minor"
+              ]
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            }
+          ]
+        },
+        "bpm": {
+          "type": "integer",
+          "description": "Original tempo in BPM.",
+          "minimum": 1
+        },
+        "intro": {
+          "$ref": "#/$defs/section",
+          "description": "Opening section."
+        },
+        "a": {
+          "$ref": "#/$defs/section",
+          "description": "First loop section."
+        },
+        "b": {
+          "$ref": "#/$defs/section",
+          "description": "Second loop section."
+        },
+        "c": {
+          "$ref": "#/$defs/section",
+          "description": "Third loop section, for contrast."
+        },
+        "break": {
+          "$ref": "#/$defs/section",
+          "description": "Quiet section that plays only when asked for."
+        },
+        "outro": {
+          "$ref": "#/$defs/section",
+          "description": "Ending section."
+        },
+        "genre": {
+          "type": "string",
+          "description": "Genre label."
+        }
+      },
+      "required": [
+        "seed",
+        "generatorVersion",
+        "tonic",
+        "mode",
+        "bpm",
+        "intro",
+        "a",
+        "b",
+        "c",
+        "break",
+        "outro"
+      ]
+    },
+    "tone": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "low": {
+          "type": "number",
+          "description": "80 Hz equalizer gain in dB."
+        },
+        "lowMid": {
+          "type": "number",
+          "description": "300 Hz equalizer gain in dB."
+        },
+        "mid": {
+          "type": "number",
+          "description": "1000 Hz equalizer gain in dB."
+        },
+        "highMid": {
+          "type": "number",
+          "description": "3500 Hz equalizer gain in dB."
+        },
+        "high": {
+          "type": "number",
+          "description": "10000 Hz equalizer gain in dB."
+        }
+      },
+      "required": []
+    },
+    "channel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "volume": {
+          "type": "number",
+          "description": "Part gain."
+        },
+        "pan": {
+          "type": "number",
+          "description": "Stereo pan."
+        },
+        "reverb": {
+          "type": "number",
+          "description": "Reverb send."
+        },
+        "echo": {
+          "type": "number",
+          "description": "Echo send."
+        },
+        "mute": {
+          "type": "boolean",
+          "description": "Mute this part."
+        },
+        "solo": {
+          "type": "boolean",
+          "description": "Solo this part."
+        },
+        "eq": {
+          "$ref": "#/$defs/tone",
+          "description": "Part equalizer."
+        }
+      },
+      "required": []
+    },
+    "mix": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "drums": {
+          "$ref": "#/$defs/channel",
+          "description": "Drums strip."
+        },
+        "bass": {
+          "$ref": "#/$defs/channel",
+          "description": "Bass strip."
+        },
+        "harmony": {
+          "$ref": "#/$defs/channel",
+          "description": "Harmony strip."
+        },
+        "melody": {
+          "$ref": "#/$defs/channel",
+          "description": "Melody strip."
+        },
+        "percussion": {
+          "$ref": "#/$defs/channel",
+          "description": "Percussion strip."
+        },
+        "pad": {
+          "$ref": "#/$defs/channel",
+          "description": "Pad strip."
+        },
+        "counterMelody": {
+          "$ref": "#/$defs/channel",
+          "description": "Counter-melody strip."
+        },
+        "roomSize": {
+          "type": "number",
+          "description": "Shared reverb room size."
+        },
+        "echoBeats": {
+          "type": "number",
+          "description": "Shared echo delay in beats."
+        },
+        "echoFeedback": {
+          "type": "number",
+          "description": "Echo feedback."
+        },
+        "master": {
+          "$ref": "#/$defs/tone",
+          "description": "Master equalizer."
+        }
+      },
+      "required": [
+        "drums",
+        "bass",
+        "harmony",
+        "melody",
+        "percussion",
+        "pad",
+        "counterMelody"
+      ]
+    },
+    "mood": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "energy": {
+          "type": "number",
+          "description": "Energy adjustment.",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "tension": {
+          "type": "number",
+          "description": "Tension adjustment.",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "brightness": {
+          "type": "number",
+          "description": "Brightness adjustment.",
+          "minimum": -1,
+          "maximum": 1
+        }
+      },
+      "required": []
+    },
+    "locks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "parts": {
+          "type": "integer",
+          "description": "One bit per role."
+        },
+        "bars": {
+          "type": "integer",
+          "description": "Ten bits per section.",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": []
+    },
+    "patch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wave": {
+          "description": "Waveform.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "Pulse",
+                "Triangle",
+                "Saw"
+              ]
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            }
+          ]
+        },
+        "level": {
+          "type": "number",
+          "description": "Voice level."
+        },
+        "duty": {
+          "type": "number",
+          "description": "Pulse width."
+        },
+        "attack": {
+          "type": "number",
+          "description": "Attack in seconds."
+        },
+        "decay": {
+          "type": "number",
+          "description": "Decay in seconds."
+        },
+        "sustain": {
+          "type": "number",
+          "description": "Sustain level."
+        },
+        "release": {
+          "type": "number",
+          "description": "Release in seconds."
+        },
+        "detune": {
+          "type": "number",
+          "description": "Detune in cents."
+        },
+        "cutoff": {
+          "type": "number",
+          "description": "Cutoff in Hz, zero for open."
+        },
+        "drive": {
+          "type": "number",
+          "description": "Overdrive amount."
+        },
+        "chorus": {
+          "type": "number",
+          "description": "Chorus amount."
+        }
+      },
+      "required": [
+        "wave",
+        "level"
+      ]
+    },
+    "instruments": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "drumKit": {
+          "description": "Drum sound set.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "Chip",
+                "Electronic"
+              ]
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        },
+        "bass": {
+          "$ref": "#/$defs/patch",
+          "description": "Bass synth patch."
+        },
+        "harmony": {
+          "$ref": "#/$defs/patch",
+          "description": "Harmony synth patch."
+        },
+        "melody": {
+          "$ref": "#/$defs/patch",
+          "description": "Melody synth patch."
+        },
+        "pad": {
+          "$ref": "#/$defs/patch",
+          "description": "Pad synth patch."
+        },
+        "counterMelody": {
+          "$ref": "#/$defs/patch",
+          "description": "Counter-melody synth patch."
+        },
+        "sampled": {
+          "type": "boolean",
+          "description": "Whether to use a SoundFont."
+        },
+        "bassProgram": {
+          "type": "integer",
+          "description": "Bass SoundFont program.",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "harmonyProgram": {
+          "type": "integer",
+          "description": "Harmony SoundFont program.",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "melodyProgram": {
+          "type": "integer",
+          "description": "Melody SoundFont program.",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "padProgram": {
+          "type": "integer",
+          "description": "Pad SoundFont program.",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "counterProgram": {
+          "type": "integer",
+          "description": "Counter-melody SoundFont program.",
+          "minimum": 0,
+          "maximum": 127
+        }
+      },
+      "required": [
+        "drumKit",
+        "bass",
+        "harmony",
+        "melody",
+        "pad",
+        "counterMelody",
+        "sampled",
+        "bassProgram",
+        "harmonyProgram",
+        "melodyProgram",
+        "padProgram",
+        "counterProgram"
+      ]
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "arrangerVersion": {
+          "type": "integer",
+          "description": "Version of the arranger.",
+          "minimum": 1
+        },
+        "fingerprint": {
+          "type": "string",
+          "description": "SHA-256 of compact song, mood and remix JSON.",
+          "pattern": "^[0-9A-F]{64}$"
+        },
+        "tempoScale": {
+          "type": "number",
+          "description": "Tempo multiplier.",
+          "exclusiveMinimum": 0
+        },
+        "cutoff": {
+          "type": "number",
+          "description": "Arrangement cutoff in Hz.",
+          "exclusiveMinimum": 0
+        },
+        "song": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/song",
+              "description": "Arranged notes, or null when unchanged."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Arranged notes, or null when unchanged."
+        }
+      },
+      "required": [
+        "arrangerVersion",
+        "fingerprint",
+        "tempoScale",
+        "cutoff",
+        "song"
+      ]
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Unique state name.",
+          "minLength": 1
+        },
+        "intensity": {
+          "type": "number",
+          "description": "State intensity.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "cutoff": {
+          "type": "number",
+          "description": "Low-pass cutoff in Hz.",
+          "exclusiveMinimum": 0,
+          "maximum": 16000
+        },
+        "muted": {
+          "type": "array",
+          "description": "Roles silent in this state.",
+          "items": {
+            "description": "Muted role.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Drums",
+                  "Bass",
+                  "Harmony",
+                  "Melody",
+                  "Percussion",
+                  "Pad",
+                  "CounterMelody"
+                ]
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6
+              }
+            ]
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "name",
+        "intensity",
+        "cutoff",
+        "muted"
+      ]
+    },
+    "layers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "drums": {
+          "type": "number",
+          "description": "Drums entry intensity.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "bass": {
+          "type": "number",
+          "description": "Bass entry intensity.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "harmony": {
+          "type": "number",
+          "description": "Harmony entry intensity.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "melody": {
+          "type": "number",
+          "description": "Melody entry intensity.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "percussion": {
+          "type": "number",
+          "description": "Percussion entry intensity.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "pad": {
+          "type": "number",
+          "description": "Pad entry intensity.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "counterMelody": {
+          "type": "number",
+          "description": "Counter-melody entry intensity.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "hysteresis": {
+          "type": "number",
+          "description": "How far below the entry intensity a role leaves.",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": []
+    },
+    "stingerNote": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "description": "Pitched role.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "Bass",
+                "Harmony",
+                "Melody"
+              ]
+            },
+            {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ]
+            }
+          ]
+        },
+        "step": {
+          "type": "integer",
+          "description": "Start in sixteenth-note steps.",
+          "minimum": 0
+        },
+        "length": {
+          "type": "integer",
+          "description": "Duration in steps, shortened by a quarter step.",
+          "minimum": 1
+        },
+        "root": {
+          "type": "integer",
+          "description": "MIDI root before tonic and degree.",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "degree": {
+          "type": "integer",
+          "description": "Relative scale degree.",
+          "minimum": -127,
+          "maximum": 127
+        },
+        "velocity": {
+          "type": "integer",
+          "description": "MIDI velocity.",
+          "minimum": 1,
+          "maximum": 127
+        },
+        "followsChord": {
+          "type": "boolean",
+          "description": "Whether to add the sounding chord degree."
+        }
+      },
+      "required": [
+        "role",
+        "step",
+        "length",
+        "root",
+        "degree",
+        "velocity",
+        "followsChord"
+      ]
+    },
+    "stingerDrum": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "type": "integer",
+          "description": "Start in steps.",
+          "minimum": 0
+        },
+        "pitch": {
+          "type": "integer",
+          "description": "MIDI drum pitch.",
+          "minimum": 0,
+          "maximum": 127
+        }
+      },
+      "required": [
+        "step",
+        "pitch"
+      ]
+    },
+    "stingerVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bars": {
+          "type": "integer",
+          "description": "Cue duration in bars.",
+          "minimum": 1,
+          "maximum": 1118481
+        },
+        "notes": {
+          "type": "array",
+          "description": "Pitched cue events.",
+          "items": {
+            "$ref": "#/$defs/stingerNote",
+            "description": "Pitched event."
+          }
+        },
+        "drums": {
+          "type": "array",
+          "description": "Fixed drum events.",
+          "items": {
+            "$ref": "#/$defs/stingerDrum",
+            "description": "Drum event."
+          }
+        }
+      },
+      "required": [
+        "bars",
+        "notes",
+        "drums"
+      ]
+    },
+    "stinger": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bars": {
+          "type": "integer",
+          "description": "Cue duration in bars.",
+          "minimum": 1,
+          "maximum": 1118481
+        },
+        "notes": {
+          "type": "array",
+          "description": "Pitched cue events.",
+          "items": {
+            "$ref": "#/$defs/stingerNote",
+            "description": "Pitched event."
+          }
+        },
+        "drums": {
+          "type": "array",
+          "description": "Fixed drum events.",
+          "items": {
+            "$ref": "#/$defs/stingerDrum",
+            "description": "Drum event."
+          }
+        },
+        "alternates": {
+          "type": "array",
+          "description": "The second and third version of the cue, saved with it. Either empty, for a cue with one version, or exactly two.",
+          "items": {
+            "$ref": "#/$defs/stingerVersion",
+            "description": "One more version of the cue."
+          },
+          "minItems": 0,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "bars",
+        "notes",
+        "drums",
+        "alternates"
+      ]
+    },
+    "stingerDefinitions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "AreaEntered": {
+          "$ref": "#/$defs/stinger",
+          "description": "AreaEntered cue."
+        },
+        "BossAppears": {
+          "$ref": "#/$defs/stinger",
+          "description": "BossAppears cue."
+        },
+        "Checkpoint": {
+          "$ref": "#/$defs/stinger",
+          "description": "Checkpoint cue."
+        },
+        "Danger": {
+          "$ref": "#/$defs/stinger",
+          "description": "Danger cue."
+        },
+        "Discovery": {
+          "$ref": "#/$defs/stinger",
+          "description": "Discovery cue."
+        },
+        "Failure": {
+          "$ref": "#/$defs/stinger",
+          "description": "Failure cue."
+        },
+        "GameOver": {
+          "$ref": "#/$defs/stinger",
+          "description": "GameOver cue."
+        },
+        "ItemGet": {
+          "$ref": "#/$defs/stinger",
+          "description": "ItemGet cue."
+        },
+        "LevelUp": {
+          "$ref": "#/$defs/stinger",
+          "description": "LevelUp cue."
+        },
+        "LowTime": {
+          "$ref": "#/$defs/stinger",
+          "description": "LowTime cue."
+        },
+        "PlayerDeath": {
+          "$ref": "#/$defs/stinger",
+          "description": "PlayerDeath cue."
+        },
+        "PuzzleSolved": {
+          "$ref": "#/$defs/stinger",
+          "description": "PuzzleSolved cue."
+        },
+        "QuestComplete": {
+          "$ref": "#/$defs/stinger",
+          "description": "QuestComplete cue."
+        },
+        "Reinforcements": {
+          "$ref": "#/$defs/stinger",
+          "description": "Reinforcements cue."
+        },
+        "Victory": {
+          "$ref": "#/$defs/stinger",
+          "description": "Victory cue."
+        }
+      },
+      "required": [
+        "AreaEntered",
+        "BossAppears",
+        "Checkpoint",
+        "Danger",
+        "Discovery",
+        "Failure",
+        "GameOver",
+        "ItemGet",
+        "LevelUp",
+        "LowTime",
+        "PlayerDeath",
+        "PuzzleSolved",
+        "QuestComplete",
+        "Reinforcements",
+        "Victory"
+      ]
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "song": {
+          "$ref": "#/$defs/song",
+          "description": "Original stored composition."
+        },
+        "tempo": {
+          "type": "integer",
+          "description": "Chosen base tempo in BPM.",
+          "minimum": 1
+        },
+        "octave": {
+          "type": "integer",
+          "description": "Octave shift.",
+          "minimum": -2,
+          "maximum": 2
+        },
+        "style": {
+          "type": "string",
+          "description": "Style label."
+        },
+        "mix": {
+          "$ref": "#/$defs/mix",
+          "description": "Saved full mixer."
+        },
+        "soundFont": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "External SoundFont path."
+        },
+        "mood": {
+          "$ref": "#/$defs/mood",
+          "description": "Mood settings."
+        },
+        "remix": {
+          "description": "Remix flags, as comma-separated names or a bit mask.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(None|Simple|Complex|Slower|Sadder|Faster|Happier|HalfTime|Swing|Muffled)(, (Simple|Complex|Slower|Sadder|Faster|Happier|HalfTime|Swing|Muffled))*$"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 511
+            }
+          ]
+        },
+        "locks": {
+          "$ref": "#/$defs/locks",
+          "description": "Variation locks."
+        },
+        "name": {
+          "type": "string",
+          "description": "Project name."
+        },
+        "description": {
+          "type": "string",
+          "description": "Project description."
+        },
+        "author": {
+          "type": "string",
+          "description": "Creator."
+        },
+        "version": {
+          "type": "string",
+          "description": "User project version."
+        },
+        "notes": {
+          "type": "string",
+          "description": "User notes."
+        },
+        "notices": {
+          "type": "string",
+          "description": "Licensing notices."
+        },
+        "website": {
+          "type": "string",
+          "description": "Project website."
+        },
+        "instruments": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/instruments",
+              "description": "Persisted instrument settings."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Persisted instrument settings."
+        },
+        "snapshot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/snapshot",
+              "description": "Optional matching arrangement result."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional matching arrangement result."
+        },
+        "states": {
+          "description": "Named states, including exploration, combat and low health.",
+          "anyOf": [
+            {
+              "type": "array",
+              "description": "Named state definitions.",
+              "items": {
+                "$ref": "#/$defs/state",
+                "description": "One state."
+              },
+              "minItems": 3
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "layers": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/layers",
+              "description": "Layer settings."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Layer settings."
+        },
+        "stingerDefinitions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/stingerDefinitions",
+              "description": "The saved definitions of the named cues."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The saved definitions of the named cues."
+        }
+      },
+      "required": [
+        "song",
+        "tempo",
+        "octave",
+        "style",
+        "mix"
+      ]
+    }
+  }
+}

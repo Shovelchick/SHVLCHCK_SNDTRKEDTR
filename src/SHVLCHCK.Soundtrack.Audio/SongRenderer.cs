@@ -2,9 +2,7 @@
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
-using NAudio.Dsp;
-using NAudio.Effects;
-using NAudio.Wave;
+using SHVLCHCK.Soundtrack.Audio.Dsp;
 using SHVLCHCK.Soundtrack.Core;
 
 namespace SHVLCHCK.Soundtrack.Audio;
@@ -26,16 +24,17 @@ public sealed class SongRenderer
     private const double Slack = 1e-6;
 
     private readonly IBand _band;
-    private readonly ReverbEffect _reverb = new() { Mix = 1 };
-    private readonly DelayEffect _echo = new() { Mix = 1 };
+    private readonly InstrumentSettings? _instruments;
+    private readonly ReverbEffect _reverb = new(SampleRate);
+    private readonly EchoEffect _echo = new(SampleRate);
     private readonly float[] _gains, _targets;
     private readonly int[][] _sounding;
     private readonly float[] _reverbSend = new float[ChunkFrames * 2];
     private readonly float[] _echoSend = new float[ChunkFrames * 2];
     private readonly ToneFilter _master = new();
     private Mix _mix;
-    private readonly BiQuadFilter _leftFilter = BiQuadFilter.LowPassFilter(SampleRate, OpenCutoff, 0.707f);
-    private readonly BiQuadFilter _rightFilter = BiQuadFilter.LowPassFilter(SampleRate, OpenCutoff, 0.707f);
+    private readonly LowPassFilter _leftFilter = new(SampleRate, OpenCutoff, 0.707f);
+    private readonly LowPassFilter _rightFilter = new(SampleRate, OpenCutoff, 0.707f);
 
     private CompiledSong _song;
     private CompiledSong.Part _part;
@@ -54,11 +53,9 @@ public sealed class SongRenderer
         ArgumentNullException.ThrowIfNull(song);
         sound ??= Sound.Default;
         _mix = sound.Mix;
+        _instruments = sound.Instruments;
         _band = sound.Sampled ? new SoundFontBand(sound.Bank!, _mix) : new SynthBand(sound.Style, _mix);
-        _band.SetPrograms(song.Genre);
-        var format = WaveFormat.CreateIeeeFloatWaveFormat(SampleRate, 2);
-        _reverb.Configure(format);
-        _echo.Configure(format);
+        _band.SetPrograms(song.Genre, _instruments);
         SetMix(_mix, immediate: true);
         _limit = sound.Cutoff;
         SetCutoff(OpenCutoff, immediate: true);
@@ -80,6 +77,11 @@ public sealed class SongRenderer
 
     /// <summary>The section being played.</summary>
     public SectionKind Kind { get; private set; }
+
+    /// <summary>
+    /// Where the loop of A, B, A and C has got to, from 0 (the first A) to 3 (C). It tells the two A sections apart.
+    /// </summary>
+    public int LoopStep { get; private set; }
 
     /// <summary>True once the last section has played out. Release tails may still be sounding.</summary>
     public bool Finished { get; private set; }
@@ -144,7 +146,7 @@ public sealed class SongRenderer
     {
         _song = song;
         Bpm = song.Bpm;
-        _band.SetPrograms(song.Genre);
+        _band.SetPrograms(song.Genre, _instruments);
         Finished = false;
         Enter(SectionKind.Intro);
         _nextBeat = 0;
@@ -157,7 +159,7 @@ public sealed class SongRenderer
     public void Replace(CompiledSong song)
     {
         _band.AllSoundOff();
-        _band.SetPrograms(song.Genre);
+        _band.SetPrograms(song.Genre, _instruments);
         _song = song;
         _part = song[Kind];
         _next = 0;
@@ -175,6 +177,7 @@ public sealed class SongRenderer
     {
         _band.AllSoundOff();
         Kind = kind;
+        LoopStep = CompiledSong.StepOf(kind);
         _part = _song[kind];
         _tick = 0;
         _next = 0;
@@ -227,8 +230,9 @@ public sealed class SongRenderer
             {
                 while (_next < events.Length) Dispatch(events[_next++]);
                 var over = Math.Max(0, _tick - length);
-                if (_song.After(Kind) is not { } following) { Finished = true; return; }
+                if (_song.After(Kind, LoopStep, out var nextStep) is not { } following) { Finished = true; return; }
                 Kind = following;
+                LoopStep = nextStep;
                 _part = _song[following];
                 _tick = over;
                 _next = _nextBeat = 0;
@@ -301,8 +305,8 @@ public sealed class SongRenderer
     private void ApplyCutoff(float hertz)
     {
         _cutoff = hertz;
-        _leftFilter.SetLowPassFilter(SampleRate, hertz, 0.707f);
-        _rightFilter.SetLowPassFilter(SampleRate, hertz, 0.707f);
+        _leftFilter.Set(SampleRate, hertz, 0.707f);
+        _rightFilter.Set(SampleRate, hertz, 0.707f);
     }
 
     // Leaves quiet signal untouched and rounds off peaks instead of clipping them.

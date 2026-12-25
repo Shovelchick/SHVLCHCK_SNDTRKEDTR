@@ -1,5 +1,7 @@
 # Phase 0 results
 
+> Version 0.9.2.0 removed NAudio and with it `spikes/AudioSpike` (which used NAudio's WASAPI loopback capture) and the tests that recorded NAudio's sequencer. The results below stand as measured.
+
 Measured 2026-12-16 on one Windows 11 machine with .NET SDK 11.0.101, MonoGame 3.8.6.1 and NAudio 3.3.0.
 
 | Question | Answer |

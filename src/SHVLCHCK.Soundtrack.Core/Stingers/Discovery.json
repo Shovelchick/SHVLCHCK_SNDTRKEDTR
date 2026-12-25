@@ -1,0 +1,123 @@
+{
+  "bars": 1,
+  "notes": [
+    {
+      "role": "Bass",
+      "step": 8,
+      "length": 8,
+      "root": 36,
+      "degree": 0,
+      "velocity": 100,
+      "followsChord": false
+    },
+    {
+      "role": "Harmony",
+      "step": 0,
+      "length": 8,
+      "root": 60,
+      "degree": 4,
+      "velocity": 60,
+      "followsChord": true
+    },
+    {
+      "role": "Harmony",
+      "step": 8,
+      "length": 8,
+      "root": 60,
+      "degree": 0,
+      "velocity": 80,
+      "followsChord": false
+    },
+    {
+      "role": "Harmony",
+      "step": 8,
+      "length": 8,
+      "root": 60,
+      "degree": 2,
+      "velocity": 80,
+      "followsChord": false
+    },
+    {
+      "role": "Harmony",
+      "step": 8,
+      "length": 8,
+      "root": 60,
+      "degree": 4,
+      "velocity": 80,
+      "followsChord": false
+    },
+    {
+      "role": "Melody",
+      "step": 0,
+      "length": 1,
+      "root": 84,
+      "degree": 0,
+      "velocity": 90,
+      "followsChord": true
+    },
+    {
+      "role": "Melody",
+      "step": 1,
+      "length": 1,
+      "root": 84,
+      "degree": 2,
+      "velocity": 84,
+      "followsChord": true
+    },
+    {
+      "role": "Melody",
+      "step": 2,
+      "length": 1,
+      "root": 84,
+      "degree": 4,
+      "velocity": 78,
+      "followsChord": true
+    },
+    {
+      "role": "Melody",
+      "step": 3,
+      "length": 1,
+      "root": 84,
+      "degree": 6,
+      "velocity": 72,
+      "followsChord": true
+    },
+    {
+      "role": "Melody",
+      "step": 4,
+      "length": 1,
+      "root": 84,
+      "degree": 4,
+      "velocity": 66,
+      "followsChord": true
+    },
+    {
+      "role": "Melody",
+      "step": 5,
+      "length": 1,
+      "root": 84,
+      "degree": 7,
+      "velocity": 60,
+      "followsChord": true
+    },
+    {
+      "role": "Melody",
+      "step": 8,
+      "length": 8,
+      "root": 72,
+      "degree": 7,
+      "velocity": 100,
+      "followsChord": false
+    }
+  ],
+  "drums": [
+    {
+      "step": 8,
+      "pitch": 36
+    },
+    {
+      "step": 8,
+      "pitch": 46
+    }
+  ]
+}

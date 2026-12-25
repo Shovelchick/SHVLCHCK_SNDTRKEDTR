@@ -10,12 +10,16 @@
     <ProjectReference Include="../SHVLCHCK.Soundtrack.MonoGame/SHVLCHCK.Soundtrack.MonoGame.csproj" />
     <ProjectReference Include="../SHVLCHCK.Soundtrack.Export/SHVLCHCK.Soundtrack.Export.csproj" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" />
-    <PackageReference Include="Hexa.NET.ImGui" />
     <EmbeddedResource Include="Icon.bmp" LogicalName="Icon.bmp" />
     <!-- The fonts and their license are inside the program. -->
     <EmbeddedResource Include="Assets/Roboto-Regular.ttf" LogicalName="Roboto-Regular.ttf" />
     <EmbeddedResource Include="Assets/Roboto-Bold.ttf" LogicalName="Roboto-Bold.ttf" />
     <EmbeddedResource Include="Assets/Roboto-LICENSE.txt" LogicalName="Roboto-LICENSE.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The license texts of the libraries that ship with the editor go beside the program, in a licenses folder. -->
+    <None Include="../../licenses/*.txt" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../THIRD-PARTY-NOTICES.md" Link="licenses/THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SHVLCHCK.Soundtrack.Editor.Tests" />

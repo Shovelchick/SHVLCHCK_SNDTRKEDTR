@@ -38,12 +38,45 @@ public class SongRendererTests
         long frame = 0;
         renderer.BeatStarted = (bar, beat) => { if (bar == 0 && beat == 0) starts.Add((renderer.Kind, frame)); };
         var one = new float[2];
-        for (; frame < 96_000 * 26 + 1; frame++) renderer.Render(one);
+        for (; frame < 96_000 * 34 + 1; frame++) renderer.Render(one);
 
         Assert.Equal(
             [(SectionKind.Intro, 0), (SectionKind.A, 192_000), (SectionKind.B, 960_000),
-             (SectionKind.A, 1_728_000), (SectionKind.B, 2_496_000)],
+             (SectionKind.A, 1_728_000), (SectionKind.C, 2_496_000), (SectionKind.A, 3_264_000)],
             starts);
+    }
+
+    [Fact]
+    public void TheBreakPlaysOnlyWhenAskedForAndThenReturnsToA()
+    {
+        var renderer = Renderer();
+        renderer.Bpm = 120;
+        var starts = new List<SectionKind>();
+        renderer.BeatStarted = (bar, beat) =>
+        {
+            if (bar == 0 && beat == 0) starts.Add(renderer.Kind);
+        };
+        renderer.Jump(SectionKind.Break);
+        starts.Add(renderer.Kind); // a jump from outside the beat callback is not announced
+        Render(renderer, 4 * 2 + 8 * 2 + 1);
+        Assert.Equal([SectionKind.Break, SectionKind.A, SectionKind.B], starts.Take(3));
+        Assert.Equal(1, renderer.LoopStep);
+    }
+
+    [Fact]
+    public void JumpingToCPlaysAThenBAfterIt()
+    {
+        var renderer = Renderer();
+        renderer.Bpm = 120;
+        var starts = new List<SectionKind>();
+        renderer.BeatStarted = (bar, beat) =>
+        {
+            if (bar == 0 && beat == 0) starts.Add(renderer.Kind);
+        };
+        renderer.Jump(SectionKind.C);
+        starts.Add(renderer.Kind);
+        Render(renderer, 8 * 2 + 8 * 2 + 1);
+        Assert.Equal([SectionKind.C, SectionKind.A, SectionKind.B], starts.Take(3));
     }
 
     [Fact]
@@ -67,7 +100,7 @@ public class SongRendererTests
             renderer.Octave = random.Next(-2, 3);
             renderer.Bpm = random.Next(60, 200);
             renderer.Render(block);
-            Assert.InRange(renderer.HeldVoices, 0, 3); // bass, harmony and melody play one note each
+            Assert.InRange(renderer.HeldVoices, 0, 9); // one note each from bass, harmony, melody and counter-melody, and up to four in the pad
         }
     }
 }

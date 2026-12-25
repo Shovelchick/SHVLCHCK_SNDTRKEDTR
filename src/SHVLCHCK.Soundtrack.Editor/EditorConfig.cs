@@ -21,7 +21,7 @@ internal sealed class EditorConfig
     /// <summary>The names of the folders made beside the program. The config folder itself cannot be renamed.</summary>
     public sealed class FolderNames
     {
-        public string Projects { get; init; } = "projects";
+        public string Projects { get; init; } = "Project";
 
         public string Soundtracks { get; init; } = "soundtracks";
 
@@ -88,6 +88,8 @@ internal sealed class EditorConfig
         ["harmony"] = "#5999FF",
         ["melody"] = "#59D973",
         ["percussion"] = "#FF9933",
+        ["pad"] = "#B07CFF",
+        ["countermelody"] = "#F266B3",
     };
 
     private static readonly JsonSerializerOptions Options = new()
@@ -101,7 +103,7 @@ internal sealed class EditorConfig
 
     /// <summary>The color of a part.</summary>
     public Vector4 Color(Role role) =>
-        PartColors.TryGetValue(role.ToString().ToLowerInvariant(), out var text) && TryColor(text, out var color)
+        PartColors is not null && PartColors.TryGetValue(role.ToString().ToLowerInvariant(), out var text) && TryColor(text, out var color)
             ? color
             : new Vector4(1, 1, 1, 1);
 
@@ -163,7 +165,7 @@ internal sealed class EditorConfig
         var standard = new EditorConfig();
         var colors = new Dictionary<string, string>();
         foreach (var (key, value) in standard.PartColors)
-            colors[key] = PartColors.TryGetValue(key, out var chosen) && TryColor(chosen, out _) ? chosen : value;
+            colors[key] = PartColors is not null && PartColors.TryGetValue(key, out var chosen) && TryColor(chosen, out _) ? chosen : value;
         return new EditorConfig
         {
             Folders = new FolderNames

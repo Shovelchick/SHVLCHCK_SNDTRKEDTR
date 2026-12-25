@@ -21,12 +21,42 @@ public sealed class EditorConfigTests : IDisposable
         return EditorConfig.Load(At("editor.json"), out problem);
     }
 
+
+    [Fact]
+    public void AFolderThatCannotBeWrittenToIsReportedAndOneThatCanIsNot()
+    {
+        Assert.Null(EditorGame.WriteProblem(_folder));
+        var problem = EditorGame.WriteProblem(Path.Combine(_folder, "missing", "deeper"));
+        Assert.NotNull(problem);
+        Assert.Contains("cannot be written to", problem);
+        Assert.Empty(Directory.GetFiles(_folder));
+    }
+
+    [Fact]
+    public void ANullColourListIsReplacedByTheBuiltInColours()
+    {
+        var config = Read("""{ "partColors": null }""", out var problem);
+        Assert.Null(problem);
+        Assert.Equal(new EditorConfig().PartColors, config.PartColors);
+        Assert.Equal(new EditorConfig().Color(Role.Bass), config.Color(Role.Bass));
+    }
+
+    [Theory]
+    [InlineData(true, false, false, true)]
+    [InlineData(false, true, true, true)]
+    [InlineData(false, false, false, false)]
+    [InlineData(true, false, true, false)]   // AltGr on Windows is Control plus the right Alt: not the shortcut key there
+    public void AltGrIsNotTheShortcutKeyOnWindows(bool left, bool right, bool rightAlt, bool expected)
+    {
+        if (!OperatingSystem.IsWindows() && left && rightAlt) expected = true;
+        Assert.Equal(expected, EditorGame.ControlHeld(left, right, rightAlt));
+    }
     [Fact]
     public void WithoutAFileTheBuiltInValuesApplyAndTheFileCanBeWritten()
     {
         var config = EditorConfig.Load(At("editor.json"), out var problem);
         Assert.Null(problem);
-        Assert.Equal(("projects", "soundtracks", "sndtrk", "midi", "autosave"),
+        Assert.Equal(("Project", "soundtracks", "sndtrk", "midi", "autosave"),
             (config.Folders.Projects, config.Folders.Soundtracks, config.Folders.Packs, config.Folders.Midi,
                 config.Folders.Autosave));
         Assert.Equal((1100, 820, 1080), (config.Window.Width, config.Window.Height, config.Window.ContentWidth));
@@ -85,7 +115,7 @@ public sealed class EditorConfigTests : IDisposable
             }
             """, out var problem);
         Assert.Null(problem);
-        Assert.Equal(("projects", "soundtracks", "sndtrk", "midi", "autosave"),
+        Assert.Equal(("Project", "soundtracks", "sndtrk", "midi", "autosave"),
             (config.Folders.Projects, config.Folders.Soundtracks, config.Folders.Packs, config.Folders.Midi,
                 config.Folders.Autosave));
         Assert.Equal((400, 6000, 600), (config.Window.Width, config.Window.Height, config.Window.ContentWidth));
@@ -102,7 +132,7 @@ public sealed class EditorConfigTests : IDisposable
         var config = Read("{ not json", out var problem);
         Assert.NotNull(problem);
         Assert.Contains("editor.json", problem);
-        Assert.Equal("projects", config.Folders.Projects);
+        Assert.Equal("Project", config.Folders.Projects);
         Assert.Equal("{ not json", File.ReadAllText(At("editor.json")));
         EditorConfig.EnsureFile(At("editor.json"));
         Assert.Equal("{ not json", File.ReadAllText(At("editor.json")));

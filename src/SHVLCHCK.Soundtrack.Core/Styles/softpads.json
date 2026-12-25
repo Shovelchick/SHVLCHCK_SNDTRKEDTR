@@ -1,0 +1,13 @@
+{
+  "name": "Soft pads", "drumKit": "Electronic",
+  "bass": { "wave": "Triangle", "level": 0.28, "attack": 0.08, "decay": 0.3, "sustain": 0.7, "release": 0.4, "cutoff": 500 },
+  "harmony": { "wave": "Triangle", "level": 0.1, "detune": 10, "attack": 0.6, "decay": 0.4, "sustain": 0.8, "release": 1.2, "cutoff": 2200, "chorus": 0.6 },
+  "melody": { "wave": "Triangle", "level": 0.13, "detune": 6, "attack": 0.12, "release": 0.6, "cutoff": 3500, "chorus": 0.3 },
+  "pad": { "wave": "Triangle", "level": 0.1, "detune": 12, "attack": 0.9, "decay": 0.5, "sustain": 0.85, "release": 1.6, "cutoff": 1800, "chorus": 0.7 },
+  "counterMelody": { "wave": "Triangle", "level": 0.08, "detune": 6, "attack": 0.15, "release": 0.7, "cutoff": 3000, "chorus": 0.4 },
+  "mix": {
+    "drums": { "reverb": 0.4 }, "bass": { "reverb": 0.1 }, "harmony": { "pan": -0.3, "reverb": 0.6 },
+    "melody": { "pan": 0.15, "reverb": 0.5, "echo": 0.4 }, "percussion": { "pan": 0.35, "reverb": 0.4 }, "pad": { "pan": 0.1, "reverb": 0.7 }, "counterMelody": { "pan": -0.3, "reverb": 0.55, "echo": 0.3 },
+    "roomSize": 0.85, "echoBeats": 1.0, "echoFeedback": 0.4
+  }
+}

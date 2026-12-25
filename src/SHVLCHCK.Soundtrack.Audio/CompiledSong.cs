@@ -2,7 +2,7 @@
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
-using NAudio.Midi;
+using SHVLCHCK.Soundtrack.Audio.Midi;
 using SHVLCHCK.Soundtrack.Core;
 
 namespace SHVLCHCK.Soundtrack.Audio;
@@ -63,12 +63,34 @@ public sealed class CompiledSong
         ?? throw new InvalidOperationException($"This song has no {kind} section.");
 
     /// <summary>What follows a section when nothing else is asked for. Null means the music ends.</summary>
-    internal SectionKind? After(SectionKind kind) => kind switch
+    internal SectionKind? After(SectionKind kind) => After(kind, StepOf(kind), out _);
+
+    /// <summary>
+    /// What follows a section, given the step of the loop (A, B, A, C) it is on. The intro and the break lead to A,
+    /// and the outro ends the music.
+    /// </summary>
+    internal SectionKind? After(SectionKind kind, int step, out int next)
     {
-        _ when OneShot => null,
-        SectionKind.Intro or SectionKind.B => SectionKind.A,
-        SectionKind.A => SectionKind.B,
-        _ => null,
+        next = 0;
+        if (OneShot) return null;
+        switch (kind)
+        {
+            case SectionKind.Intro or SectionKind.Break:
+                return SectionKind.A;
+            case SectionKind.A or SectionKind.B or SectionKind.C:
+                next = (step + 1) % Song.Loop.Count;
+                return Song.Loop[next];
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>The step of the loop a section starts at when it is jumped to. The second A is reached only by playing on.</summary>
+    internal static int StepOf(SectionKind kind) => kind switch
+    {
+        SectionKind.B => 1,
+        SectionKind.C => 3,
+        _ => 0,
     };
 
     private static Part Compile(Section section)

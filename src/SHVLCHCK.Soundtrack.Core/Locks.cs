@@ -8,7 +8,7 @@ namespace SHVLCHCK.Soundtrack.Core;
 /// What a new variation must leave alone: whole parts, and single bars of the sections.
 /// </summary>
 /// <param name="Parts">One bit per <see cref="Role"/>.</param>
-/// <param name="Bars">Sixteen bits per <see cref="SectionKind"/>.</param>
+/// <param name="Bars">Ten bits per <see cref="SectionKind"/>.</param>
 public readonly record struct Locks(int Parts = 0, ulong Bars = 0)
 {
     /// <summary>Whether a whole part is locked.</summary>
@@ -20,19 +20,21 @@ public readonly record struct Locks(int Parts = 0, ulong Bars = 0)
     /// <param name="section">The section.</param>
     /// <param name="bar">The bar, from 0.</param>
     /// <returns>True if it is locked.</returns>
-    public bool Bar(SectionKind section, int bar) => bar < 16 && (Bars & Bit(section, bar)) != 0;
+    public bool Bar(SectionKind section, int bar) => bar is >= 0 and < BarsPerSection && (Bars & Bit(section, bar)) != 0;
 
     /// <summary>Locks a part, or unlocks it if it was locked.</summary>
     /// <param name="role">The part.</param>
     /// <returns>The changed locks.</returns>
     public Locks Toggle(Role role) => this with { Parts = Parts ^ (1 << (int)role) };
 
-    /// <summary>Locks a bar, or unlocks it if it was locked. Only the first sixteen bars of a section can be locked.</summary>
+    /// <summary>Locks a bar, or unlocks it if it was locked. Only the first ten bars of a section can be locked.</summary>
     /// <param name="section">The section.</param>
     /// <param name="bar">The bar, from 0.</param>
     /// <returns>The changed locks.</returns>
     public Locks Toggle(SectionKind section, int bar) =>
-        bar < 16 ? this with { Bars = Bars ^ Bit(section, bar) } : this;
+        bar is >= 0 and < BarsPerSection ? this with { Bars = Bars ^ Bit(section, bar) } : this;
 
-    private static ulong Bit(SectionKind section, int bar) => 1UL << ((int)section * 16 + bar);
+    private const int BarsPerSection = 10;
+
+    private static ulong Bit(SectionKind section, int bar) => 1UL << ((int)section * BarsPerSection + bar);
 }

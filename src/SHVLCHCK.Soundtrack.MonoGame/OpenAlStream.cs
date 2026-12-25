@@ -34,15 +34,46 @@ internal sealed unsafe partial class OpenAlStream : IDisposable
         // MonoGame reserves every source on its own context, so open a second one for this thread only.
         _device = alcOpenDevice(null);
         if (_device == 0) throw new InvalidOperationException("No audio device could be opened.");
-        _context = alcCreateContext(_device, null);
-        SetThreadContext(_context);
-        uint source;
-        alGenSources(1, &source);
-        _source = source;
         _buffers = new uint[depth];
-        fixed (uint* b = _buffers) alGenBuffers(depth, b);
-        foreach (var b in _buffers) _free.Enqueue(b);
-        Check();
+        try
+        {
+            _context = alcCreateContext(_device, null);
+            if (_context == 0) throw new InvalidOperationException("No audio context could be made.");
+            SetThreadContext(_context);
+            uint source;
+            alGenSources(1, &source);
+            _source = source;
+            fixed (uint* b = _buffers) alGenBuffers(depth, b);
+            foreach (var b in _buffers) _free.Enqueue(b);
+            Check();
+        }
+        catch
+        {
+            // Nothing else will close what was opened, so close it here.
+            Release();
+            throw;
+        }
+    }
+
+    /// <summary>False once the device has been unplugged or taken away, as far as the driver can say.</summary>
+    public bool Connected
+    {
+        get
+        {
+            // ALC_CONNECTED, from ALC_EXT_disconnect. Where it is missing the value stays at 1.
+            var connected = 1;
+            alcGetIntegerv(_device, 0x313, 1, &connected);
+            alcGetError(_device);
+            return connected != 0;
+        }
+    }
+
+    // Closes the context and device. Used by Dispose and when the constructor fails part way.
+    private void Release()
+    {
+        try { SetThreadContext(0); } catch (NotSupportedException) { }
+        if (_context != 0) alcDestroyContext(_context);
+        alcCloseDevice(_device);
     }
 
     public bool HasRoom
@@ -83,9 +114,7 @@ internal sealed unsafe partial class OpenAlStream : IDisposable
         var source = _source;
         alDeleteSources(1, &source);
         fixed (uint* b = _buffers) alDeleteBuffers(_buffers.Length, b);
-        SetThreadContext(0);
-        alcDestroyContext(_context);
-        alcCloseDevice(_device);
+        Release();
     }
 
     private static void SetThreadContext(nint context)
@@ -111,6 +140,8 @@ internal sealed unsafe partial class OpenAlStream : IDisposable
     [LibraryImport("openal")] private static partial void alSourcePlay(uint source);
     [LibraryImport("openal")] private static partial void alSourceStop(uint source);
     [LibraryImport("openal")] private static partial int alGetError();
+    [LibraryImport("openal")] private static partial int alcGetError(nint device);
+    [LibraryImport("openal")] private static partial void alcGetIntegerv(nint device, int param, int size, int* values);
     [LibraryImport("openal")] private static partial nint alcOpenDevice(byte* name);
     [LibraryImport("openal")] private static partial byte alcCloseDevice(nint device);
     [LibraryImport("openal")] private static partial nint alcCreateContext(nint device, int* attributes);

@@ -2,13 +2,13 @@
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
-using NAudio.Midi;
+using SHVLCHCK.Soundtrack.Audio.Midi;
 using SHVLCHCK.Soundtrack.Core;
 
 namespace SHVLCHCK.Soundtrack.Export;
 
 /// <summary>
-/// Writes a song as a standard MIDI file, and reads MIDI files as songs. The four sections are marked
+/// Writes a song as a standard MIDI file, and reads MIDI files as songs. The six sections are marked
 /// with marker events and the roles are named tracks, so a file written here reads back as it was.
 /// </summary>
 public static class MidiFiles
@@ -19,9 +19,10 @@ public static class MidiFiles
     /// <param name="path">Where to write.</param>
     /// <param name="song">The song.</param>
     /// <param name="bpm">The tempo, or null for the song's own.</param>
+    /// <param name="instruments">Saved SoundFont programs, or null for the genre defaults.</param>
     /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="song"/> is null.</exception>
-    public static void Write(string path, Song song, double? bpm = null)
+    public static void Write(string path, Song song, double? bpm = null, InstrumentSettings? instruments = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(song);
@@ -40,15 +41,17 @@ public static class MidiFiles
             if (!drums)
                 track.Add(new PatchChangeEvent(0, channel, role switch
                 {
-                    Role.Bass => genre.BassProgram,
-                    Role.Harmony => genre.HarmonyProgram,
-                    _ => genre.MelodyProgram,
+                    Role.Bass => instruments?.BassProgram ?? genre.BassProgram,
+                    Role.Harmony => instruments?.HarmonyProgram ?? genre.HarmonyProgram,
+                    Role.Pad => instruments?.PadProgram ?? genre.PadProgram,
+                    Role.CounterMelody => instruments?.CounterProgram ?? genre.CounterProgram,
+                    _ => instruments?.MelodyProgram ?? genre.MelodyProgram,
                 }));
             return (Role: role, Channel: channel, Events: track);
         }).ToList();
 
         long offset = 0;
-        foreach (var kind in Enum.GetValues<SectionKind>())
+        foreach (var kind in Song.Order)
         {
             var section = song[kind];
             events[0].Add(new TextEvent(kind.ToString(), MetaEventType.Marker, offset));
@@ -85,7 +88,7 @@ public static class MidiFiles
         {
             file = new MidiFile(path, strictChecking: false);
         }
-        catch (Exception e) when (e is not (IOException or UnauthorizedAccessException or OutOfMemoryException))
+        catch (Exception e) when (e is EndOfStreamException || e is not (IOException or UnauthorizedAccessException or OutOfMemoryException))
         {
             // The parser reports damaged files with many different exception types.
             throw new InvalidDataException("The file is not a readable MIDI file.", e);
@@ -132,23 +135,45 @@ public static class MidiFiles
                 new Track(role, Tidy(inside.Where(s => s.Role == role).Select(s => s.Note), bars * Bar)))]);
         }
 
-        Section intro, a, b, outro;
-        if (markers.TryGetValue("Intro", out var introAt) && markers.TryGetValue("A", out var aAt)
-            && markers.TryGetValue("B", out var bAt) && markers.TryGetValue("Outro", out var outroAt)
-            && introAt < aAt && aAt < bAt && bAt < outroAt)
+        // Intro, A, B and Outro are needed; C and Break are used when the file has them, which every file written
+        // here does.
+        (string Marker, string Name)[] layout =
+            [("Intro", "intro"), ("A", "loop"), ("B", "b"), ("C", "c"), ("Break", "break"), ("Outro", "outro")];
+        var found = layout.Where(l => markers.ContainsKey(l.Marker)).Select(l => (l.Marker, l.Name, At: markers[l.Marker])).ToList();
+        var marked = new[] { "Intro", "A", "B", "Outro" }.All(markers.ContainsKey)
+            && found.Zip(found.Skip(1), (x, y) => x.At < y.At).All(ordered => ordered);
+
+        var sections = new Dictionary<string, Section>();
+        if (marked)
         {
-            var close = markers.TryGetValue("End", out var marked) && marked > outroAt ? marked : Math.Max(end, outroAt + Bar);
-            (intro, a, b, outro) = (Cut("intro", introAt, aAt), Cut("loop", aAt, bAt), Cut("b", bAt, outroAt),
-                Cut("outro", outroAt, close));
+            var close = markers.TryGetValue("End", out var endAt) && endAt > markers["Outro"] ? endAt : Math.Max(end, markers["Outro"] + Bar);
+            for (var i = 0; i < found.Count; i++)
+                sections[found[i].Marker] = Cut(found[i].Name, found[i].At, i + 1 < found.Count ? found[i + 1].At : close);
         }
         else
         {
             var bars = Math.Max(1, (end + Bar - 1) / Bar);
-            a = Cut("loop", 0, bars * Bar);
-            (intro, b, outro) = (Cut("intro", 0, Bar), a with { Name = "b" }, Cut("outro", (bars - 1) * Bar, bars * Bar));
+            sections["A"] = Cut("loop", 0, bars * Bar);
+            sections["Intro"] = Cut("intro", 0, Bar);
+            sections["B"] = sections["A"] with { Name = "b" };
+            sections["Outro"] = Cut("outro", (bars - 1) * Bar, bars * Bar);
         }
+        sections.TryAdd("C", sections["B"] with { Name = "c" });
+        if (!sections.ContainsKey("Break")) sections["Break"] = Rest(sections["A"]);
 
-        return new Song(0, 0, tonic, mode, (int)Math.Clamp(Math.Round(bpm), 40, 240), intro, a, b, outro);
+        return new Song(0, 0, tonic, mode, (int)Math.Clamp(Math.Round(bpm), 40, 240),
+            sections["Intro"], sections["A"], sections["B"], sections["C"], sections["Break"], sections["Outro"]);
+    }
+
+    // A break for a file that has none: up to four bars of A with only its quiet parts.
+    private static Section Rest(Section a)
+    {
+        var bars = Math.Min(4, a.Bars);
+        var limit = bars * Bar;
+        return new Section("break", bars, [.. a.Chords.Take(bars)], [.. a.Tracks.Select(track => new Track(track.Role,
+            track.Role is Role.Drums or Role.Melody or Role.CounterMelody
+                ? []
+                : [.. track.Notes.Where(n => n.Start < limit).Select(n => n with { Length = Math.Min(n.Length, limit - n.Start) })]))]);
     }
 
     private static List<Source> Assign(
@@ -165,7 +190,7 @@ public static class MidiFiles
                 var part = named && role == Role.Percussion ? Role.Percussion : Role.Drums;
                 sources.AddRange(notes.Select(n => new Source(part, n with { Pitch = Drum(n.Pitch) })));
             }
-            else if (named && role is Role.Bass or Role.Harmony or Role.Melody)
+            else if (named && role is Role.Bass or Role.Harmony or Role.Melody or Role.Pad or Role.CounterMelody)
                 sources.AddRange(notes.Select(n => new Source(role, n)));
             else unnamed.Add(notes);
         }

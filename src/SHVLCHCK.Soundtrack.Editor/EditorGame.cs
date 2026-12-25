@@ -3,7 +3,7 @@
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
 using System.Numerics;
-using Hexa.NET.ImGui;
+using SHVLCHCK.Soundtrack.Editor.Ui;
 using Microsoft.Xna.Framework.Input;
 using SHVLCHCK.Soundtrack.Core;
 using SHVLCHCK.Soundtrack.MonoGame;
@@ -15,19 +15,19 @@ namespace SHVLCHCK.Soundtrack.Editor;
 /// <summary>The editor window: generate a theme, play it, switch game states and export.</summary>
 internal sealed partial class EditorGame : Xna.Game
 {
-    private static readonly GameState[] States = [GameState.Exploration, GameState.Combat, GameState.LowHealth];
-    private static readonly (ImGuiKey Key, Keys Source)[] EditKeys =
+    private static readonly string[] ShortcutStates = ["exploration", "combat", "low health"];
+    private static readonly (GuiKey Key, Keys Source)[] EditKeys =
     [
-        (ImGuiKey.Backspace, Keys.Back), (ImGuiKey.Delete, Keys.Delete), (ImGuiKey.Enter, Keys.Enter),
-        (ImGuiKey.LeftArrow, Keys.Left), (ImGuiKey.RightArrow, Keys.Right), (ImGuiKey.Tab, Keys.Tab),
-        (ImGuiKey.Escape, Keys.Escape), (ImGuiKey.A, Keys.A), (ImGuiKey.Z, Keys.Z), (ImGuiKey.Y, Keys.Y),
-        (ImGuiKey.UpArrow, Keys.Up), (ImGuiKey.DownArrow, Keys.Down), (ImGuiKey.Space, Keys.Space),
-        (ImGuiKey.S, Keys.S), (ImGuiKey.F1, Keys.F1), (ImGuiKey.F2, Keys.F2), (ImGuiKey.F3, Keys.F3),
-        (ImGuiKey.F5, Keys.F5), (ImGuiKey.F6, Keys.F6), (ImGuiKey.C, Keys.C), (ImGuiKey.V, Keys.V),
-        (ImGuiKey.X, Keys.X), (ImGuiKey.Home, Keys.Home), (ImGuiKey.End, Keys.End),
+        (GuiKey.Backspace, Keys.Back), (GuiKey.Delete, Keys.Delete), (GuiKey.Enter, Keys.Enter),
+        (GuiKey.LeftArrow, Keys.Left), (GuiKey.RightArrow, Keys.Right), (GuiKey.Tab, Keys.Tab),
+        (GuiKey.Escape, Keys.Escape), (GuiKey.A, Keys.A), (GuiKey.Z, Keys.Z), (GuiKey.Y, Keys.Y),
+        (GuiKey.UpArrow, Keys.Up), (GuiKey.DownArrow, Keys.Down), (GuiKey.Space, Keys.Space),
+        (GuiKey.S, Keys.S), (GuiKey.F1, Keys.F1), (GuiKey.F2, Keys.F2), (GuiKey.F3, Keys.F3),
+        (GuiKey.F5, Keys.F5), (GuiKey.F6, Keys.F6), (GuiKey.C, Keys.C), (GuiKey.V, Keys.V),
+        (GuiKey.X, Keys.X), (GuiKey.Home, Keys.Home), (GuiKey.End, Keys.End),
     ];
 
-    // The key held for shortcuts: ImGui takes the Command key for it on a Mac.
+    // The key held for shortcuts: the interface takes the Command key for it on a Mac.
     private static readonly string Modifier = OperatingSystem.IsMacOS() ? "Cmd" : "Ctrl";
 
     // Beside the program: settings and the recovery file go in config, and projects go in projects by default.
@@ -64,6 +64,24 @@ internal sealed partial class EditorGame : Xna.Game
     private static string PackFolder => Path.Combine(AppContext.BaseDirectory, Config.Folders.Packs);
 
     private static string MidiFolder => Path.Combine(AppContext.BaseDirectory, Config.Folders.Midi);
+
+    // Settings, projects and exports live beside the program. Where that folder cannot be written to, such as a Mac
+    // app opened straight from Downloads or a program in a protected folder, nothing would be saved, so say so at once.
+    internal static string? WriteProblem(string folder)
+    {
+        try
+        {
+            var probe = Path.Combine(folder, $".write-test-{Environment.ProcessId}");
+            File.WriteAllText(probe, "");
+            File.Delete(probe);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"The folder {folder} cannot be written to, so settings and projects will not be saved. "
+                + "Move the program to a folder you can write to, such as one in your own folder, and open it from there.";
+        }
+    }
 
     // The folders exist from the first start.
     private static void CreateFolders()
@@ -151,11 +169,11 @@ internal sealed partial class EditorGame : Xna.Game
     private Waveform? _waveform;
     private readonly List<Xna.Color[]> _captures = [];
     private float _health = 1;
-    private bool _enemies;
+    private bool _enemies, _boss, _chased, _sneaking, _inSafePlace, _paused;
     private readonly string? _smokeScreenshot;
     private readonly string _settingsPath;
     private EditorSettings _settings;
-    private ImGuiRenderer _renderer = null!;
+    private GuiRenderer _renderer = null!;
     private SoundtrackOutput? _output;
     private Vector2 _combatButton;
     private int _seed = 1, _wheel, _frame;
@@ -198,48 +216,45 @@ internal sealed partial class EditorGame : Xna.Game
         _model = new EditorModel(
             scratch ?? _settings.ProjectFolder ?? DefaultProjectFolder,
             autosaveFolder, Config);
-        if (configProblem is not null) _model.Tell(configProblem);
+        var folderProblem = scratch is null && look is null ? WriteProblem(AppContext.BaseDirectory) : null;
+        if (configProblem is not null || folderProblem is not null) _model.Tell(string.Join(" ", new[] { configProblem, folderProblem }.OfType<string>()));
         // The unattended check keeps its exports in its scratch folder.
         if (scratch is null) ApplyFolders(_settings);
         _ = new Xna.GraphicsDeviceManager(this) { PreferredBackBufferWidth = Config.Window.Width, PreferredBackBufferHeight = Config.Window.Height };
         var version = typeof(EditorGame).Assembly.GetName().Version;
-        Window.Title = version is null ? "SHVLCHCK_SNDTRKEDTR" : $"SHVLCHCK_SNDTRKEDTR v{version.Major}.{version.Minor}.{version.Build}";
+        Window.Title = version is null ? "SHVLCHCK_SNDTRKEDTR" : $"SHVLCHCK_SNDTRKEDTR v{version.ToString(4)}";
         Window.AllowUserResizing = true;
         IsMouseVisible = true;
         _model.Player.Event += OnMusicEvent;
     }
 
-    protected override unsafe void LoadContent()
+    protected override void LoadContent()
     {
-        ImGui.CreateContext();
-        var io = ImGui.GetIO();
-        io.IniFilename = null;
-        io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
-        io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset | ImGuiBackendFlags.RendererHasTextures;
+        Gui.CreateContext();
         // The fonts are inside the program, so there is no Assets folder to ship beside it.
-        AddFont(io, "Roboto-Regular.ttf", Config.Font.Size);
-        Theme.Bold = AddFont(io, "Roboto-Bold.ttf", Config.Font.Size);
+        AddFont("Roboto-Regular.ttf", Config.Font.Size, 1.015f);
+        Theme.Bold = AddFont("Roboto-Bold.ttf", Config.Font.Size, 1.04f);
         Theme.Apply();
-        MacClipboard.Attach();
+        SystemClipboard.Attach();
         // The window cannot be made narrower than the editor.
-        MacClipboard.SetMinimumSize(Window.Handle, MaxWidth, 1);
+        SystemClipboard.SetMinimumSize(Window.Handle, MaxWidth, 1);
         _tooltips = _settings.Tooltips;
-        Window.TextInput += (_, e) => { if (!char.IsControl(e.Character)) ImGui.GetIO().AddInputCharacter(e.Character); };
-        _renderer = new ImGuiRenderer(GraphicsDevice);
+        Window.TextInput += (_, e) => { if (!char.IsControl(e.Character)) Gui.GetIO().AddInputCharacter(e.Character); };
+        _renderer = new GuiRenderer(GraphicsDevice);
         _output = new SoundtrackOutput(_model.Player.Render);
         // Events should arrive when the sound does: queued blocks plus the system mixer.
         _model.Player.OutputLatency = TimeSpan.FromMilliseconds(_output.FallbackReason is null ? Config.Audio.OutputLatencyMs : Config.Audio.FallbackLatencyMs);
     }
 
-    // Adds a font stored in the program. Dear ImGui takes the memory and frees it itself, so it comes from its allocator.
-    private static unsafe ImFontPtr AddFont(ImGuiIOPtr io, string name, float size)
+    // Adds a font stored in the program. The letters are spaced a little wider than the font says, as they were in
+    // the interface this one replaced, so that lines of text break in the same places.
+    private static GuiFont AddFont(string name, float size, float advanceScale)
     {
         using var stream = typeof(EditorGame).Assembly.GetManifestResourceStream(name)
             ?? throw new FileNotFoundException($"The font {name} is missing from the program.");
-        var length = checked((int)stream.Length);
-        var memory = ImGui.MemAlloc((nuint)length);
-        stream.ReadExactly(new Span<byte>(memory, length));
-        return io.Fonts.AddFontFromMemoryTTF(memory, length, size);
+        var data = new byte[checked((int)stream.Length)];
+        stream.ReadExactly(data);
+        return Gui.AddFont(data, size, advanceScale);
     }
 
     protected override void Update(Xna.GameTime gameTime)
@@ -255,21 +270,21 @@ internal sealed partial class EditorGame : Xna.Game
         var density = HighResolution.Prepare(GraphicsDevice, Window.ClientBounds);
         var width = GraphicsDevice.PresentationParameters.BackBufferWidth;
         var height = GraphicsDevice.PresentationParameters.BackBufferHeight;
-        var io = ImGui.GetIO();
+        var io = Gui.GetIO();
         // Everything is laid out in units that are Scale points wide. Fonts are drawn for the real pixels.
         var scale = _settings.Scale * density;
         io.DisplaySize = new Vector2(width / scale, height / scale);
-        io.DisplayFramebufferScale = new Vector2(scale, scale);
+        io.PixelsPerUnit = scale;
         io.DeltaTime = Math.Max((float)gameTime.ElapsedGameTime.TotalSeconds, 1f / 240);
         ReadInput(io);
 
-        ImGui.NewFrame();
+        Gui.NewFrame();
         Layout((int)(width / scale), (int)(height / scale));
-        ImGui.Render();
+        var lists = Gui.Render();
 
         // The bars beside the editor, when the window is wider than it, are black.
         GraphicsDevice.Clear(Xna.Color.Black);
-        _renderer.Render(ImGui.GetDrawData(), width, height, scale);
+        _renderer.Render(Gui.Atlas, lists, width, height, scale);
 
         _frame++;
 
@@ -280,11 +295,18 @@ internal sealed partial class EditorGame : Xna.Game
     protected override void UnloadContent()
     {
         _model.Autosave();
+        // An export that is still running gets time to finish, so that closing the editor does not leave a half-written file.
+        _model.WaitForJob(TimeSpan.FromSeconds(60));
         _output?.Dispose();
         _output = null;
     }
 
-    private void ReadInput(ImGuiIOPtr io)
+    // On Windows the AltGr key, which types characters such as @ and { on many layouts, reports as Control plus the
+    // right Alt. That is not the shortcut key, so it must not stop the text boxes taking the character.
+    internal static bool ControlHeld(bool left, bool right, bool rightAlt) =>
+        right || left && !(rightAlt && OperatingSystem.IsWindows());
+
+    private void ReadInput(GuiIO io)
     {
         var mouse = Mouse.GetState();
         var keyboard = Keyboard.GetState();
@@ -300,17 +322,17 @@ internal sealed partial class EditorGame : Xna.Game
 
         else position /= _settings.Scale;
 
-        io.AddMousePosEvent(position.X, position.Y);
-        io.AddMouseButtonEvent(0, pressed);
-        io.AddMouseWheelEvent(0, (mouse.ScrollWheelValue - _wheel) / 120f);
+        io.MousePos = position;
+        io.MouseDown = pressed;
+        io.MouseWheel += (mouse.ScrollWheelValue - _wheel) / 120f;
         _wheel = mouse.ScrollWheelValue;
-        foreach (var (key, source) in EditKeys) io.AddKeyEvent(key, IsActive && keyboard.IsKeyDown(source));
-        io.AddKeyEvent(ImGuiKey.ModCtrl,
-            IsActive && (keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl)));
-        // The Command key on a Mac, which ImGui uses there for copy, paste, undo and the like.
-        io.AddKeyEvent(ImGuiKey.ModSuper,
+        foreach (var (key, source) in EditKeys) io.SetKey(key, IsActive && keyboard.IsKeyDown(source));
+        io.SetKey(GuiKey.ModCtrl,
+            IsActive && ControlHeld(keyboard.IsKeyDown(Keys.LeftControl), keyboard.IsKeyDown(Keys.RightControl), keyboard.IsKeyDown(Keys.RightAlt)));
+        // The Command key on a Mac, which the interface uses there for copy, paste, undo and the like.
+        io.SetKey(GuiKey.ModSuper,
             IsActive && (keyboard.IsKeyDown(Keys.LeftWindows) || keyboard.IsKeyDown(Keys.RightWindows)));
-        io.AddKeyEvent(ImGuiKey.ModShift,
+        io.SetKey(GuiKey.ModShift,
             IsActive && (keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift)));
     }
 
@@ -327,77 +349,80 @@ internal sealed partial class EditorGame : Xna.Game
         var shown = Math.Min(width, MaxWidth);
         var left = (width - shown) / 2;
         var strip = StripHeight(messages, shown, _page == Page.Project);
-        ImGui.SetNextWindowPos(new Vector2(left, 0));
-        ImGui.SetNextWindowSize(new Vector2(shown, height - strip));
+        Gui.SetNextWindowPos(new Vector2(left, 0));
+        Gui.SetNextWindowSize(new Vector2(shown, height - strip));
         // Scroll bars appear when a large text size does not fit the window.
         // The room for a vertical scroll bar is kept, so that nothing on the right is hidden behind it.
-        _contentWidth = Math.Max(shown - 40, MaxWidth - 40) - ImGui.GetStyle().ScrollbarSize;
-        ImGui.SetNextWindowContentSize(new Vector2(_contentWidth, 0));
+        _contentWidth = Math.Max(shown - 40, MaxWidth - 40) - Gui.GetStyle().ScrollbarSize;
+        Gui.SetNextWindowContentSize(new Vector2(_contentWidth, 0));
         // Controls line up with the Template box, which sits after its label.
-        _comboLeft = ImGui.GetStyle().WindowPadding.X + ImGui.CalcTextSize("Template").X + ImGui.GetStyle().ItemSpacing.X;
-        ImGui.Begin("editor", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse
-            | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.HorizontalScrollbar);
+        _comboLeft = Gui.GetStyle().WindowPadding.X + Gui.CalcTextSize("Template").X + Gui.GetStyle().ItemSpacing.X;
+        Gui.Begin("editor", GuiWindowFlags.NoTitleBar | GuiWindowFlags.NoResize | GuiWindowFlags.NoCollapse
+            | GuiWindowFlags.NoMove | GuiWindowFlags.HorizontalScrollbar);
         RecoveryPopup();
         TopBar();
+        // The export that is running stays in view on every tab. The FILES tab shows it under its own buttons.
+        if (_page != Page.Files) JobBar();
         // More room than usual above the tabs.
-        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 6);
-        if (ImGui.BeginTabBar("tabs"))
+        Gui.SetCursorPosY(Gui.GetCursorPosY() + 6);
+        if (Gui.BeginTabBar("tabs"))
         {
             // PROJECT is pinned to the left, and the last three tabs are pinned to the right.
-            if (Tab(Page.Project, "The project's name, author and notices, and saving and loading.", ImGuiTabItemFlags.Leading))
+            if (Tab(Page.Project, "The project's name, author and notices, and saving and loading.", GuiTabItemFlags.Leading))
             {
                 ProjectBar();
-                ImGui.EndTabItem();
+                Gui.EndTabItem();
             }
             if (Tab(Page.Song, "The template, genre and style, then generate a song from a seed, set its tempo and watch it play."))
             {
                 SongPanel(status);
-                ImGui.EndTabItem();
+                Gui.EndTabItem();
             }
             if (Tab(Page.Mixer, "Volume, pan, reverb and echo for each part."))
             {
                 MixerPanel();
-                ImGui.EndTabItem();
+                Gui.EndTabItem();
             }
             if (Tab(Page.Equalizer, "Raise or lower the bass, middle and treble of each part and of the whole mix."))
             {
                 EqualizerPanel();
-                ImGui.EndTabItem();
+                Gui.EndTabItem();
             }
             if (Tab(Page.Mood, "Change how the song feels, or play it in another version."))
             {
                 ShapePanel();
-                ImGui.EndTabItem();
+                Gui.EndTabItem();
             }
             if (Tab(Page.States, "Switch game states, play stingers and try the music against a pretend game."))
             {
-                if (ImGui.BeginTable("columns", 2, ImGuiTableFlags.SizingStretchSame))
+                if (Gui.BeginTable("columns", 2, GuiTableFlags.SizingStretchSame))
                 {
-                    ImGui.TableNextColumn();
+                    Gui.TableNextColumn();
                     StatePanel(status);
-                    ImGui.TableNextColumn();
+                    Gui.TableNextColumn();
                     SimulatorPanel(status);
-                    ImGui.EndTable();
+                    Gui.EndTable();
                 }
-                ImGui.EndTabItem();
+                Gui.EndTabItem();
             }
             if (Tab(Page.Edit, "See and edit the notes of each part."))
             {
                 NotesPanel(status);
-                ImGui.EndTabItem();
+                Gui.EndTabItem();
             }
             if (Tab(Page.Files, "Draw the waveform, export audio, game packs and MIDI, import MIDI, and load a SoundFont."))
             {
                 FilesPanel(status);
-                ImGui.EndTabItem();
+                Gui.EndTabItem();
             }
-            ImGui.EndTabBar();
+            Gui.EndTabBar();
         }
 
         HelpPanel();
+        PackPanel();
         NoticesPanel();
         OptionsPanel();
-        ImGui.End();
+        Gui.End();
         BottomStrip(status, messages, new Vector2(left, height - strip), new Vector2(shown, strip));
     }
 
@@ -405,7 +430,7 @@ internal sealed partial class EditorGame : Xna.Game
     private const float StripPadding = 12;
 
     // The bottom strip's text is a quarter larger than the rest.
-    private static void PushStripFont() => ImGui.PushFont(ImGui.GetFont(), ImGui.GetStyle().FontSizeBase * 1.25f);
+    private static void PushStripFont() => Gui.PushFont(Gui.GetFont(), Gui.GetStyle().FontSizeBase * 1.25f);
 
     private List<string> Messages()
     {
@@ -419,53 +444,53 @@ internal sealed partial class EditorGame : Xna.Game
     // The room for the text on either side of the buttons, which are in the middle.
     private static float ZoneWidth(int width, float row)
     {
-        var style = ImGui.GetStyle();
+        var style = Gui.GetStyle();
         return (width - (row * 3 + style.ItemSpacing.X * 2)) / 2 - style.WindowPadding.X - style.ItemSpacing.X;
     }
 
     private static float StripHeight(List<string> messages, int width, bool project)
     {
-        var style = ImGui.GetStyle();
+        var style = Gui.GetStyle();
         PushStripFont();
         // The first row holds the buttons. On the PROJECT tab it also holds the messages, to the left of them.
-        var row = ImGui.GetFrameHeight();
+        var row = Gui.GetFrameHeight();
         var height = project
             ? StripPadding * 2 + Math.Max(row, MessagesHeight(messages, ZoneWidth(width, row)))
             : StripPadding * 2 + row + messages.Sum(message =>
-                style.ItemSpacing.Y + ImGui.CalcTextSize(message, false, width - style.WindowPadding.X * 2).Y);
-        ImGui.PopFont();
+                style.ItemSpacing.Y + Gui.CalcTextSize(message, false, width - style.WindowPadding.X * 2).Y);
+        Gui.PopFont();
         return MathF.Ceiling(height);
     }
 
     private static float MessagesHeight(List<string> messages, float wrap) =>
-        messages.Sum(message => ImGui.CalcTextSize(message, false, wrap).Y)
-        + ImGui.GetStyle().ItemSpacing.Y * Math.Max(0, messages.Count - 1);
+        messages.Sum(message => Gui.CalcTextSize(message, false, wrap).Y)
+        + Gui.GetStyle().ItemSpacing.Y * Math.Max(0, messages.Count - 1);
 
     // A strip fixed to the bottom of the window: the seed or a message on the left, the play, stop and end buttons
     // in the middle, and where the music is on the right. On the PROJECT tab the left says what has just been saved
     // or loaded. Messages about other things go under the row.
     private void BottomStrip(PlayerStatus status, List<string> messages, Vector2 position, Vector2 size)
     {
-        var padding = new Vector2(ImGui.GetStyle().WindowPadding.X, 0);
-        ImGui.SetNextWindowPos(position);
-        ImGui.SetNextWindowSize(size);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, padding);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
-        ImGui.Begin("status", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove
-            | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBringToFrontOnFocus);
-        ImGui.PopStyleVar(2);
-        ImGui.GetWindowDrawList().AddLine(position + new Vector2(padding.X, 0.5f),
-            position + new Vector2(size.X - padding.X, 0.5f), ImGui.GetColorU32(ImGuiCol.Separator));
+        var padding = new Vector2(Gui.GetStyle().WindowPadding.X, 0);
+        Gui.SetNextWindowPos(position);
+        Gui.SetNextWindowSize(size);
+        Gui.PushStyleVar(GuiStyleVar.WindowPadding, padding);
+        Gui.PushStyleVar(GuiStyleVar.WindowMinSize, Vector2.One);
+        Gui.Begin("status", GuiWindowFlags.NoDecoration | GuiWindowFlags.NoMove
+            | GuiWindowFlags.NoFocusOnAppearing | GuiWindowFlags.NoBringToFrontOnFocus);
+        Gui.PopStyleVar(2);
+        Gui.GetWindowDrawList().AddLine(position + new Vector2(padding.X, 0.5f),
+            position + new Vector2(size.X - padding.X, 0.5f), Gui.GetColorU32(GuiCol.Separator));
 
         PushStripFont();
-        var row = ImGui.GetFrameHeight();
-        var line = ImGui.GetTextLineHeight();
-        var gap = ImGui.GetStyle().ItemSpacing;
+        var row = Gui.GetFrameHeight();
+        var line = Gui.GetTextLineHeight();
+        var gap = Gui.GetStyle().ItemSpacing;
         var project = _page == Page.Project;
         var textTop = StripPadding + (row - line) / 2;
 
         // In the middle.
-        ImGui.SetCursorPos(new Vector2((size.X - (row * 3 + gap.X * 2)) / 2, StripPadding));
+        Gui.SetCursorPos(new Vector2((size.X - (row * 3 + gap.X * 2)) / 2, StripPadding));
         TransportButtons(status);
 
         if (project)
@@ -473,34 +498,34 @@ internal sealed partial class EditorGame : Xna.Game
             // On the left, wrapped to the room beside the buttons.
             var zone = ZoneWidth((int)size.X, row);
             var top = StripPadding + Math.Max(0, (row - MessagesHeight(messages, zone)) / 2);
-            ImGui.PushTextWrapPos(padding.X + zone);
-            ImGui.SetCursorPos(new Vector2(padding.X, top));
+            Gui.PushTextWrapPos(padding.X + zone);
+            Gui.SetCursorPos(new Vector2(padding.X, top));
             foreach (var message in messages)
             {
-                ImGui.SetCursorPosX(padding.X);
-                ImGui.TextUnformatted(message);
+                Gui.SetCursorPosX(padding.X);
+                Gui.TextUnformatted(message);
             }
-            ImGui.PopTextWrapPos();
+            Gui.PopTextWrapPos();
         }
         else
         {
             if (_page != Page.Files)
             {
-                ImGui.SetCursorPos(new Vector2(padding.X, textTop));
+                Gui.SetCursorPos(new Vector2(padding.X, textTop));
                 SeedStatus(ZoneWidth((int)size.X, row));
                 BeatText(status, size.X - padding.X, textTop, line);
             }
             var below = StripPadding + row + gap.Y;
             foreach (var message in messages)
             {
-                ImGui.SetCursorPosY(below);
-                ImGui.SetCursorPosX(Math.Max(padding.X, (size.X - ImGui.CalcTextSize(message).X) / 2));
-                ImGui.TextWrapped(message);
-                below = ImGui.GetCursorPosY() + gap.Y;
+                Gui.SetCursorPosY(below);
+                Gui.SetCursorPosX(Math.Max(padding.X, (size.X - Gui.CalcTextSize(message).X) / 2));
+                Gui.TextWrapped(message);
+                below = Gui.GetCursorPosY() + gap.Y;
             }
         }
-        ImGui.PopFont();
-        ImGui.End();
+        Gui.PopFont();
+        Gui.End();
     }
 
     // The seed, with as much of the song's genre, style, key and tempo as fits beside the buttons.
@@ -518,8 +543,8 @@ internal sealed partial class EditorGame : Xna.Game
             $"{seed}  |  {key}",
             seed,
         ];
-        var text = options.FirstOrDefault(option => ImGui.CalcTextSize(option).X <= room) ?? seed;
-        ImGui.Text(text);
+        var text = options.FirstOrDefault(option => Gui.CalcTextSize(option).X <= room) ?? seed;
+        Gui.Text(text);
         Tip($"{seed}: {song.Genre} in the {style} style, in {key}. Composed at {song.Bpm} BPM, playing at {tempo}.");
     }
 
@@ -527,22 +552,22 @@ internal sealed partial class EditorGame : Xna.Game
     private void BeatText(PlayerStatus status, float right, float top, float line)
     {
         var text = status.Playing ? $"{status.Section}, bar {status.Bar}, beat {status.Beat}" : "Stopped";
-        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var gap = Gui.GetStyle().ItemSpacing.X;
         var radius = line * 0.28f;
         var lights = 4 * radius * 2 + 3 * gap;
-        var textWidth = ImGui.CalcTextSize(text).X;
+        var textWidth = Gui.CalcTextSize(text).X;
         var left = right - lights - gap - textWidth;
 
-        ImGui.SetCursorPos(new Vector2(left, top));
-        ImGui.Text(text);
+        Gui.SetCursorPos(new Vector2(left, top));
+        Gui.Text(text);
         Tip("What the music is doing now.");
 
-        ImGui.SetCursorPos(new Vector2(right - lights, top));
-        var start = ImGui.GetCursorScreenPos();
-        ImGui.Dummy(new Vector2(lights, line));
-        var draw = ImGui.GetWindowDrawList();
-        var white = ImGui.GetColorU32(Vector4.One);
-        var red = ImGui.GetColorU32(new Vector4(0.9f, 0.1f, 0.1f, 1));
+        Gui.SetCursorPos(new Vector2(right - lights, top));
+        var start = Gui.GetCursorScreenPos();
+        Gui.Dummy(new Vector2(lights, line));
+        var draw = Gui.GetWindowDrawList();
+        var white = Gui.GetColorU32(Vector4.One);
+        var red = Gui.GetColorU32(new Vector4(0.9f, 0.1f, 0.1f, 1));
         for (var beat = 1; beat <= 4; beat++)
         {
             var centre = start + new Vector2(radius + (beat - 1) * (radius * 2 + gap), line / 2);
@@ -550,7 +575,7 @@ internal sealed partial class EditorGame : Xna.Game
             else
             {
                 // Not playing: an empty light, a white ring on black.
-                draw.AddCircleFilled(centre, radius, ImGui.GetColorU32(new Vector4(0, 0, 0, 1)), 24);
+                draw.AddCircleFilled(centre, radius, Gui.GetColorU32(new Vector4(0, 0, 0, 1)), 24);
                 draw.AddCircle(centre, radius - 0.75f, white, 24, 1.5f);
             }
         }
@@ -559,16 +584,16 @@ internal sealed partial class EditorGame : Xna.Game
     // Play, stop and finish, which are always in reach.
     private void TransportButtons(PlayerStatus status)
     {
-        ImGui.BeginDisabled(status.Playing);
+        Gui.BeginDisabled(status.Playing);
         if (TransportButton("Play", Transport.Play)) _model.Play();
         Tip(status.Playing ? "The song is already playing. F5 plays it again from the start." : "Play the song from the start. Shortcut: F5.");
-        ImGui.EndDisabled();
-        ImGui.SameLine();
-        ImGui.BeginDisabled(!status.Playing);
+        Gui.EndDisabled();
+        Gui.SameLine();
+        Gui.BeginDisabled(!status.Playing);
         if (TransportButton("Stop", Transport.Stop)) _model.Player.Stop();
         Tip(status.Playing ? "Stop the music at once. Shortcut: F6." : "Nothing is playing.");
-        ImGui.EndDisabled();
-        ImGui.SameLine();
+        Gui.EndDisabled();
+        Gui.SameLine();
         if (TransportButton("End", Transport.End)) _model.Player.End();
         Tip("Finish the phrase, then play the outro and stop.");
     }
@@ -577,43 +602,43 @@ internal sealed partial class EditorGame : Xna.Game
     private void TopBar()
     {
         const string Name = "SHVLCHCK", Rest = "_SNDTRKEDTR";
-        var rowTop = ImGui.GetCursorPosY();
-        var rowHeight = ImGui.GetFrameHeight();
+        var rowTop = Gui.GetCursorPosY();
+        var rowHeight = Gui.GetFrameHeight();
         // A quarter larger than the rest of the text, with the name in bold, centered as one title.
-        var size = ImGui.GetStyle().FontSizeBase * 1.25f;
-        ImGui.PushFont(Theme.Bold, size);
-        var nameWidth = ImGui.CalcTextSize(Name).X;
-        ImGui.PopFont();
-        ImGui.PushFont(ImGui.GetFont(), size);
-        var titleWidth = nameWidth + ImGui.CalcTextSize(Rest).X;
-        ImGui.SetCursorPos(new Vector2(
-            ImGui.GetStyle().WindowPadding.X + (_contentWidth - titleWidth) / 2,
-            rowTop + (rowHeight - ImGui.GetFontSize()) / 2));
-        ImGui.PushFont(Theme.Bold, size);
-        ImGui.Text(Name);
-        ImGui.PopFont();
-        ImGui.SameLine(0, 0);
-        ImGui.Text(Rest);
-        ImGui.PopFont();
+        var size = Gui.GetStyle().FontSizeBase * 1.25f;
+        Gui.PushFont(Theme.Bold, size);
+        var nameWidth = Gui.CalcTextSize(Name).X;
+        Gui.PopFont();
+        Gui.PushFont(Gui.GetFont(), size);
+        var titleWidth = nameWidth + Gui.CalcTextSize(Rest).X;
+        Gui.SetCursorPos(new Vector2(
+            Gui.GetStyle().WindowPadding.X + (_contentWidth - titleWidth) / 2,
+            rowTop + (rowHeight - Gui.GetFontSize()) / 2));
+        Gui.PushFont(Theme.Bold, size);
+        Gui.Text(Name);
+        Gui.PopFont();
+        Gui.SameLine(0, 0);
+        Gui.Text(Rest);
+        Gui.PopFont();
 
         // Each button is as wide as its icon plus a little to click on, and the buttons are spaced so that exactly
         // 15 pixels show between one icon and the next.
         const float Gap = 15, Margin = 6;
-        var frame = ImGui.GetFrameHeight();
+        var frame = Gui.GetFrameHeight();
         float[] widths = [frame * 0.48f + 1.5f + Margin * 2, frame * 0.676f + 3 + Margin * 2, frame * 0.72f + 2 + Margin * 2];
         var between = Gap - Margin * 2;
-        var right = ImGui.GetStyle().WindowPadding.X + _contentWidth - widths.Sum() - between * 2;
+        var right = Gui.GetStyle().WindowPadding.X + _contentWidth - widths.Sum() - between * 2;
         // The title sits a little lower than the buttons, so each button is put back at the top of the row.
-        ImGui.SameLine(right, 0);
-        ImGui.SetCursorPosY(rowTop);
+        Gui.SameLine(right, 0);
+        Gui.SetCursorPosY(rowTop);
         if (IconTab("notifications", Icon.Notice, widths[0], "Notifications: who owns this software, and under what license."))
-            ImGui.OpenPopup("Notifications");
-        ImGui.SameLine(0, between);
-        ImGui.SetCursorPosY(rowTop);
-        if (IconTab("options", Icon.Gear, widths[1], "Options: tooltips and where projects are saved.")) ImGui.OpenPopup("Options");
-        ImGui.SameLine(0, between);
-        ImGui.SetCursorPosY(rowTop);
-        if (IconTab("help", Icon.Help, widths[2], "Help: the keyboard shortcuts.")) ImGui.OpenPopup("Help");
+            Gui.OpenPopup("Notifications");
+        Gui.SameLine(0, between);
+        Gui.SetCursorPosY(rowTop);
+        if (IconTab("options", Icon.Gear, widths[1], "Options: tooltips and where projects are saved.")) Gui.OpenPopup("Options");
+        Gui.SameLine(0, between);
+        Gui.SetCursorPosY(rowTop);
+        if (IconTab("help", Icon.Help, widths[2], "Help: the keyboard shortcuts.")) Gui.OpenPopup("Help");
     }
 
     private static string Caps(Page page) => page.ToString().ToUpperInvariant();
@@ -624,16 +649,16 @@ internal sealed partial class EditorGame : Xna.Game
     private static bool IconTab(string id, Icon icon, float width, string tip)
     {
         // No border, and the same background as the window.
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 0);
-        ImGui.PushStyleColor(ImGuiCol.Button, ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg]);
-        var pressed = ImGui.Button($"##{id}", new Vector2(width, ImGui.GetFrameHeight()));
-        ImGui.PopStyleColor();
-        ImGui.PopStyleVar();
+        Gui.PushStyleVar(GuiStyleVar.FrameBorderSize, 0);
+        Gui.PushStyleColor(GuiCol.Button, Gui.GetStyle().Colors[(int)GuiCol.WindowBg]);
+        var pressed = Gui.Button($"##{id}", new Vector2(width, Gui.GetFrameHeight()));
+        Gui.PopStyleColor();
+        Gui.PopStyleVar();
         Tip(tip);
-        var centre = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
-        var colour = ImGui.GetColorU32(ImGuiCol.Text);
-        var draw = ImGui.GetWindowDrawList();
-        var frame = ImGui.GetFrameHeight();
+        var centre = (Gui.GetItemRectMin() + Gui.GetItemRectMax()) / 2;
+        var colour = Gui.GetColorU32(GuiCol.Text);
+        var draw = Gui.GetWindowDrawList();
+        var frame = Gui.GetFrameHeight();
         switch (icon)
         {
             case Icon.Gear:
@@ -657,7 +682,7 @@ internal sealed partial class EditorGame : Xna.Game
                 draw.PathLineTo(At(half.X, half.Y));
                 draw.PathLineTo(At(half.X, fold - half.Y));
                 draw.PathLineTo(At(half.X - fold, -half.Y));
-                draw.PathStroke(colour, ImDrawFlags.None, 1.8f);
+                draw.PathStroke(colour, false, 1.8f);
                 draw.AddLine(At(half.X - fold, -half.Y), At(half.X - fold, fold - half.Y), colour, 1.5f);
                 draw.AddLine(At(half.X - fold, fold - half.Y), At(half.X, fold - half.Y), colour, 1.5f);
                 for (var line = 0; line < 3; line++)
@@ -672,28 +697,28 @@ internal sealed partial class EditorGame : Xna.Game
                 draw.AddCircle(centre, round, colour, 0, 1.8f);
                 draw.PathArcTo(centre + new Vector2(0, -round * 0.22f), round * 0.32f, -MathF.PI, MathF.PI / 2);
                 draw.PathLineTo(centre + new Vector2(0, round * 0.28f));
-                draw.PathStroke(colour, ImDrawFlags.None, 1.8f);
+                draw.PathStroke(colour, false, 1.8f);
                 draw.AddCircleFilled(centre + new Vector2(0, round * 0.6f), 1.4f, colour);
                 break;
         }
         return pressed;
     }
 
-    private bool Tab(Page page, string tip, ImGuiTabItemFlags flags = ImGuiTabItemFlags.None)
+    private bool Tab(Page page, string tip, GuiTabItemFlags flags = GuiTabItemFlags.None)
     {
         // The flag is only set for the unattended check, which visits each page.
-        if (_wantedPage == page) flags |= ImGuiTabItemFlags.SetSelected;
+        if (_wantedPage == page) flags |= GuiTabItemFlags.SetSelected;
         // PROJECT always has room for a dot after its name, so the tabs do not move when there is unsaved work.
-        var room = page == Page.Project ? new string(' ', (int)Math.Ceiling(ImGui.GetFontSize() * 0.9f / ImGui.CalcTextSize(" ").X)) : "";
-        var open = ImGui.BeginTabItem(Caps(page) + room + "###" + page, flags);
+        var room = page == Page.Project ? new string(' ', (int)Math.Ceiling(Gui.GetFontSize() * 0.9f / Gui.CalcTextSize(" ").X)) : "";
+        var open = Gui.BeginTabItem(Caps(page) + room + "###" + page, flags);
         if (page == Page.Project && _model.Dirty)
         {
             // A white dot at the right end of the tab.
-            var radius = ImGui.GetFontSize() * 0.2f;
-            var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
-            ImGui.GetWindowDrawList().AddCircleFilled(
-                new Vector2(max.X - ImGui.GetStyle().FramePadding.X - radius - 1, (min.Y + max.Y) / 2), radius,
-                ImGui.GetColorU32(Vector4.One), 16);
+            var radius = Gui.GetFontSize() * 0.2f;
+            var (min, max) = (Gui.GetItemRectMin(), Gui.GetItemRectMax());
+            Gui.GetWindowDrawList().AddCircleFilled(
+                new Vector2(max.X - Gui.GetStyle().FramePadding.X - radius - 1, (min.Y + max.Y) / 2), radius,
+                Gui.GetColorU32(Vector4.One), 16);
         }
         Tip(tip);
         if (open) _page = page;
@@ -703,19 +728,19 @@ internal sealed partial class EditorGame : Xna.Game
     // Panels that open in the middle of the window, with the editor behind them dimmed by a quarter.
     private static bool BeginPanel(string name)
     {
-        ImGui.SetNextWindowPos(ImGui.GetIO().DisplaySize / 2, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
-        return ImGui.BeginPopupModal(name, ImGuiWindowFlags.AlwaysAutoResize);
+        Gui.SetNextWindowPos(Gui.GetIO().DisplaySize / 2, GuiCond.Appearing, new Vector2(0.5f, 0.5f));
+        return Gui.BeginPopupModal(name, GuiWindowFlags.AlwaysAutoResize);
     }
 
     private static void NoticesPanel()
     {
         if (!BeginPanel("Notifications")) return;
-        ImGui.PushTextWrapPos(ImGui.GetFontSize() * 32);
-        ImGui.TextUnformatted(Ownership.Notice);
-        ImGui.PopTextWrapPos();
-        ImGui.Spacing();
+        Gui.PushTextWrapPos(Gui.GetFontSize() * 32);
+        Gui.TextUnformatted(Ownership.Notice);
+        Gui.PopTextWrapPos();
+        Gui.Spacing();
         CloseButton("Close the notifications.");
-        ImGui.EndPopup();
+        Gui.EndPopup();
     }
 
     // What each tab is for, shown at the top of the help.
@@ -734,11 +759,11 @@ internal sealed partial class EditorGame : Xna.Game
     private void HelpPanel()
     {
         if (!BeginPanel("Help")) return;
-        ImGui.SeparatorText($"This tab: {Caps(_page)}");
-        ImGui.PushTextWrapPos(ImGui.GetFontSize() * 32);
-        ImGui.TextUnformatted(TabHelp(_page));
-        ImGui.PopTextWrapPos();
-        ImGui.SeparatorText("Keyboard");
+        Gui.SeparatorText($"This tab: {Caps(_page)}");
+        Gui.PushTextWrapPos(Gui.GetFontSize() * 32);
+        Gui.TextUnformatted(TabHelp(_page));
+        Gui.PopTextWrapPos();
+        Gui.SeparatorText("Keyboard");
         foreach (var line in (string[])
         [
             "Tab and arrow keys: move between controls. Space or Enter: use one.",
@@ -746,19 +771,19 @@ internal sealed partial class EditorGame : Xna.Game
             "F1: exploration.  F2: combat.  F3: low health.",
             $"{Modifier}+S: save.  {Modifier}+Z: undo.  {Modifier}+Y: redo.",
         ])
-            ImGui.Text(line);
-        ImGui.SeparatorText("Tips");
-        ImGui.Text("Hold the pointer over any control to see what it does.");
-        ImGui.Spacing();
+            Gui.Text(line);
+        Gui.SeparatorText("Tips");
+        Gui.Text("Hold the pointer over any control to see what it does.");
+        Gui.Spacing();
         CloseButton("Close this help.");
-        ImGui.EndPopup();
+        Gui.EndPopup();
     }
 
     // A Close button in the middle of the panel.
     private static void CloseButton(string tip)
     {
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + (ImGui.GetContentRegionAvail().X - 120) / 2);
-        if (ImGui.Button("Close", new Vector2(120, 0))) ImGui.CloseCurrentPopup();
+        Gui.SetCursorPosX(Gui.GetCursorPosX() + (Gui.GetContentRegionAvail().X - 120) / 2);
+        if (Gui.Button("Close", new Vector2(120, 0))) Gui.CloseCurrentPopup();
         Tip(tip);
     }
 
@@ -767,15 +792,15 @@ internal sealed partial class EditorGame : Xna.Game
         if (!BeginPanel("Options")) return;
         var settings = _settings;
 
-        ImGui.SeparatorText("User Interface");
+        Gui.SeparatorText("User Interface");
         var tooltips = _settings.Tooltips;
-        if (ImGui.Checkbox("Show tooltips", ref tooltips)) settings = settings with { Tooltips = tooltips };
+        if (Gui.Checkbox("Show tooltips", ref tooltips)) settings = settings with { Tooltips = tooltips };
         Tip("Explain each control when the pointer rests on it.");
 
-        ImGui.SeparatorText("Folders");
-        if (ImGui.IsWindowAppearing()) _folderTexts.Clear();
+        Gui.SeparatorText("Folders");
+        if (Gui.IsWindowAppearing()) _folderTexts.Clear();
         settings = FolderRow(settings, "Save projects in", "projects", _model.ProjectFolder,
-            "The folder that Save and Load start in.", "projects", (o, f) => o with { ProjectFolder = f });
+            "The folder that Save and Load start in. Each project can have its own folder inside it.", "projects", (o, f) => o with { ProjectFolder = f });
         settings = FolderRow(settings, "Save exported audio in", "soundtracks", _model.WavFolder,
             "The folder that exported .wav files go in.", "soundtracks", (o, f) => o with { SoundtrackFolder = f });
         settings = FolderRow(settings, "Save game packs in", "packs", _model.PackFolder,
@@ -784,29 +809,31 @@ internal sealed partial class EditorGame : Xna.Game
             "The folder that exported MIDI files go in.", "MIDI files", (o, f) => o with { MidiFolder = f });
         settings = FolderRow(settings, "Keep unsaved work in", "autosave", _model.AutosaveFolder,
             "The folder that the recovery copy of unsaved work is kept in.", "recovery copies", (o, f) => o with { AutosaveFolder = f });
-        ImGui.TextDisabled($"Settings stay in {ConfigFolder}");
+        Gui.TextDisabled($"Settings stay in {ConfigFolder}");
         Tip("These need to be found before the settings can be read, so this folder cannot be moved.");
 
         if (settings != _settings) ChangeSettings(settings, save: false);
         // A color drag changes the settings every frame, so the file is written once it is let go.
-        if (_settingsChanged && !ImGui.IsMouseDown(0))
+        if (_settingsChanged && !Gui.IsMouseDown(0))
         {
             _settings.Save(_settingsPath);
             _settingsChanged = false;
         }
 
-        ImGui.Spacing();
+        Gui.Spacing();
         CloseButton("Close the options.");
-        ImGui.EndPopup();
+        Gui.EndPopup();
     }
 
     // Each kind of file goes where the settings say, or in its usual folder beside the program.
     private void ApplyFolders(EditorSettings settings)
     {
         _model.ProjectFolder = settings.ProjectFolder ?? DefaultProjectFolder;
-        _model.WavFolder = settings.SoundtrackFolder ?? WavFolder;
-        _model.PackFolder = settings.PackFolder ?? PackFolder;
-        _model.MidiFolder = settings.MidiFolder ?? MidiFolder;
+        // A folder chosen in Options wins. Otherwise exports follow the project's own folder.
+        _model.ClearExportFolders();
+        if (settings.SoundtrackFolder is { } wav) _model.WavFolder = wav;
+        if (settings.PackFolder is { } pack) _model.PackFolder = pack;
+        if (settings.MidiFolder is { } midi) _model.MidiFolder = midi;
         _model.AutosaveFolder = settings.AutosaveFolder ?? DefaultAutosaveFolder;
     }
 
@@ -814,17 +841,17 @@ internal sealed partial class EditorGame : Xna.Game
     private EditorSettings FolderRow(EditorSettings settings, string label, string id, string current, string tip,
         string what, Func<EditorSettings, string?, EditorSettings> change)
     {
-        ImGui.Text(label);
+        Gui.Text(label);
         var text = _folderTexts.TryGetValue(id, out var kept) && kept.Length > 0 ? kept : current;
-        ImGui.SetNextItemWidth(480);
-        ImGui.InputText($"##{id}Folder", ref text, 500);
+        Gui.SetNextItemWidth(480);
+        Gui.InputText($"##{id}Folder", ref text, 500);
         _folderTexts[id] = text;
         Tip(tip);
-        if (ImGui.IsItemDeactivatedAfterEdit() && text.Trim().Trim('"') is { Length: > 0 } typed)
+        if (Gui.IsItemDeactivatedAfterEdit() && text.Trim().Trim('"') is { Length: > 0 } typed)
             settings = change(settings, typed);
-        ImGui.SameLine();
-        ImGui.BeginDisabled(_dialog is not null);
-        if (ImGui.Button($"Browse...##{id}"))
+        Gui.SameLine();
+        Gui.BeginDisabled(_dialog is not null);
+        if (Gui.Button($"Browse...##{id}"))
             Ask(() => FileDialogs.PickFolder($"Choose where {what} are saved", current), result =>
             {
                 if (result.Path is { } path)
@@ -835,14 +862,14 @@ internal sealed partial class EditorGame : Xna.Game
                 else if (result.Error is { } error) _model.Tell(error);
             });
         Tip("Choose a folder on this computer.");
-        ImGui.EndDisabled();
-        ImGui.SameLine();
-        if (ImGui.Button($"Default##{id}"))
+        Gui.EndDisabled();
+        Gui.SameLine();
+        if (Gui.Button($"Default##{id}"))
         {
             _folderTexts.Remove(id);
             settings = change(settings, null);
         }
-        Tip("Go back to the usual folder, beside the program.");
+        Tip("Go back to the usual folder: the folder of the project you saved or opened.");
         return settings;
     }
 
@@ -865,13 +892,13 @@ internal sealed partial class EditorGame : Xna.Game
             p.Name == _template && p.Genre == song.Genre && p.Style == project.Style && p.Seed == song.Seed)?.Name;
 
         Label("Template");
-        ImGui.SetNextItemWidth(200);
-        var open = ImGui.BeginCombo("##template", shown ?? "Choose...");
+        Gui.SetNextItemWidth(200);
+        var open = Gui.BeginCombo("##template", shown ?? "Choose...");
         if (open)
         {
             foreach (var preset in Catalog.Presets)
             {
-                if (ImGui.Selectable(preset.Name, preset.Name == shown))
+                if (Gui.Selectable(preset.Name, preset.Name == shown))
                 {
                     _template = preset.Name;
                     _seed = (int)preset.Seed;
@@ -879,61 +906,61 @@ internal sealed partial class EditorGame : Xna.Game
                 }
                 Tip($"{preset.Genre} in the {preset.Style} style, from seed {preset.Seed}.");
             }
-            ImGui.EndCombo();
+            Gui.EndCombo();
         }
         else Tip("Start from a ready-made combination of genre, style, seed and mood.");
 
-        ImGui.SameLine(0, 30);
+        Gui.SameLine(0, 30);
         Label("Genre");
-        ImGui.SetNextItemWidth(180);
-        open = ImGui.BeginCombo("##genre", song.Genre);
+        Gui.SetNextItemWidth(180);
+        open = Gui.BeginCombo("##genre", song.Genre);
         if (open)
         {
             foreach (var genre in Catalog.Genres)
             {
-                if (ImGui.Selectable(genre.Name, genre.Name == song.Genre)) _model.SetGenre(genre.Name);
+                if (Gui.Selectable(genre.Name, genre.Name == song.Genre)) _model.SetGenre(genre.Name);
                 Tip($"Write the same seed as {genre.Name.ToLowerInvariant()} music.");
             }
-            ImGui.EndCombo();
+            Gui.EndCombo();
         }
         else Tip("The kind of music: its chords, rhythms and melodies.");
 
-        ImGui.SameLine(0, 30);
+        Gui.SameLine(0, 30);
         Label("Style");
-        ImGui.SetNextItemWidth(180);
-        open = ImGui.BeginCombo("##style", project.Style);
+        Gui.SetNextItemWidth(180);
+        open = Gui.BeginCombo("##style", project.Style);
         if (open)
         {
             foreach (var style in Catalog.Styles)
             {
-                if (ImGui.Selectable(style.Name, style.Name == project.Style)) _model.SetStyle(style.Name);
+                if (Gui.Selectable(style.Name, style.Name == project.Style)) _model.SetStyle(style.Name);
                 Tip(style.Sampled
                     ? "Real instrument sounds, from a SoundFont you supply."
                     : "Instruments made by the built-in synthesizer.");
             }
-            ImGui.EndCombo();
+            Gui.EndCombo();
         }
         else Tip("The instruments that play the music.");
-        if (Catalog.FindStyle(project.Style).Sampled && project.SoundFont is null)
-            ImGui.TextWrapped("Realistic needs a SoundFont (.sf2). Load one on the FILES tab; until then a simple synth plays.");
+        if (project.EffectiveInstruments.Sampled && project.SoundFont is null)
+            Gui.TextWrapped("Realistic needs a SoundFont (.sf2). Load one on the FILES tab; until then a simple synth plays.");
     }
 
     // A heading in capitals, centered over the column it is in, like the headings on the PROJECT tab.
     private static void Section(string text)
     {
         text = text.ToUpperInvariant();
-        ImGui.Spacing();
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0, (ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(text).X) / 2));
-        ImGui.Text(text);
-        ImGui.Spacing();
+        Gui.Spacing();
+        Gui.SetCursorPosX(Gui.GetCursorPosX() + Math.Max(0, (Gui.GetContentRegionAvail().X - Gui.CalcTextSize(text).X) / 2));
+        Gui.Text(text);
+        Gui.Spacing();
     }
 
     // Text that sits to the left of the control after it.
     private static void Label(string text)
     {
-        ImGui.AlignTextToFramePadding();
-        ImGui.Text(text);
-        ImGui.SameLine();
+        Gui.AlignTextToFramePadding();
+        Gui.Text(text);
+        Gui.SameLine();
     }
 
     // The stingers beyond the first three, in the order they are drawn.
@@ -949,29 +976,31 @@ internal sealed partial class EditorGame : Xna.Game
         (StingerKind.LowTime, "Low time", "Play urgent, quickening pulses for a timer running low."),
         (StingerKind.PuzzleSolved, "Puzzle solved", "Play a satisfying resolving chord."),
         (StingerKind.AreaEntered, "Area entered", "Play a short title phrase for a new region."),
+        (StingerKind.Failure, "Failure", "Play a low, falling figure for a wrong answer, a locked door or a failed quest."),
+        (StingerKind.Reinforcements, "Reinforcements", "Play a rising call and drum roll for allies or a power-up arriving mid-fight."),
     ];
 
     // A tooltip for the item just drawn. It also shows on disabled items, so the person can learn why.
     private static void Tip(string text)
     {
-        if (!_tooltips || !ImGui.IsItemHovered(ImGuiHoveredFlags.ForTooltip | ImGuiHoveredFlags.AllowWhenDisabled)) return;
-        ImGui.BeginTooltip();
-        ImGui.PushTextWrapPos(ImGui.GetFontSize() * 24);
-        ImGui.TextUnformatted(text);
-        ImGui.PopTextWrapPos();
-        ImGui.EndTooltip();
+        if (!_tooltips || !Gui.IsItemHovered(GuiHoveredFlags.ForTooltip | GuiHoveredFlags.AllowWhenDisabled)) return;
+        Gui.BeginTooltip();
+        Gui.PushTextWrapPos(Gui.GetFontSize() * 24);
+        Gui.TextUnformatted(text);
+        Gui.PopTextWrapPos();
+        Gui.EndTooltip();
     }
 
     // A square button with a - or + drawn in its exact middle, half as large again as the text's own.
     private static bool SymbolButton(string id, bool plus, string tip)
     {
-        var side = ImGui.GetFrameHeight();
-        var pressed = ImGui.Button($"##{id}", new Vector2(side, side));
+        var side = Gui.GetFrameHeight();
+        var pressed = Gui.Button($"##{id}", new Vector2(side, side));
         Tip(tip);
-        var centre = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
-        var half = ImGui.GetFontSize() * 0.5f * 1.5f / 2 + 1;
-        var colour = ImGui.GetColorU32(ImGuiCol.Text);
-        var draw = ImGui.GetWindowDrawList();
+        var centre = (Gui.GetItemRectMin() + Gui.GetItemRectMax()) / 2;
+        var half = Gui.GetFontSize() * 0.5f * 1.5f / 2 + 1;
+        var colour = Gui.GetColorU32(GuiCol.Text);
+        var draw = Gui.GetWindowDrawList();
         draw.AddLine(centre - new Vector2(half, 0), centre + new Vector2(half, 0), colour, 2.5f);
         if (plus) draw.AddLine(centre - new Vector2(0, half), centre + new Vector2(0, half), colour, 2.5f);
         return pressed;
@@ -982,12 +1011,12 @@ internal sealed partial class EditorGame : Xna.Game
     // A square button with a play triangle, a stop square, or a triangle running into a bar for the ending.
     private static bool TransportButton(string id, Transport symbol)
     {
-        var side = ImGui.GetFrameHeight();
-        var pressed = ImGui.Button($"###{id}", new Vector2(side, side));
-        var centre = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
-        var colour = ImGui.GetColorU32(ImGuiCol.Text);
-        var draw = ImGui.GetWindowDrawList();
-        var half = ImGui.GetFrameHeight() * 0.25f;
+        var side = Gui.GetFrameHeight();
+        var pressed = Gui.Button($"###{id}", new Vector2(side, side));
+        var centre = (Gui.GetItemRectMin() + Gui.GetItemRectMax()) / 2;
+        var colour = Gui.GetColorU32(GuiCol.Text);
+        var draw = Gui.GetWindowDrawList();
+        var half = Gui.GetFrameHeight() * 0.25f;
         Vector2 At(float x, float y) => centre + new Vector2(x, y) * half;
         switch (symbol)
         {
@@ -1008,235 +1037,245 @@ internal sealed partial class EditorGame : Xna.Game
     private void MixerPanel()
     {
         var mix = _model.Project.Mix;
-        var sampled = Catalog.FindStyle(_model.Project.Style).Sampled && _model.Project.SoundFont is not null;
+        var sampled = _model.Project.EffectiveInstruments.Sampled && _model.Project.SoundFont is not null;
         Section("Tempo and octave");
         var tempo = _model.Project.Tempo;
-        ImGui.SetNextItemWidth(420);
-        if (ImGui.SliderInt("Tempo", ref tempo, 60, 200, "%d BPM")) _model.SetTempo(tempo);
+        Gui.SetNextItemWidth(420);
+        if (Gui.SliderInt("Tempo", ref tempo, 60, 200, "%d BPM")) _model.SetTempo(tempo);
         Tip("How fast the song plays, in beats per minute.");
         var octave = _model.Project.Octave;
-        ImGui.SetNextItemWidth(420);
-        if (ImGui.SliderInt("Octave", ref octave, -2, 2)) _model.SetOctave(octave);
+        Gui.SetNextItemWidth(420);
+        if (Gui.SliderInt("Octave", ref octave, -2, 2)) _model.SetOctave(octave);
         Tip("Move the whole song up or down by octaves.");
 
         Section("Parts");
         // Fixed widths for the labels and check boxes, and equal shares of the rest for the sliders. Stretch columns
         // sized from their contents kept shrinking, because a slider that fills its column asks for no width of its own.
-        if (ImGui.BeginTable("mixer", 7, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg | ImGuiTableFlags.NoSavedSettings))
+        if (Gui.BeginTable("mixer", 7, GuiTableFlags.SizingFixedFit | GuiTableFlags.RowBg | GuiTableFlags.NoSavedSettings))
         {
-            var scale = ImGui.GetFontSize() / 16;
-            ImGui.TableSetupColumn("Part", ImGuiTableColumnFlags.WidthFixed, 110 * scale);
+            var scale = Gui.GetFontSize() / 16;
+            Gui.TableSetupColumn("Part", GuiTableColumnFlags.WidthFixed, 110 * scale);
             foreach (var heading in (string[])["Volume", "Pan", "Reverb", "Echo"])
-                ImGui.TableSetupColumn(heading, ImGuiTableColumnFlags.WidthStretch, 1);
-            ImGui.TableSetupColumn("Mute", ImGuiTableColumnFlags.WidthFixed, 60 * scale);
-            ImGui.TableSetupColumn("Solo", ImGuiTableColumnFlags.WidthFixed, 60 * scale);
-            ImGui.TableHeadersRow();
+                Gui.TableSetupColumn(heading, GuiTableColumnFlags.WidthStretch, 1);
+            Gui.TableSetupColumn("Mute", GuiTableColumnFlags.WidthFixed, 60 * scale);
+            Gui.TableSetupColumn("Solo", GuiTableColumnFlags.WidthFixed, 60 * scale);
+            Gui.TableHeadersRow();
             foreach (var role in Enum.GetValues<Role>())
             {
                 var channel = mix[role];
                 var next = channel;
-                ImGui.PushID((int)role);
-                ImGui.TableNextColumn();
-                ImGui.TextColored(PartColor(role), role.ToString());
-                Tip($"The {role.ToString().ToLowerInvariant()} part.");
-                ImGui.PushStyleColor(ImGuiCol.SliderGrab, PartColor(role));
-                ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, PartColor(role));
+                Gui.PushID((int)role);
+                Gui.TableNextColumn();
+                Gui.TextColored(PartColor(role), role.Label());
+                Tip($"The {role.Label().ToLowerInvariant()} part.");
+                Gui.PushStyleColor(GuiCol.SliderGrab, PartColor(role));
+                Gui.PushStyleColor(GuiCol.SliderGrabActive, PartColor(role));
 
                 float volume = channel.Volume, pan = channel.Pan, reverb = channel.Reverb, echo = channel.Echo;
                 bool mute = channel.Mute, solo = channel.Solo;
                 if (Cell("##volume", ref volume, 0, 1.5f, "How loud this part is.")) next = next with { Volume = volume };
                 if (Cell("##pan", ref pan, -1, 1, "Where this part sits: left at -1, centre at 0, right at 1.")) next = next with { Pan = pan };
                 if (Cell("##reverb", ref reverb, 0, 1, "How much room sound this part gets.")) next = next with { Reverb = reverb };
-                ImGui.BeginDisabled(sampled);
+                Gui.BeginDisabled(sampled);
                 if (Cell("##echo", ref echo, 0, 1, "How much echo this part gets. Not used with a SoundFont.")) next = next with { Echo = echo };
-                ImGui.EndDisabled();
-                ImGui.TableNextColumn();
-                if (ImGui.Checkbox("##mute", ref mute)) next = next with { Mute = mute };
+                Gui.EndDisabled();
+                Gui.TableNextColumn();
+                if (Gui.Checkbox("##mute", ref mute)) next = next with { Mute = mute };
                 Tip("Silence this part.");
-                ImGui.TableNextColumn();
-                if (ImGui.Checkbox("##solo", ref solo)) next = next with { Solo = solo };
+                Gui.TableNextColumn();
+                if (Gui.Checkbox("##solo", ref solo)) next = next with { Solo = solo };
                 Tip("Hear only the parts marked solo.");
-                ImGui.PopStyleColor(2);
-                ImGui.PopID();
+                Gui.PopStyleColor(2);
+                Gui.PopID();
                 if (next != channel) _model.SetMix(_model.Project.Mix.With(role, next));
             }
-            ImGui.EndTable();
+            Gui.EndTable();
         }
 
         mix = _model.Project.Mix;
         Section("Shared effects");
         float room = mix.RoomSize, beats = mix.EchoBeats, feedback = mix.EchoFeedback;
-        ImGui.SetNextItemWidth(320);
-        if (ImGui.SliderFloat("Reverb room size", ref room, 0, 1, "%.2f")) _model.SetMix(mix with { RoomSize = room });
+        Gui.SetNextItemWidth(320);
+        if (Gui.SliderFloat("Reverb room size", ref room, 0, 1, "%.2f")) _model.SetMix(mix with { RoomSize = room });
         Tip("How large the room sounds. It is shared by every part.");
-        ImGui.BeginDisabled(sampled);
-        ImGui.SetNextItemWidth(320);
-        if (ImGui.SliderFloat("Echo time", ref beats, 0.25f, 2, "%.2f beats")) _model.SetMix(mix with { EchoBeats = beats });
+        Gui.BeginDisabled(sampled);
+        Gui.SetNextItemWidth(320);
+        if (Gui.SliderFloat("Echo time", ref beats, 0.25f, 2, "%.2f beats")) _model.SetMix(mix with { EchoBeats = beats });
         Tip("How long before each echo, in beats.");
-        ImGui.SetNextItemWidth(320);
-        if (ImGui.SliderFloat("Echo repeats", ref feedback, 0, 0.8f, "%.2f")) _model.SetMix(mix with { EchoFeedback = feedback });
+        Gui.SetNextItemWidth(320);
+        if (Gui.SliderFloat("Echo repeats", ref feedback, 0, 0.8f, "%.2f")) _model.SetMix(mix with { EchoFeedback = feedback });
         Tip("How many times an echo repeats before it fades.");
-        ImGui.EndDisabled();
+        Gui.EndDisabled();
 
         Section("SoundFonts");
-        ImGui.TextWrapped("The Realistic style plays through a SoundFont. Load one on the FILES tab. With a SoundFont " +
+        Gui.TextWrapped("The Realistic style plays through a SoundFont. Load one on the FILES tab. With a SoundFont " +
             "the echo and the per-part equalizer are not used, because every part comes out of one sampler; " +
             "the master equalizer still works.");
     }
 
     private static bool Cell(string id, ref float value, float min, float max, string tip)
     {
-        ImGui.TableNextColumn();
-        ImGui.SetNextItemWidth(-1);
-        var changed = ImGui.SliderFloat(id, ref value, min, max, "%.2f");
+        Gui.TableNextColumn();
+        Gui.SetNextItemWidth(-1);
+        var changed = Gui.SliderFloat(id, ref value, min, max, "%.2f");
         Tip(tip);
         return changed;
     }
 
     private void Shortcuts()
     {
-        var io = ImGui.GetIO();
-        if (ImGui.IsKeyPressed(ImGuiKey.F5, false)) _model.Play();
-        if (ImGui.IsKeyPressed(ImGuiKey.F6, false)) _model.Player.Stop();
-        for (var i = 0; i < States.Length; i++)
-            if (ImGui.IsKeyPressed(ImGuiKey.F1 + i, false)) _model.SetState(States[i]);
+        var io = Gui.GetIO();
+        if (Gui.IsKeyPressed(GuiKey.F5, false)) _model.Play();
+        if (Gui.IsKeyPressed(GuiKey.F6, false)) _model.Player.Stop();
+        for (var i = 0; i < ShortcutStates.Length; i++)
+            if (Gui.IsKeyPressed(GuiKey.F1 + i, false)) _model.SetState(_model.State(ShortcutStates[i]));
         if (!io.KeyCtrl) return;
-        if (ImGui.IsKeyPressed(ImGuiKey.S, false) && _model.Dirty) ChooseSaveLocation();
+        if (Gui.IsKeyPressed(GuiKey.S, false) && _model.Dirty) BeginSave();
         // While typing, undo belongs to the text box.
         if (io.WantTextInput) return;
-        if (ImGui.IsKeyPressed(ImGuiKey.Z, false)) _model.Undo();
-        if (ImGui.IsKeyPressed(ImGuiKey.Y, false)) _model.Redo();
+        if (Gui.IsKeyPressed(GuiKey.Z, false)) _model.Undo();
+        if (Gui.IsKeyPressed(GuiKey.Y, false)) _model.Redo();
     }
 
     private void ProjectBar()
     {
         var project = _model.Project;
         // The heading and the row under it are centered across the page.
-        var gap = ImGui.GetStyle().ItemSpacing.X;
-        var button = ImGui.GetStyle().FramePadding.X * 2;
-        var rowWidth = 330 + gap * 2 + ImGui.CalcTextSize("SAVE").X + button + ImGui.CalcTextSize("LOAD").X + button;
-        var middle = ImGui.GetStyle().WindowPadding.X + _contentWidth / 2;
-        ImGui.SetCursorPosX(middle - ImGui.CalcTextSize("FILE").X / 2);
-        Heading("FILE");
-        ImGui.SetCursorPosX(middle - rowWidth / 2);
-        ImGui.SetNextItemWidth(330);
-        ImGui.InputText("##file", ref _name, 80);
+        var gap = Gui.GetStyle().ItemSpacing.X;
+        var button = Gui.GetStyle().FramePadding.X * 2;
+        var rowWidth = 330 + gap * 3 + Gui.CalcTextSize("NEW").X + button + Gui.CalcTextSize("SAVE").X + button + Gui.CalcTextSize("LOAD").X + button;
+        var middle = Gui.GetStyle().WindowPadding.X + _contentWidth / 2;
+        Gui.SetCursorPosX(middle - Gui.CalcTextSize("PROJECT").X / 2);
+        Heading("PROJECT");
+        Gui.SetCursorPosX(middle - rowWidth / 2);
+        if (Gui.Button("NEW"))
+        {
+            if (_model.Dirty) _openNew = true;
+            else StartNewProject();
+        }
+        Tip("Start a new project from the defaults. Saved projects are not changed.");
+        Gui.SameLine();
+        Gui.SetNextItemWidth(330);
+        Gui.InputText("##file", ref _name, 80);
         Tip("The name suggested when you save. Each project is a .SHVLCHCK_SNDTRK_project file.");
-        ImGui.SameLine();
-        ImGui.BeginDisabled(_dialog is not null || !_model.Dirty);
-        if (ImGui.Button("SAVE")) ChooseSaveLocation();
+        Gui.SameLine();
+        Gui.BeginDisabled(_dialog is not null || !_model.Dirty);
+        if (Gui.Button("SAVE")) BeginSave();
         Tip(_model.Dirty ? $"Choose where to save this project. Shortcut: {Modifier}+S." : "Nothing to save yet. Make a change first.");
-        ImGui.EndDisabled();
-        ImGui.SameLine();
-        ImGui.BeginDisabled(_dialog is not null);
-        if (ImGui.Button("LOAD")) ChooseProjectToLoad();
+        Gui.EndDisabled();
+        Gui.SameLine();
+        Gui.BeginDisabled(_dialog is not null);
+        if (Gui.Button("LOAD")) ChooseProjectToLoad();
         Tip("Choose a saved project to open.");
-        ImGui.EndDisabled();
+        Gui.EndDisabled();
+
+        CreateFolderPrompt();
+        NewProjectPrompt();
 
         // Only used when the system has no file dialog to show.
         if (_listProjects)
         {
-            ImGui.OpenPopup("open");
+            Gui.OpenPopup("open");
             _listProjects = false;
         }
-        if (ImGui.BeginPopup("open"))
+        if (Gui.BeginPopup("open"))
         {
             var names = _model.ProjectNames();
-            if (names.Count == 0) ImGui.TextDisabled("No saved projects yet");
+            if (names.Count == 0) Gui.TextDisabled("No saved projects yet");
             foreach (var name in names)
             {
-                if (ImGui.Selectable(name))
+                if (Gui.Selectable(name))
                 {
                     _name = name;
                     _model.Open(name);
                 }
                 Tip($"Open {name}.");
             }
-            ImGui.EndPopup();
+            Gui.EndPopup();
         }
 
-        ImGui.Spacing();
+        Gui.Spacing();
         string title = project.Name, description = project.Description, author = project.Author, version = project.Version,
             website = project.Website, notes = project.Notes, notices = project.Notices;
         var edited = false;
-        var style = ImGui.GetStyle();
-        var line = ImGui.GetTextLineHeight();
+        var style = Gui.GetStyle();
+        var line = Gui.GetTextLineHeight();
         // The description is as tall as the fields and the notes beside it.
         var notesLines = 8;
         var box = line + style.FramePadding.Y * 2 + style.ItemSpacing.Y;
         var descriptionHeight = 2 * (line + style.ItemSpacing.Y + box) + line * notesLines + style.FramePadding.Y * 2;
-        if (ImGui.BeginTable("details", 2, ImGuiTableFlags.SizingStretchSame))
+        if (Gui.BeginTable("details", 2, GuiTableFlags.SizingStretchSame))
         {
-            ImGui.TableNextColumn();
+            Gui.TableNextColumn();
             // A little room is left on the right: a box's right border is drawn on the very edge of the column.
-            var column = ImGui.GetContentRegionAvail().X - 4;
-            var spacing = ImGui.GetStyle().ItemSpacing.X;
+            var column = Gui.GetContentRegionAvail().X - 4;
+            var spacing = Gui.GetStyle().ItemSpacing.X;
             // The version box is only as wide as its heading, and the name has the rest of the line.
-            var versionWidth = ImGui.CalcTextSize("VERSION").X;
+            var versionWidth = Gui.CalcTextSize("VERSION").X;
             edited |= Pair("NAME", "name", ref title, "What this project is called.", column - versionWidth - spacing,
                 "VERSION", "version", ref version, "The version of this project, such as 1.0.0.", versionWidth, 4);
             var half = (column - spacing) / 2;
             edited |= Pair("AUTHOR", "author", ref author, "Who made this project.", half,
                 "WEBSITE", "website", ref website, "Where to find this project or its author online.", half);
             edited |= Field("NOTES", "notes", ref notes, notesLines, "Anything you want to remember about this project.");
-            ImGui.TableNextColumn();
+            Gui.TableNextColumn();
             edited |= Field("DESCRIPTION", "description", ref description, 1, "What this project is.", descriptionHeight);
-            ImGui.EndTable();
+            Gui.EndTable();
         }
         edited |= Field("NOTICES", "notices", ref notices, 3, "Credits and license notices for the music and any files you imported.");
         if (edited) _model.SetDetails(title, description, author, version, notes, notices, website);
 
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
+        Gui.Spacing();
+        Gui.Separator();
+        Gui.Spacing();
         // Two points smaller than the rest, in light grey, as bullets with no space between them.
-        ImGui.PushFont(ImGui.GetFont(), ImGui.GetStyle().FontSizeBase - 2);
-        ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.8f, 0.8f, 0.8f, 1));
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(ImGui.GetStyle().ItemSpacing.X, 0));
-        ImGui.Text("OWNERSHIP");
+        Gui.PushFont(Gui.GetFont(), Gui.GetStyle().FontSizeBase - 2);
+        Gui.PushStyleColor(GuiCol.Text, new Vector4(0.8f, 0.8f, 0.8f, 1));
+        Gui.PushStyleVar(GuiStyleVar.ItemSpacing, new Vector2(Gui.GetStyle().ItemSpacing.X, 0));
+        Gui.Text("OWNERSHIP");
         foreach (var paragraph in Ownership.Notice.Split("\n\n"))
         {
-            ImGui.Bullet();
-            ImGui.SameLine();
-            ImGui.TextWrapped(paragraph);
+            Gui.Bullet();
+            Gui.SameLine();
+            Gui.TextWrapped(paragraph);
         }
-        ImGui.PopStyleVar();
-        ImGui.PopStyleColor();
-        ImGui.PopFont();
+        Gui.PopStyleVar();
+        Gui.PopStyleColor();
+        Gui.PopFont();
     }
 
     private static void Heading(string text)
     {
-        ImGui.Text(text);
+        Gui.Text(text);
     }
 
     // The multi-line box being typed in, if any, and whether it has just been chosen.
     private string? _editing;
     private bool _chosen;
 
-    // A box for longer text. Dear ImGui's own multi-line box cannot wrap lines, so the text is shown wrapped, and a
+    // A box for longer text. The multi-line box does not wrap lines, so the text is shown wrapped, and a
     // click turns the box into the editable one (which scrolls sideways) until the pointer goes elsewhere.
     private bool WrapBox(string id, ref string value, Vector2 size)
     {
         if (_editing != id)
         {
-            var style = ImGui.GetStyle();
-            ImGui.PushStyleColor(ImGuiCol.ChildBg, style.Colors[(int)ImGuiCol.FrameBg]);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, style.FramePadding);
-            ImGui.BeginChild($"##{id}view", size, ImGuiChildFlags.Borders, ImGuiWindowFlags.None);
-            if (value.Length > 0) ImGui.TextWrapped(value);
-            ImGui.EndChild();
-            ImGui.PopStyleVar();
-            ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered() && ImGui.IsMouseClicked(0))
+            var style = Gui.GetStyle();
+            Gui.PushStyleColor(GuiCol.ChildBg, style.Colors[(int)GuiCol.FrameBg]);
+            Gui.PushStyleVar(GuiStyleVar.WindowPadding, style.FramePadding);
+            Gui.BeginChild($"##{id}view", size, bordered: true);
+            if (value.Length > 0) Gui.TextWrapped(value);
+            Gui.EndChild();
+            Gui.PopStyleVar();
+            Gui.PopStyleColor();
+            if (Gui.IsItemHovered() && Gui.IsMouseClicked(0))
                 (_editing, _chosen) = (id, true);
             return false;
         }
 
-        if (_chosen) ImGui.SetKeyboardFocusHere();
-        var changed = ImGui.InputTextMultiline($"##{id}", ref value, 4000, size);
+        if (_chosen) Gui.SetKeyboardFocusHere();
+        var changed = Gui.InputTextMultiline($"##{id}", ref value, 4000, size);
         if (_chosen) _chosen = false;
-        else if (!ImGui.IsItemActive()) _editing = null;
+        else if (!Gui.IsItemActive()) _editing = null;
         return changed;
     }
 
@@ -1246,13 +1285,13 @@ internal sealed partial class EditorGame : Xna.Game
         string heading1, string id1, ref string value1, string tip1, float width1,
         string heading2, string id2, ref string value2, string tip2, float width2, float padding2 = -1)
     {
-        var gap = ImGui.GetStyle().ItemSpacing.X;
-        var left = ImGui.GetCursorPosX();
+        var gap = Gui.GetStyle().ItemSpacing.X;
+        var left = Gui.GetCursorPosX();
         Heading(heading1);
-        ImGui.SameLine(left + width1 + gap, 0);
+        Gui.SameLine(left + width1 + gap, 0);
         Heading(heading2);
         var changed = Box(id1, ref value1, tip1, width1);
-        ImGui.SameLine(0, gap);
+        Gui.SameLine(0, gap);
         changed |= Box(id2, ref value2, tip2, width2, padding2);
         return changed;
     }
@@ -1260,10 +1299,10 @@ internal sealed partial class EditorGame : Xna.Game
     // A one-line text box of the given width. A box as narrow as its heading needs less room round its text.
     private static bool Box(string id, ref string value, string tip, float width, float padding = -1)
     {
-        ImGui.SetNextItemWidth(width);
-        if (padding >= 0) ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(padding, ImGui.GetStyle().FramePadding.Y));
-        var changed = ImGui.InputText($"##{id}", ref value, 200);
-        if (padding >= 0) ImGui.PopStyleVar();
+        Gui.SetNextItemWidth(width);
+        if (padding >= 0) Gui.PushStyleVar(GuiStyleVar.FramePadding, new Vector2(padding, Gui.GetStyle().FramePadding.Y));
+        var changed = Gui.InputText($"##{id}", ref value, 200);
+        if (padding >= 0) Gui.PopStyleVar();
         Tip(tip);
         return changed;
     }
@@ -1274,7 +1313,7 @@ internal sealed partial class EditorGame : Xna.Game
         Heading(heading);
         if (lines == 1 && height == 0) return Box(id, ref value, tip, width);
         var changed = WrapBox(id, ref value,
-            new Vector2(-1, height > 0 ? height : ImGui.GetTextLineHeight() * lines + ImGui.GetStyle().FramePadding.Y * 2));
+            new Vector2(-1, height > 0 ? height : Gui.GetTextLineHeight() * lines + Gui.GetStyle().FramePadding.Y * 2));
         Tip(tip);
         return changed;
     }
@@ -1282,36 +1321,36 @@ internal sealed partial class EditorGame : Xna.Game
     // Shown on start-up, and again until the person decides, when the last session left unsaved work.
     private void RecoveryPopup()
     {
-        if (_model.CanRecover && !ImGui.IsPopupOpen("Unsaved work")) ImGui.OpenPopup("Unsaved work");
-        ImGui.SetNextWindowPos(ImGui.GetIO().DisplaySize / 2, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
-        if (!ImGui.BeginPopupModal("Unsaved work", ImGuiWindowFlags.AlwaysAutoResize)) return;
+        if (_model.CanRecover && !Gui.IsPopupOpen("Unsaved work")) Gui.OpenPopup("Unsaved work");
+        Gui.SetNextWindowPos(Gui.GetIO().DisplaySize / 2, GuiCond.Appearing, new Vector2(0.5f, 0.5f));
+        if (!Gui.BeginPopupModal("Unsaved work", GuiWindowFlags.AlwaysAutoResize)) return;
         if (!_model.CanRecover)
         {
-            ImGui.CloseCurrentPopup();
-            ImGui.EndPopup();
+            Gui.CloseCurrentPopup();
+            Gui.EndPopup();
             return;
         }
 
-        ImGui.Text("There is unsaved work from the previous session.");
-        ImGui.Spacing();
-        if (ImGui.Button("Listen", new Vector2(-1, 0))) _model.Listen();
+        Gui.Text("There is unsaved work from the previous session.");
+        Gui.Spacing();
+        if (Gui.Button("Listen", new Vector2(-1, 0))) _model.Listen();
         Tip("Play the unsaved work, to help you decide whether to keep it.");
-        ImGui.Spacing();
-        var half = (ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X) / 2;
-        if (ImGui.Button("Recover", new Vector2(half, 0)))
+        Gui.Spacing();
+        var half = (Gui.GetContentRegionAvail().X - Gui.GetStyle().ItemSpacing.X) / 2;
+        if (Gui.Button("Recover", new Vector2(half, 0)))
         {
             _model.Recover();
-            ImGui.CloseCurrentPopup();
+            Gui.CloseCurrentPopup();
         }
         Tip("Open the unsaved work. Save it to keep it.");
-        ImGui.SameLine();
-        if (ImGui.Button("Discard", new Vector2(half, 0)))
+        Gui.SameLine();
+        if (Gui.Button("Discard", new Vector2(half, 0)))
         {
             _model.DiscardRecovery();
-            ImGui.CloseCurrentPopup();
+            Gui.CloseCurrentPopup();
         }
         Tip("Delete the unsaved work for good.");
-        ImGui.EndPopup();
+        Gui.EndPopup();
     }
 
     // The dialog is the system's own, so it runs beside the editor and its answer is picked up in Update.
@@ -1340,11 +1379,116 @@ internal sealed partial class EditorGame : Xna.Game
         done?.Invoke(finished.Result);
     }
 
-    private void ChooseSaveLocation()
+    // The folder for this project's files: the project folder with the project's name.
+    private string NamedFolder() => Path.Combine(_model.ProjectFolder, string.Concat(_name.Trim()
+        .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c)));
+
+    private string? _askCreate;
+    private bool _openCreate;
+
+    // Saving starts in the project's own folder when there is one. When there is not, ask before making it.
+    private void BeginSave()
+    {
+        if (_name.Trim().Length == 0) ChooseSaveLocation(_model.ProjectFolder);
+        else if (Directory.Exists(NamedFolder())) ChooseSaveLocation(NamedFolder());
+        else (_askCreate, _openCreate) = (NamedFolder(), true);
+    }
+
+    private bool _openNew, _newAfterSave;
+
+    // Clears the project, and the name and seed typed beside it, as when the editor starts.
+    private void StartNewProject()
+    {
+        _model.NewProject();
+        _name = "my-theme";
+        _seed = Config.NewProject.Seed;
+    }
+
+    // Asked only when there is unsaved work, so that a stray click does not lose it.
+    private void NewProjectPrompt()
+    {
+        if (_openNew)
+        {
+            Gui.OpenPopup("New project");
+            _openNew = false;
+        }
+        Gui.SetNextWindowPos(Gui.GetIO().DisplaySize / 2, GuiCond.Appearing, new Vector2(0.5f, 0.5f));
+        if (!Gui.BeginPopupModal("New project", GuiWindowFlags.AlwaysAutoResize)) return;
+        Gui.PushTextWrapPos(Gui.GetFontSize() * 28);
+        Gui.TextUnformatted("This project has unsaved changes. Starting a new project discards them.");
+        Gui.PopTextWrapPos();
+        Gui.Spacing();
+        var wide = Gui.GetFontSize() * 11;
+        Gui.BeginDisabled(_dialog is not null);
+        if (Gui.Button("Save and start new", new Vector2(wide, 0)))
+        {
+            Gui.CloseCurrentPopup();
+            // The new project starts once the save has gone through. If it is cancelled or fails, this one stays open.
+            _newAfterSave = true;
+            BeginSave();
+        }
+        Tip("Save this project first, then start a new one. If the save is cancelled or fails, this project stays open.");
+        Gui.EndDisabled();
+        Gui.SameLine();
+        if (Gui.Button("Start new", new Vector2(120, 0)))
+        {
+            Gui.CloseCurrentPopup();
+            StartNewProject();
+        }
+        Tip("Throw away the unsaved changes and start a new project.");
+        Gui.SameLine();
+        if (Gui.Button("Keep working", new Vector2(120, 0))) Gui.CloseCurrentPopup();
+        Tip("Close this and go back to the project.");
+        Gui.EndPopup();
+    }
+
+    private void CreateFolderPrompt()
+    {
+        if (_askCreate is not { } folder) return;
+        if (_openCreate)
+        {
+            Gui.OpenPopup("Create project folder");
+            _openCreate = false;
+        }
+        Gui.SetNextWindowPos(Gui.GetIO().DisplaySize / 2, GuiCond.Appearing, new Vector2(0.5f, 0.5f));
+        if (!Gui.BeginPopupModal("Create project folder", GuiWindowFlags.AlwaysAutoResize)) return;
+        Gui.PushTextWrapPos(Gui.GetFontSize() * 28);
+        Gui.TextUnformatted($"There is no folder for this project yet. Create {folder}? Its audio, game packs, MIDI and SoundFonts start there.");
+        Gui.PopTextWrapPos();
+        Gui.Spacing();
+        if (Gui.Button("Create it", new Vector2(120, 0)))
+        {
+            _askCreate = null;
+            Gui.CloseCurrentPopup();
+            var start = folder;
+            try
+            {
+                Directory.CreateDirectory(folder);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _model.Tell($"Could not create {folder}: {e.Message}");
+                start = _model.ProjectFolder;
+            }
+            ChooseSaveLocation(start);
+        }
+        Tip("Make the folder and save into it.");
+        Gui.SameLine();
+        if (Gui.Button("Not now", new Vector2(120, 0)))
+        {
+            _askCreate = null;
+            Gui.CloseCurrentPopup();
+            ChooseSaveLocation(_model.ProjectFolder);
+        }
+        Tip($"Save in {_model.ProjectFolder} instead.");
+        Gui.EndPopup();
+    }
+
+    private void ChooseSaveLocation(string startFolder)
     {
         var name = string.Concat(_name.Trim().Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c));
         var suggested = (name.Length == 0 ? "untitled" : name) + ProjectFile.Extension;
-        Ask(() => FileDialogs.Save("Save project", _model.ProjectFolder, suggested, ProjectFile.Extension, "Soundtrack project"),
+        Ask(() => FileDialogs.Save("Save project", startFolder, suggested, ProjectFile.Extension, "Soundtrack project"),
             result =>
             {
                 if (result.Path is { } path)
@@ -1357,6 +1501,15 @@ internal sealed partial class EditorGame : Xna.Game
                     // Better a saved project in the usual place than none.
                     _model.Save(_name.Trim());
                     _model.Tell($"{_model.Message} ({error})");
+                }
+                var startNew = _newAfterSave;
+                _newAfterSave = false;
+                if (startNew && !_model.Dirty)
+                {
+                    // The new project replaces the message, so say both: what the save did and that a new project began.
+                    var saved = _model.Message.TrimEnd('.');
+                    StartNewProject();
+                    _model.Tell(saved.Length == 0 ? _model.Message : $"{saved}. Started a new project.");
                 }
             });
     }
@@ -1380,7 +1533,9 @@ internal sealed partial class EditorGame : Xna.Game
     // Fills a path box with a file the user picks, for the boxes that used to need a pasted path.
     private void BrowseInto(string title, string current, string extension, string kind, Action<string> picked)
     {
-        var folder = Path.GetDirectoryName(current.Trim().Trim('"')) ?? "";
+        var folder = Path.GetDirectoryName(current.Trim().Trim('"')) is { Length: > 0 } known
+            ? known
+            : _model.ProjectDataFolder ?? _model.ProjectFolder;
         Ask(() => FileDialogs.Open(title, folder, extension, kind), result =>
         {
             if (result.Path is { } path) picked(path);
@@ -1388,28 +1543,28 @@ internal sealed partial class EditorGame : Xna.Game
         });
     }
 
-    private unsafe void SongPanel(PlayerStatus status)
+    private void SongPanel(PlayerStatus status)
     {
         Section("Starting point");
         SoundBar();
         Section("Song");
-        if (ImGui.Button("Generate seed")) _model.Generate((ulong)_seed);
+        if (Gui.Button("Generate seed")) _model.Generate((ulong)_seed);
         Tip("Compose a song from the number in the box.");
-        ImGui.SameLine();
+        Gui.SameLine();
         // Wide enough for the largest seed there can be, with a little room at each side.
-        ImGui.SetNextItemWidth(ImGui.CalcTextSize($"{int.MaxValue}").X + ImGui.GetStyle().FramePadding.X * 2 + 8);
+        Gui.SetNextItemWidth(Gui.CalcTextSize($"{int.MaxValue}").X + Gui.GetStyle().FramePadding.X * 2 + 8);
         // Read as a long, so that a number too large for a seed stops at the largest instead of wrapping.
         long typed = _seed;
-        if (ImGui.InputScalar("##seed", ImGuiDataType.S64, &typed, ImGuiInputTextFlags.AutoSelectAll | ImGuiInputTextFlags.CharsDecimal))
+        if (Gui.InputScalar("##seed", ref typed, GuiInputTextFlags.AutoSelectAll | GuiInputTextFlags.CharsDecimal))
             _seed = (int)Math.Clamp(typed, 0, int.MaxValue);
-        if (ImGui.IsItemDeactivated() && ImGui.IsKeyPressed(ImGuiKey.Enter)) _model.Generate((ulong)_seed);
+        if (Gui.IsItemDeactivated() && Gui.IsKeyPressed(GuiKey.Enter)) _model.Generate((ulong)_seed);
         Tip("Type a seed and press Enter. The same seed in the same genre always gives the same song.");
-        ImGui.SameLine(0, 6);
+        Gui.SameLine(0, 6);
         if (SymbolButton("seedDown", plus: false, "Use the seed before this one.")) _seed = Math.Max(0, _seed - 1);
-        ImGui.SameLine(0, 6);
+        Gui.SameLine(0, 6);
         if (SymbolButton("seedUp", plus: true, "Use the next seed.")) _seed = (int)Math.Min(int.MaxValue, _seed + 1L);
-        ImGui.SameLine();
-        if (ImGui.Button("Random"))
+        Gui.SameLine();
+        if (Gui.Button("Random"))
         {
             _seed = Random.Shared.Next(1_000_000);
             _model.Generate((ulong)_seed);
@@ -1417,17 +1572,19 @@ internal sealed partial class EditorGame : Xna.Game
         Tip("Pick a seed at random and compose from it.");
 
         Section("Sections");
-        foreach (var section in (SectionKind[])[SectionKind.A, SectionKind.B])
+        foreach (var section in (SectionKind[])[SectionKind.A, SectionKind.B, SectionKind.C, SectionKind.Break])
         {
             var current = status.Playing && status.Section == section;
             var played = current ? (float)(status.Position / _model.Arranged.Song[section].LengthTicks) : 0;
             if (ProgressButton($"Section {section}", $"{section}", new Vector2(150, 0), played, bold: current))
                 _model.Player.GoTo(section);
-            Tip($"Move to section {section} at the end of the phrase. Sections loop until you move on.");
-            ImGui.SameLine();
+            Tip(section == SectionKind.Break
+                ? "Play the four bar break at the end of the phrase, then go back to A. It is not part of the usual loop."
+                : $"Move to section {section} at the end of the phrase. The song plays A, B, A, C and repeats.");
+            Gui.SameLine();
         }
-        ImGui.NewLine();
-        ImGui.Text(status.PendingSection is { } next ? $"{next} starts with the next phrase" : " ");
+        Gui.NewLine();
+        Gui.Text(status.PendingSection is { } next ? $"{next} starts with the next phrase" : " ");
 
         Section("Live waveform");
         LiveWaveform(status);
@@ -1442,76 +1599,101 @@ internal sealed partial class EditorGame : Xna.Game
         // A change of state happens at the next bar line, so the bar now playing is the last one before it.
         var next = status.Playing && status.PendingState != status.State ? status.PendingState : null;
         var barPlayed = (float)(status.Position % Music.TicksPerBar / Music.TicksPerBar);
-        foreach (var state in States)
+        var shown = 0;
+        foreach (var state in _model.States)
         {
+            if (shown++ % 3 != 0) Gui.SameLine(); // three to a row so the buttons stay inside the left column
             var current = state.Name == status.State;
             var label = char.ToUpperInvariant(state.Name[0]) + state.Name[1..];
             var coming = state.Name == next;
             var amount = coming ? barPlayed : current ? 1 : 0;
             if (ProgressButton(label, state.Name, new Vector2(150, 40), amount, fromRight: coming, bold: current))
                 _model.SetState(state);
-            Tip($"Change the music to {state.Name} on the next bar. Shortcut: F{Array.IndexOf(States, state) + 1}.");
-            if (state == GameState.Combat)
-                _combatButton = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
-            ImGui.SameLine();
+            var shortcut = Array.IndexOf(ShortcutStates, state.Name);
+            Tip($"Change the music to {state.Name} on the next bar." + (shortcut >= 0 ? $" Shortcut: F{shortcut + 1}." : ""));
+            if (state.Name == "combat")
+                _combatButton = (Gui.GetItemRectMin() + Gui.GetItemRectMax()) / 2;
         }
-        ImGui.NewLine();
-        ImGui.Text(status.PendingState is { } pending ? $"Changing to {pending} on the next bar" : " ");
+        Gui.Text(status.PendingState is { } pending ? $"Changing to {pending} on the next bar" : " ");
 
         var intensity = status.Intensity;
-        ImGui.SetNextItemWidth(300);
-        if (ImGui.SliderFloat("Intensity", ref intensity, 0, 1, "%.2f")) _model.Player.SetIntensity(intensity);
+        Gui.SetNextItemWidth(300);
+        if (Gui.SliderFloat("Intensity", ref intensity, 0, 1, "%.2f")) _model.Player.SetIntensity(intensity);
         Tip("How many layers play. A change of state sets it again.");
 
         Section("Stingers");
         StingerButton(StingerKind.Victory, "Victory", status);
-        Tip("Play a short winning fanfare over the music.");
-        ImGui.SameLine();
+        StingerTip(StingerKind.Victory, "Play a short winning fanfare over the music.");
+        Gui.SameLine();
         StingerButton(StingerKind.LevelUp, "Level up", status);
-        Tip("Play a short rising jingle over the music.");
-        ImGui.SameLine();
+        StingerTip(StingerKind.LevelUp, "Play a short rising jingle over the music.");
+        Gui.SameLine();
         StingerButton(StingerKind.GameOver, "Game over", status);
-        Tip("Play a short falling jingle over the music.");
-        ImGui.SameLine();
-        var ducked = status.Playing ? (ImGui.GetTime() - _duckStart) / DuckSeconds : 1;
+        StingerTip(StingerKind.GameOver, "Play a short falling jingle over the music.");
+        Gui.SameLine();
+        var ducked = status.Playing ? (Gui.GetTime() - _duckStart) / DuckSeconds : 1;
         if (ProgressButton("Dialog", "Dialog", default, ducked < 1 ? (float)ducked : 0))
         {
             _model.Player.Duck(seconds: DuckSeconds);
-            _duckStart = ImGui.GetTime();
+            _duckStart = Gui.GetTime();
         }
         Tip("Lower the music for two seconds, as for a line of dialogue.");
         for (var i = 0; i < MoreStingers.Length; i++)
         {
             var (kind, label, tip) = MoreStingers[i];
-            if (i % 5 != 0) ImGui.SameLine();
+            // Four to a row at most, and fewer when the next would not fit before the simulator column.
+            if (i % 4 != 0)
+            {
+                Gui.SameLine();
+                if (Gui.GetContentRegionAvail().X < Gui.CalcTextSize(label).X + Gui.GetStyle().FramePadding.X * 2) Gui.NewLine();
+            }
             StingerButton(kind, label, status);
-            Tip(tip);
+            StingerTip(kind, tip);
         }
     }
 
     private void SimulatorPanel(PlayerStatus status)
     {
         Section("Game simulator");
-        ImGui.SetNextItemWidth(300);
-        var changed = ImGui.SliderFloat("Health", ref _health, 0, 1, "%.2f");
+        Gui.SetNextItemWidth(300);
+        var changed = Gui.SliderFloat("Health", ref _health, 0, 1, "%.2f");
         Tip("The player's health. Below 0.30 the music switches to low health.");
-        changed |= ImGui.Checkbox("Enemies nearby", ref _enemies);
+        changed |= Gui.Checkbox("Enemies nearby", ref _enemies);
         Tip("Switch the music to combat while enemies are near.");
+        changed |= Gui.Checkbox("Boss fight", ref _boss);
+        Tip("A boss is fighting the player. Every part plays, counter-melody included.");
+        changed |= Gui.Checkbox("Being chased", ref _chased);
+        Tip("Something is chasing the player: a driving mix with no melody.");
+        changed |= Gui.Checkbox("Sneaking", ref _sneaking);
+        Tip("The player is sneaking: bass and light percussion only.");
+        changed |= Gui.Checkbox("In a safe place", ref _inSafePlace);
+        Tip("A town, shop or save room: harmony and melody only.");
+        changed |= Gui.Checkbox("Game paused", ref _paused);
+        Tip("The game is paused: a quiet, muffled mix.");
+        var (state, reason) = StateSimulator.Choose(new GameSituation(_health, _enemies, _boss, _chased, _sneaking, _inSafePlace, _paused));
+        Gui.TextWrapped($"State: {state}, because {reason}.");
+        Tip($"The first rule that matches wins, in this order: {StateSimulator.Order}.");
         if (changed)
         {
-            var wanted = _health < 0.3f ? GameState.LowHealth : _enemies ? GameState.Combat : GameState.Exploration;
+            var wanted = _model.State(state);
             if (wanted.Name != (status.PendingState ?? status.State)) _model.SetState(wanted);
         }
 
+        // Two columns of meters, so that all seven fit under the simulator without scrolling.
         Section("Layers");
+        var spacing = Gui.GetStyle().ItemSpacing.X;
+        var labelWidth = 0f;
         foreach (var role in Enum.GetValues<Role>())
         {
-            ImGui.PushStyleColor(ImGuiCol.PlotHistogram, PartColor(role));
-            ImGui.ProgressBar(status.LayerGains[(int)role], new Vector2(260, 0), "");
-            ImGui.PopStyleColor();
-            Tip($"How loud the {role.ToString().ToLowerInvariant()} layer is right now. Layers fade in and out with intensity.");
-            ImGui.SameLine();
-            ImGui.TextColored(PartColor(role), role.ToString());
+            // The second meter of a row starts at the same place in every row.
+            if ((int)role % 2 == 1) Gui.SameLine(0, Math.Max(spacing, 250 - 110 - spacing - labelWidth));
+            Gui.PushStyleColor(GuiCol.PlotHistogram, PartColor(role));
+            Gui.ProgressBar(status.LayerGains[(int)role], new Vector2(110, 0), "");
+            Gui.PopStyleColor();
+            Tip($"How loud the {role.Label().ToLowerInvariant()} layer is right now. Layers fade in and out with intensity.");
+            Gui.SameLine();
+            Gui.TextColored(PartColor(role), role.Label());
+            labelWidth = Gui.CalcTextSize(role.Label()).X;
         }
     }
 

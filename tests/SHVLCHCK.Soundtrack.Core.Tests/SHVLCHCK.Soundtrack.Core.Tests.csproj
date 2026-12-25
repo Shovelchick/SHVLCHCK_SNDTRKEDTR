@@ -11,6 +11,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="../../docs/schema/project.schema.json" Link="project.schema.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/SHVLCHCK.Soundtrack.Core/SHVLCHCK.Soundtrack.Core.csproj" />
   </ItemGroup>
 </Project>

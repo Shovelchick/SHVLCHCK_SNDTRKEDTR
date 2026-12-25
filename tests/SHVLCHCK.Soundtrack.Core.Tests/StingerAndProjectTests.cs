@@ -21,8 +21,9 @@ public sealed class StingerAndProjectTests : IDisposable
             foreach (var mode in Enum.GetValues<Mode>())
                 for (var tonic = 0; tonic < 12; tonic++)
                     for (var chord = 0; chord < 7; chord++)
+                      for (var version = 0; version < Stingers.Versions; version++)
                     {
-                        var stinger = Stingers.Write(kind, tonic, mode, chord);
+                        var stinger = Stingers.Write(kind, tonic, mode, chord, version: version);
                         foreach (var track in stinger.Tracks)
                             foreach (var note in track.Notes)
                             {
@@ -36,7 +37,7 @@ public sealed class StingerAndProjectTests : IDisposable
     public void EveryStingerHasItsOwnShapeAndLength()
     {
         var kinds = Enum.GetValues<StingerKind>();
-        Assert.Equal(13, kinds.Length);
+        Assert.Equal(15, kinds.Length);
 
         var melodies = new HashSet<string>();
         foreach (var kind in kinds)
@@ -48,6 +49,106 @@ public sealed class StingerAndProjectTests : IDisposable
             Assert.True(melodies.Add(string.Join(',', stinger[Role.Melody].Notes.Select(n => $"{n.Start}:{n.Pitch}"))), kind.ToString());
         }
         Assert.True(Stingers.Bars(StingerKind.PlayerDeath) < Stingers.Bars(StingerKind.GameOver));
+    }
+
+    [Fact]
+    public void EveryStingerHasThreeDifferentVersionsAndTheFirstIsTheOriginalTune()
+    {
+        Assert.Equal(3, Stingers.Versions);
+        var tunes = new HashSet<string>();
+        foreach (var kind in Enum.GetValues<StingerKind>())
+        {
+            Assert.Equal(Stingers.Versions, Stingers.VersionsOf(kind));
+            Assert.Same(Stingers.Defaults[kind], Stingers.Definition(kind, version: 0));
+            for (var version = 0; version < Stingers.Versions; version++)
+            {
+                var definition = Stingers.Definition(kind, version: version);
+                Assert.Equal(definition.Bars, Stingers.Bars(kind, version: version));
+                var melody = Stingers.Write(kind, 0, Mode.Major, 0, version: version)[Role.Melody].Notes;
+                Assert.NotEmpty(melody);
+                Assert.True(tunes.Add(string.Join(',', melody.Select(n => $"{n.Start}:{n.Length}:{n.Pitch}"))), $"{kind} version {version + 1}");
+            }
+        }
+        Assert.Equal(Enum.GetValues<StingerKind>().Length * Stingers.Versions, tunes.Count);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Stingers.Definition(StingerKind.Victory, version: Stingers.Versions));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Stingers.Definition(StingerKind.Victory, version: -1));
+    }
+
+    [Fact]
+    public void ACueHoldsItsOwnVersionsAndAFileKeepsAllThree()
+    {
+        var definitions = Stingers.Defaults.ToDictionary();
+        var changed = definitions[StingerKind.Victory];
+        definitions[StingerKind.Victory] = changed with { Bars = changed.Bars + 1 };
+
+        // Changing the first version leaves the saved alternates alone, and a cue without any has one version.
+        Assert.Equal(Stingers.Versions, Stingers.VersionsOf(StingerKind.Victory, definitions));
+        Assert.Equal(changed.Bars + 1, Stingers.Bars(StingerKind.Victory, definitions));
+        Assert.Equal(changed.Alternates![0].Bars, Stingers.Bars(StingerKind.Victory, definitions, 1));
+        definitions[StingerKind.Victory] = changed with { Alternates = [] };
+        Assert.Equal(1, Stingers.VersionsOf(StingerKind.Victory, definitions));
+        Assert.Equal(changed.Bars, Stingers.Bars(StingerKind.Victory, definitions, 2));
+
+        // The versions are written to the file, so a later change to the built-in tunes cannot alter the song.
+        var path = Path_("versions");
+        ProjectFile.Save(path, Project.FromSeed(3));
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        var victory = root["project"]!["stingerDefinitions"]!["Victory"]!;
+        Assert.Equal(Stingers.Versions - 1, victory["alternates"]!.AsArray().Count);
+        victory["alternates"]![1]!["bars"] = 7;
+        File.WriteAllText(path, root.ToJsonString());
+        var loaded = ProjectFile.Load(path);
+        Assert.Equal(7, Stingers.Bars(StingerKind.Victory, loaded.EffectiveStingers, 2));
+        Assert.Equal(Stingers.Defaults[StingerKind.Victory].Bars, Stingers.Bars(StingerKind.Victory, loaded.EffectiveStingers, 0));
+    }
+
+    [Fact]
+    public void ASchema4ProjectGetsTheBuiltInVersionsOnlyForCuesThatAreStillTheOriginal()
+    {
+        var path = Path_("schema4");
+        ProjectFile.Save(path, Project.FromSeed(4));
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        root["schemaVersion"] = 4;
+        var cues = root["project"]!["stingerDefinitions"]!.AsObject();
+        foreach (var (_, cue) in cues) cue!.AsObject().Remove("alternates");
+        cues["Victory"]!["bars"] = cues["Victory"]!["bars"]!.GetValue<int>() + 1;
+        File.WriteAllText(path, root.ToJsonString());
+
+        var loaded = ProjectFile.Load(path);
+        Assert.Equal(1, Stingers.VersionsOf(StingerKind.Victory, loaded.EffectiveStingers));
+        Assert.Equal(Stingers.Versions, Stingers.VersionsOf(StingerKind.LevelUp, loaded.EffectiveStingers));
+        Assert.Equal(Stingers.Defaults[StingerKind.LevelUp].Alternates![1].Bars, Stingers.Bars(StingerKind.LevelUp, loaded.EffectiveStingers, 2));
+
+        ProjectFile.Save(path, loaded);
+        Assert.Equal(ProjectFile.SchemaVersion, System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!["schemaVersion"]!.GetValue<int>());
+        Assert.Equal(1, Stingers.VersionsOf(StingerKind.Victory, ProjectFile.Load(path).EffectiveStingers));
+    }
+
+    [Fact]
+    public void ASchema5CueWithoutItsVersionsIsRejected()
+    {
+        var path = Path_("missing");
+        ProjectFile.Save(path, Project.FromSeed(4));
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        root["project"]!["stingerDefinitions"]!["Victory"]!.AsObject().Remove("alternates");
+        File.WriteAllText(path, root.ToJsonString());
+        Assert.Contains("alternates", Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path)).Message);
+    }
+
+    [Fact]
+    public void AProjectSavedWithThirteenCuesGetsTheNewOnesWhenOpened()
+    {
+        var path = Path_("old");
+        ProjectFile.Save(path, Project.FromSeed(5));
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        var cues = root["project"]!["stingerDefinitions"]!.AsObject();
+        Assert.True(cues.Remove("Failure"));
+        Assert.True(cues.Remove("Reinforcements"));
+        File.WriteAllText(path, root.ToJsonString());
+
+        var loaded = ProjectFile.Load(path);
+        Assert.Equal(Enum.GetValues<StingerKind>().Length, loaded.EffectiveStingers.Count);
+        Assert.Equal(Stingers.Defaults[StingerKind.Failure].Bars, loaded.EffectiveStingers[StingerKind.Failure].Bars);
     }
 
     [Fact]

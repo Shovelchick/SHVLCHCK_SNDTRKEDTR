@@ -21,8 +21,9 @@ public class GameStateTests
         Assert.Equal(("low health", 0.55f), (GameState.LowHealth.Name, GameState.LowHealth.Intensity));
         Assert.Equal(SongRenderer.OpenCutoff, GameState.Exploration.Cutoff);
         Assert.Equal(800f, GameState.LowHealth.Cutoff);
-        Assert.Equal([Role.Melody], GameState.LowHealth.Muted);
-        Assert.Empty(GameState.Combat.Muted);
+        Assert.Equal([Role.Melody, Role.CounterMelody], GameState.LowHealth.Muted);
+        Assert.Equal([Role.CounterMelody], GameState.Combat.Muted);
+        Assert.Empty(GameState.Boss.Muted);
     }
 
     [Theory]
@@ -70,8 +71,8 @@ public class GameStateTests
     }
 
     [Fact]
-    public void ACombatStatePlaysEveryLayer() =>
-        Assert.All(Enum.GetValues<Role>(), role => Assert.True(GameState.Combat.Plays(role, GameState.Combat.Intensity)));
+    public void ABossStatePlaysEveryLayer() =>
+        Assert.All(Enum.GetValues<Role>(), role => Assert.True(GameState.Boss.Plays(role, GameState.Boss.Intensity)));
 
     [Fact]
     public void AMusicEventIsAPlainValue()
@@ -168,6 +169,37 @@ public sealed class PackManifestTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_folder, "stems"));
         File.WriteAllBytes(Path.Combine(_folder, "stems", "a.bin"), [1, 2, 3]);
         Assert.Equal([1, 2, 3], PackManifest.ReadFile(_folder, "stems/a.bin"));
+    }
+
+    [Theory]
+    [InlineData("../outside.wav")]
+    [InlineData("stems/../../outside.wav")]
+    public void AFileNameThatLeavesTheFolderIsRefused(string name)
+    {
+        File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(_folder)!, "outside.wav"), [1]);
+        try { Assert.Throws<InvalidDataException>(() => PackManifest.ReadFile(_folder, name)); }
+        finally { File.Delete(Path.Combine(Path.GetDirectoryName(_folder)!, "outside.wav")); }
+    }
+
+    [Fact]
+    public void AFullPathAsAFileNameIsRefused()
+    {
+        var outside = Path.Combine(Path.GetTempPath(), $"shvlchck-outside-{Guid.NewGuid():N}.wav");
+        File.WriteAllBytes(outside, [1]);
+        try { Assert.Throws<InvalidDataException>(() => PackManifest.ReadFile(_folder, outside)); }
+        finally { File.Delete(outside); }
+    }
+
+    [Fact]
+    public void AMissingStemInAFolderPackIsAnIoErrorNotABundle()
+    {
+        var wav = StemPlayerTests.Wav(200, _ => 0);
+        File.WriteAllBytes(Path.Combine(_folder, "drums.wav"), wav);
+        var manifest = new PackManifest(PackManifest.CurrentVersion, 120, 48_000, 0, 100,
+            new() { ["exploration"] = "x.wav" }, new() { ["Drums"] = "drums.wav", ["Bass"] = "gone.wav", ["99"] = "none.wav" },
+            [], "o.wav", "s.mid", "n");
+        manifest.Save(_folder);
+        Assert.ThrowsAny<IOException>(() => StemPlayer.Load(_folder));
     }
 
     private string Zip(params (string Name, byte[] Bytes)[] entries)

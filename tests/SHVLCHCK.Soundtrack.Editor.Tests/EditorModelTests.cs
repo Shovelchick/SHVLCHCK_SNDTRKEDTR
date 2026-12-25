@@ -124,6 +124,28 @@ public sealed class EditorModelTests : IDisposable
     }
 }
 
+public class EditorProjectFolderTests
+{
+    [Fact]
+    public void ExportsFollowTheFolderOfTheProjectLastSavedUnlessSet()
+    {
+        var root = Directory.CreateTempSubdirectory("shvlchck").FullName;
+        var model = new EditorModel(root, root);
+        Assert.Equal(root, model.WavFolder);
+
+        var folder = Path.Combine(root, "theme");
+        Directory.CreateDirectory(folder);
+        model.SaveTo(Path.Combine(folder, "theme" + ProjectFile.Extension));
+        Assert.Equal((folder, folder, folder), (model.WavFolder, model.PackFolder, model.MidiFolder));
+
+        model.PackFolder = Path.Combine(root, "packs");
+        Assert.Equal((folder, Path.Combine(root, "packs")), (model.WavFolder, model.PackFolder));
+        model.ClearExportFolders();
+        Assert.Equal(folder, model.PackFolder);
+        Directory.Delete(root, recursive: true);
+    }
+}
+
 public class EditorSoundTests
 {
     [Fact]
@@ -210,7 +232,7 @@ public class EditorShapingTests
     {
         var wave = Model().Waveform();
         Assert.Equal(1000, wave.Peaks.Length);
-        Assert.InRange(wave.LoopStart, 0.1f, 0.13f); // two bars of eighteen
+        Assert.InRange(wave.LoopStart, 0.05f, 0.07f); // two bars of thirty-four
         Assert.Contains(wave.Peaks, p => p > 0.05f);
     }
 }
@@ -240,11 +262,49 @@ public sealed class EditorFileTests : IDisposable
     }
 
     [Fact]
-    public void ImportingMidiCanBeUndoneAndVaried()
+    public void TheBatchFindsProjectsInTheirOwnFoldersOnceEachAndSkipsRecoveryCopies()
+    {
+        var model = Model();
+        model.Save("top");
+        Directory.CreateDirectory(Path.Combine(_folder, "own"));
+        Directory.CreateDirectory(Path.Combine(_folder, "deep", "inner"));
+        model.SaveTo(Path.Combine(_folder, "own", "inside" + ProjectFile.Extension));
+        File.Copy(Path.Combine(_folder, "top" + ProjectFile.Extension), Path.Combine(_folder, "own", "top" + ProjectFile.Extension));
+        File.Copy(Path.Combine(_folder, "top" + ProjectFile.Extension), Path.Combine(_folder, "own", "old" + ProjectFile.LegacyExtension));
+        File.Copy(Path.Combine(_folder, "top" + ProjectFile.Extension), Path.Combine(_folder, "own", "old" + ProjectFile.Extension));
+        File.Copy(Path.Combine(_folder, "top" + ProjectFile.Extension), Path.Combine(_folder, "own", "autosave" + ProjectFile.Extension));
+        File.Copy(Path.Combine(_folder, "top" + ProjectFile.Extension), Path.Combine(_folder, "deep", "inner", "too-deep" + ProjectFile.Extension));
+
+        var files = model.ProjectFiles();
+
+        Assert.Equal(["inside", "old", "top"], files.Select(Path.GetFileNameWithoutExtension));
+        Assert.Equal(Path.Combine(_folder, "top" + ProjectFile.Extension), files[2]); // the copy in the projects folder wins
+        Assert.EndsWith(ProjectFile.Extension, files[1]); // the new extension wins over the old
+    }
+
+    [Fact]
+    public async Task TheBatchExportsAProjectSavedInItsOwnFolder()
+    {
+        var model = Model();
+        Directory.CreateDirectory(Path.Combine(_folder, "own"));
+        model.SaveTo(Path.Combine(_folder, "own", "inside" + ProjectFile.Extension));
+
+        model.ExportAllPacks();
+        await model.Job!;
+        model.Update(TimeSpan.Zero);
+
+        Assert.StartsWith("Exported 1 of 1 projects", model.Message);
+        Assert.True(File.Exists(Path.Combine(_folder, "own", "inside" + PackManifest.ArchiveExtension)));
+    }
+
+    [Fact]
+    public async Task ImportingMidiCanBeUndoneAndVaried()
     {
         var model = Model();
         model.Generate(8);
         model.ExportMidi();
+        await model.Job!;
+        model.Update(TimeSpan.Zero);
         var file = Directory.GetFiles(_folder, "*.mid").Single();
         model.Generate(9);
         model.ImportMidi(file);
@@ -282,6 +342,16 @@ public sealed class EditorSettingsTests : IDisposable
     }
 
     [Fact]
+    public void SavingSettingsLeavesNoTemporaryFileAndReplacesTheOldOne()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        new EditorSettings(1.5f).Save(path);
+        new EditorSettings(2f).Save(path);
+        Assert.Equal(2f, EditorSettings.Load(path).Scale);
+        Assert.Equal([path], Directory.GetFiles(_folder));
+    }
+
+    [Fact]
     public void ATemplateBringsItsMood()
     {
         var model = new EditorModel(_folder, _folder);
@@ -289,5 +359,23 @@ public sealed class EditorSettingsTests : IDisposable
         model.UsePreset(boss);
         Assert.Equal((boss.Mood, boss.Genre), (model.Project.Mood, model.Project.Song.Genre));
         Assert.True(model.PlayingTempo > model.Project.Tempo);
+    }
+
+    [Fact]
+    public void ATemplateKeepsTheProjectDetailsAndNewClearsThem()
+    {
+        var model = new EditorModel(_folder, _folder);
+        model.SetDetails("Dungeon", "Deep", "Sam", "2.1", "Notes here", "A notice", "example.com");
+        model.SetSoundFont(Path.Combine(_folder, "missing.sf2")); // fails, so no path is kept
+
+        model.UsePreset(SHVLCHCK.Soundtrack.Core.Catalog.Presets.Single(p => p.Name == "Town"));
+
+        var project = model.Project;
+        Assert.Equal(("Dungeon", "Deep", "Sam", "2.1", "Notes here", "A notice", "example.com"),
+            (project.Name, project.Description, project.Author, project.Version, project.Notes, project.Notices, project.Website));
+        Assert.Equal("Adventure", project.Song.Genre);
+
+        model.NewProject();
+        Assert.Equal(("", "", "", ""), (model.Project.Name, model.Project.Description, model.Project.Author, model.Project.Notes));
     }
 }

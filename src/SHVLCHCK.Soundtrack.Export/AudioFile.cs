@@ -41,8 +41,18 @@ public static class AudioFile
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(comment);
-        if (format == AudioFormat.Wav) WavFile.Write(path, samples, sampleRate, comment, loop);
-        else WriteOgg(path, samples, sampleRate, comment, loop);
+        // Written beside the real file and renamed when it is whole, so that a file is never left half-written.
+        var temporary = path + ".tmp";
+        try
+        {
+            if (format == AudioFormat.Wav) WavFile.Write(temporary, samples, sampleRate, comment, loop);
+            else WriteOgg(temporary, samples, sampleRate, comment, loop);
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
     }
 
     private static void WriteOgg(string path, ReadOnlySpan<float> samples, int sampleRate, string comment,
@@ -70,7 +80,7 @@ public static class AudioFile
 
         var state = ProcessingState.Create(info);
         float[][] channels = [new float[Block], new float[Block]];
-        // Players of this encoder's output start one block in (checked with NVorbis), so put a block of
+        // Players of this encoder's output start one block in (checked with a second Ogg Vorbis decoder), so put a block of
         // silence in front. Without it the music would start late and the loop points would be wrong.
         var frames = samples.Length / 2;
         var total = frames + Priming;

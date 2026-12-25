@@ -7,5 +7,6 @@
   <ItemGroup>
     <EmbeddedResource Include="Genres\*.json" LogicalName="Genres.%(Filename)" />
     <EmbeddedResource Include="Styles\*.json" LogicalName="Styles.%(Filename)" />
+    <EmbeddedResource Include="Stingers\*.json" LogicalName="Stingers.%(Filename)" />
   </ItemGroup>
 </Project>
