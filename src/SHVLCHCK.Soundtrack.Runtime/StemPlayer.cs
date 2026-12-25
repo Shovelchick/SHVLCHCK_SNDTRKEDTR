@@ -2,7 +2,6 @@
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
-using System.Buffers.Binary;
 using SHVLCHCK.Soundtrack.Audio.Dsp;
 using SHVLCHCK.Soundtrack.Audio;
 using SHVLCHCK.Soundtrack.Core;
@@ -12,7 +11,7 @@ namespace SHVLCHCK.Soundtrack.Runtime;
 /// <summary>
 /// Plays the pre-rendered stems of a game pack, for machines that cannot spare the time to synthesise.
 /// States and intensity fade layers as <see cref="SoundtrackPlayer"/> does; tempo, key and notes are
-/// fixed. Needs WAV stems.
+/// fixed. Reads WAV or Ogg Vorbis stems; Ogg stems are decoded when the pack is loaded, so loading takes longer.
 /// </summary>
 public sealed class StemPlayer
 {
@@ -41,9 +40,12 @@ public sealed class StemPlayer
     {
         _manifest = manifest;
         state = Resolve(state);
-        foreach (var (name, file) in manifest.Stems)
-            if (Enum.TryParse<Role>(name, out var role))
-                _stems[(int)role] = ReadWav(PackManifest.ReadFile(pack, file), file);
+        // The files are read side by side, which matters for Ogg, whose decoding takes a while.
+        var roles = manifest.Stems.Where(s => Enum.TryParse<Role>(s.Key, out _)).ToArray();
+        var loaded = new short[roles.Length][];
+        try { Parallel.For(0, roles.Length, i => loaded[i] = ReadAudio(pack, roles[i].Value, manifest.SampleRate)); }
+        catch (AggregateException e) when (e.InnerExceptions[0] is InvalidDataException bad) { throw new InvalidDataException(bad.Message, bad); }
+        for (var i = 0; i < roles.Length; i++) _stems[(int)Enum.Parse<Role>(roles[i].Key)] = loaded[i];
 
         var lengths = _stems.OfType<short[]>().Select(s => s.Length / 2).ToList();
         if (lengths.Count == 0) throw new InvalidDataException("The pack has no stems.");
@@ -53,7 +55,7 @@ public sealed class StemPlayer
         _barFrames = 4 * 60.0 / manifest.Bpm * manifest.SampleRate;
         if (manifest.Break is { } breakFile && manifest.BreakFrames > 0)
         {
-            _break = ReadWav(PackManifest.ReadFile(pack, breakFile), breakFile);
+            _break = ReadAudio(pack, breakFile, manifest.SampleRate);
             _breakFrames = Math.Min(manifest.BreakFrames, _break.Length / 2);
         }
 
@@ -186,33 +188,9 @@ public sealed class StemPlayer
         _right.Set(SongRenderer.SampleRate, cutoff, 0.707f);
     }
 
-    // Reads the 16 bit stereo WAV files the exporter writes.
-    private static short[] ReadWav(byte[] bytes, string name)
+    private static short[] ReadAudio(string pack, string file, int sampleRate)
     {
-        ReadOnlySpan<byte> file = bytes;
-        if (file.Length >= 12 && file[..4].SequenceEqual("RIFF"u8) && file[8..12].SequenceEqual("WAVE"u8))
-        {
-            var stereo16 = false;
-            for (var at = 12; at + 8 <= file.Length;)
-            {
-                var id = file.Slice(at, 4);
-                var size = BinaryPrimitives.ReadInt32LittleEndian(file[(at + 4)..]);
-                if (size < 0 || size > file.Length - at - 8) break;
-                var body = file.Slice(at + 8, size);
-                if (id.SequenceEqual("fmt "u8) && size >= 16)
-                    stereo16 = BinaryPrimitives.ReadInt16LittleEndian(body) == 1
-                        && BinaryPrimitives.ReadInt16LittleEndian(body[2..]) == 2
-                        && BinaryPrimitives.ReadInt16LittleEndian(body[14..]) == 16;
-                else if (id.SequenceEqual("data"u8) && stereo16)
-                {
-                    var samples = new short[size / 2];
-                    for (var i = 0; i < samples.Length; i++)
-                        samples[i] = BinaryPrimitives.ReadInt16LittleEndian(body[(i * 2)..]);
-                    return samples;
-                }
-                at += 8 + size + (size & 1);
-            }
-        }
-        throw new InvalidDataException($"{Path.GetFileName(name)} is not a 16 bit stereo WAV file.");
+        var (samples, rate) = PackAudio.Read(pack, file);
+        return rate == sampleRate ? samples : throw new InvalidDataException($"{Path.GetFileName(file)} is {rate} Hz, not {sampleRate} Hz.");
     }
 }

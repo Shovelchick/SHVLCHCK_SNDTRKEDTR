@@ -98,7 +98,7 @@ to the second pass. This lets release and effect tails come from the first pass.
 `-loop.wav` file is that second pass alone, ready for continuous repetition. Neither
 includes the outro. WAV files are 48 kHz, stereo, 16-bit PCM. OGG files are Ogg Vorbis, with the
 loop points stored as `LOOPSTART` and `LOOPLENGTH` tags. Both land in the same audio folder.
-OGG is lossy and the engine's built-in stem player cannot read it; use WAV for game-pack stems.
+OGG is lossy but much smaller. The engine's stem player reads both, so OGG works for game packs too.
 
 A host that ignores embedded loop points will play the full file once or repeat from its
 beginning, including the intro. Use the loop-only file for simple looping or configure
@@ -108,8 +108,8 @@ properly prepared loop without checking its seam.
 ## Export a game pack
 
 1. Open **Files**.
-2. Select **WAV** (lossless PCM; required for the engine's built-in stem player) or
-   **OGG** (compressed Ogg Vorbis).
+2. Select **WAV** (lossless PCM; loads fastest) or
+   **OGG** (compressed Ogg Vorbis, far smaller; the game library decodes it while the pack loads).
 3. Click **Export game pack**.
 4. Wait for the background job's status message; keep the editor open.
 5. Find the resulting file in the `sndtrk` folder (or the game-pack folder set in Options).

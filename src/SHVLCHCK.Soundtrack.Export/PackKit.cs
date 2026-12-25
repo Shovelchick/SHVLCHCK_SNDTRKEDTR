@@ -17,7 +17,7 @@ public static class PackKit
     public const string ReadmeName = "README.md", SetupName = "SoundtrackSetup.cs";
 
     /// <summary>
-    /// Writes the instructions, and for a pack of WAV stems the C# file, into a pack folder.
+    /// Writes the instructions and the C# file into a pack folder. Packs of WAV and of Ogg Vorbis audio are played the same way.
     /// </summary>
     /// <param name="folder">The pack folder, which holds the manifest already.</param>
     /// <param name="packName">The pack's name, as its file is named.</param>
@@ -28,7 +28,7 @@ public static class PackKit
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         ArgumentException.ThrowIfNullOrWhiteSpace(packName);
         ArgumentNullException.ThrowIfNull(manifest);
-        var playable = manifest.Stems.Count > 0 && manifest.Stems.Values.All(file => file.EndsWith(".wav", StringComparison.OrdinalIgnoreCase));
+        var playable = manifest.Stems.Count > 0;
 
         if (playable) File.WriteAllText(Path.Combine(folder, SetupName), Setup(manifest));
         File.WriteAllText(Path.Combine(folder, ReadmeName), Readme(packName, manifest, playable));
@@ -59,7 +59,6 @@ public static class PackKit
         Line();
         Line("using System;");
         Line("using System.Collections.Generic;");
-        Line("using System.IO;");
         Line("using System.Linq;");
         Line("using Microsoft.Xna.Framework.Audio;");
         Line("using SHVLCHCK.Soundtrack.MonoGame;");
@@ -85,7 +84,7 @@ public static class PackKit
         Line("        foreach (var (name, file) in manifest.Stingers)");
         Line("        {");
         Line("            var files = manifest.StingerVersions is { } versions && versions.TryGetValue(name, out var all) ? all : [file];");
-        Line("            _stingers[name] = [.. files.Select(f => SoundEffect.FromStream(new MemoryStream(PackManifest.ReadFile(pack, f))))];");
+        Line("            _stingers[name] = [.. files.Select(f => PackSounds.Load(pack, f))];");
         Line("        }");
         Line();
         Line("        // The music plays on its own thread; Update only matters where the fallback output is used.");
@@ -180,13 +179,11 @@ public static class PackKit
         }
         Line($"| `{ReadmeName}` | This file |");
         Line();
-        if (playable) PlayableInstructions(Line, packName, manifest.Break is not null);
+        if (playable) PlayableInstructions(Line, packName, manifest.Break is not null, manifest.Stems.Values.Any(PackAudio.IsOgg));
         else
         {
-            Line("## Playing it");
             Line();
-            Line("The audio in this pack is Ogg Vorbis, which SHVLCHCK's own stem player cannot read. Export the pack again with");
-            Line("**WAV** chosen on the FILES tab to get a C# file for MonoGame. To use these files in another engine, ");
+            Line("This pack has no stems, so there is no C# file for it. To use its files in another engine,");
             Line("read the next section.");
             Line();
         }
@@ -208,7 +205,7 @@ public static class PackKit
         return text.ToString();
     }
 
-    private static void PlayableInstructions(Action<string> line, string packName, bool hasBreak)
+    private static void PlayableInstructions(Action<string> line, string packName, bool hasBreak, bool ogg)
     {
         line("## Add it to your MonoGame game");
         line("");
@@ -268,6 +265,7 @@ public static class PackKit
         line("   A stinger plays at once over the music; it does not wait for the beat, and the music does not duck for it.");
         line("   Every stinger has several versions, and `PlayStinger` never plays the same one twice in a row. `PlayStinger(\"Victory\", 0)` plays one version in particular.");
         if (hasBreak) line("   `_music.PlayBreak()` plays the quiet break on the next bar and then goes back to the start of A.");
+        if (ogg) line("   This pack is Ogg Vorbis, which is much smaller than WAV. The library decodes it while the pack loads, so `new SoundtrackSetup(...)` takes a moment longer (do it behind a loading screen), and the decoded music then takes the same memory a WAV pack would.");
         line("   The stem player has a fixed tempo and key. For music that changes live, use `SoundtrackPlayer` from the same libraries (see the manual).");
         line("");
     }

@@ -8,7 +8,8 @@ SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [rele
 
 > Please see the [release notes](rn/rn0.9.5.0.md) for more details.
 
-- Version update only. There are no other changes yet.
+- Game packs exported as OGG now play in games. `StemPlayer` reads WAV or OGG stems and break, and the generated `SoundtrackSetup.cs` (now also written for OGG packs) decodes OGG stingers through the new `PackSounds.Load`. OGG is decoded when the pack loads, which takes longer than WAV; the decoded music takes the same memory.
+- New `PackAudio` (Runtime) reads a pack's audio file. The Ogg Vorbis reader moved from `SHVLCHCK.Soundtrack.Export` to `SHVLCHCK.Soundtrack.Audio`. No new libraries.
 - The version is 0.9.5.0.
 
 ## 0.9.4.0 (2026-12-25)

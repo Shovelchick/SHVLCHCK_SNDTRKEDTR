@@ -7,7 +7,7 @@
 | Strategy | Advantages | Trade-offs |
 | --- | --- | --- |
 | Live synthesis: `SoundtrackPlayer` | Gameplay-driven state, section, tempo, octave, mood revisions, key-aware cues and events | Needs synthesis CPU and suitable audio output |
-| Pre-rendered stems: `StemPlayer` | Synchronized adaptive layers with lower synthesis cost | Loads WAV stems into RAM; fixed tempo/key/notes; fewer runtime controls |
+| Pre-rendered stems: `StemPlayer` | Synchronized adaptive layers with lower synthesis cost | Loads WAV or OGG stems into RAM (OGG is decoded at load); fixed tempo/key/notes; fewer runtime controls |
 | Ordinary audio playback | Use existing audio system with state mixes or loop-only files | Game must implement transitions, cue mixing and loop handling |
 
 Only the live runtime can generate new arrangements and stingers as it plays. Exporting a
@@ -260,7 +260,7 @@ through its optional `states` argument.
 
 ## Play pre-rendered stems
 
-Export a WAV game pack first. Pass the `.sndtrk` file to `StemPlayer.Load`, or an unpacked
+Export a game pack first, in WAV or OGG. Pass the `.sndtrk` file to `StemPlayer.Load`, or an unpacked
 pack folder (the directory containing `manifest.json`), not the manifest file itself.
 
 ```csharp
@@ -287,8 +287,8 @@ _stems = null;
 ```
 
 The field declarations and statements above belong in the corresponding lifecycle
-methods; `packFolder` is your deployed folder path. `StemPlayer` reads 48 kHz,
-16-bit stereo WAV stems into memory (do not use an OGG pack). It aligns all stems
+methods; `packFolder` is your deployed folder path. `StemPlayer` reads 48 kHz stereo
+stems into memory, either 16-bit WAV or Ogg Vorbis. An OGG pack is much smaller on disk, but its stems are decoded when the pack loads, which takes a moment (do it behind a loading screen), and the decoded music takes the same memory as a WAV pack. It aligns all stems
 and loops according to the manifest. State changes fade gains and adjust the filter.
 Its public control interface has State, SetState, SetStateByName, HasBreak, PlayBreak and Render; it is not a drop-in
 replacement for all live player capabilities. For a different intensity, submit a new
@@ -304,7 +304,7 @@ Every `.sndtrk` file the editor exports holds, beside the stems and `manifest.js
 - `README.md`: setup steps for MonoGame, the pack's contents, how to get the runtime libraries, and the loop points for any other engine.
 - `SoundtrackSetup.cs`: a class written for that pack. It loads the pack, plays and updates it, changes state with `SetState`, has a method for each state the pack contains (for example `Combat()`), and plays each stinger by name (`PlayStinger("Victory")` plays a different one of its three versions each time, `PlayStinger("Victory", 0)` a particular one). Copy it into your game and change its namespace.
 
-The runtime libraries are not in the pack. The README says how to get them: build the repository and reference `SHVLCHCK.Soundtrack.MonoGame`, reference the built DLLs, or use NuGet packages if they are published. A pack exported as OGG gets only the README, because `StemPlayer` needs WAV.
+The runtime libraries are not in the pack. The README says how to get them: build the repository and reference `SHVLCHCK.Soundtrack.MonoGame`, reference the built DLLs, or use NuGet packages if they are published. A pack exported as OGG gets the same files, and the generated `SoundtrackSetup.cs` decodes its stingers with `PackSounds.Load`.
 
 ## Audio output and deployment
 

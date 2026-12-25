@@ -66,7 +66,7 @@ Options can point the project, audio, pack, MIDI and recovery folders somewhere 
 ## File formats
 
 - **`.SHVLCHCK_SNDTRK_project`** is a project: indented JSON that you can read and edit by hand. Older `.shvlproj` files still load, and older schemas are upgraded.
-- **`.sndtrk`** is a game pack: a zip file holding a folder named after the project, with `manifest.json`, one mix for each game state, one stem for each part, stingers, the outro, the song as MIDI, a `README.md` with setup steps and a ready-to-paste `SoundtrackSetup.cs` written for that pack. Unzip one to see the layout. A pack in Ogg Vorbis gets the README but no C# file, because the stem player reads WAV.
+- **`.sndtrk`** is a game pack: a zip file holding a folder named after the project, with `manifest.json`, one mix for each game state, one stem for each part, stingers, the outro, the song as MIDI, a `README.md` with setup steps and a ready-to-paste `SoundtrackSetup.cs` written for that pack. Unzip one to see the layout. A pack in Ogg Vorbis gets the same files, and the stem player decodes it when it loads.
 
 ## Build and run
 

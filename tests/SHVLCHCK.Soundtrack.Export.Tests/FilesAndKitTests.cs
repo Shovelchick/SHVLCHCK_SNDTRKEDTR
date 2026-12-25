@@ -258,13 +258,21 @@ public class PackKitTests : IDisposable
     }
 
     [Fact]
-    public void AnOggPackGetsNoSetupFileAndTheReadmeSaysToUseWav()
+    public void AnOggPackGetsTheSameSetupFileAndTheReadmeSaysItIsDecodedOnLoad()
     {
         PackKit.Write(_folder, "Pack", Manifest(stemFile: "stems/drums.ogg"));
-        Assert.False(File.Exists(Path.Combine(_folder, PackKit.SetupName)));
-        Assert.Contains("Ogg Vorbis", Readme);
-        Assert.Contains("**WAV**", Readme);
-        Assert.DoesNotContain("Add it to your MonoGame game", Readme);
+        Assert.True(File.Exists(Path.Combine(_folder, PackKit.SetupName)));
+        Assert.Contains("PackSounds.Load(pack, f)", Setup);
+        Assert.Contains("Add it to your MonoGame game", Readme);
+        Assert.Contains("decodes it while the pack loads", Readme);
+        Assert.DoesNotContain("**WAV**", Readme);
+    }
+
+    [Fact]
+    public void AWavPackReadmeDoesNotTalkAboutDecoding()
+    {
+        PackKit.Write(_folder, "Pack", Manifest());
+        Assert.DoesNotContain("decodes it while", Readme);
     }
 
     [Fact]

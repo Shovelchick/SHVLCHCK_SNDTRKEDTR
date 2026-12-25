@@ -81,7 +81,7 @@ The built-in screenshot command can exercise the supported scales.
 | Batch export skips files | Only saved `.SHVLCHCK_SNDTRK_project` and `.shvlproj` files directly in the projects folder are included. Inspect reported failures and bank paths. |
 | Pack overwrites an old version | Use a separate export destination or archive earlier packs before exporting again. |
 | Loop repeats intro / clicks at seam | Check player loop-point support and use manifest frame bounds or the loop-only WAV. Test the actual target decoder. |
-| StemPlayer cannot read pack | Export WAV, not OGG; verify manifest and relative files, 48 kHz and 16-bit stereo format. |
+| StemPlayer cannot read pack | Verify the manifest and relative files; stems must be 48 kHz stereo, WAV (16-bit) or Ogg Vorbis. |
 | MIDI sounds different in another program | MIDI is note data; instrument, effects, key handling and tempo interpretation depend on the host. |
 
 ## Repository component reference

@@ -75,6 +75,56 @@ public sealed class PackAndMidiTests : IDisposable
     }
 
     [Fact]
+    public void AnOggPackPlaysLikeTheWavPackOfTheSameSong()
+    {
+        var song = Composer.Compose(4);
+        GamePack.Export(song, At("wav"), AudioFormat.Wav, bpm: 150);
+        GamePack.Export(song, At("ogg"), AudioFormat.Ogg, bpm: 150);
+
+        var (wav, ogg) = (StemPlayer.Load(At("wav"), GameState.Combat), StemPlayer.Load(At("ogg"), GameState.Combat));
+        Assert.True(ogg.HasBreak);
+        var (a, b) = (new float[96_000], new float[96_000]);
+        wav.Render(a);
+        ogg.Render(b);
+
+        double Rms(float[] s) => Math.Sqrt(s.Average(x => (double)x * x));
+        double error = Math.Sqrt(a.Zip(b, (x, y) => (double)(x - y) * (x - y)).Average());
+        Assert.True(Rms(b) > 0.01);
+        Assert.True(error < Rms(a) * 0.3, $"error {error}, signal {Rms(a)}");
+
+        // The loop, the break and a change of state all work from Ogg stems.
+        Assert.True(ogg.PlayBreak(onBar: false));
+        ogg.SetState(GameState.Exploration, onBar: false);
+        var more = new float[96_000];
+        for (var i = 0; i < 20; i++) ogg.Render(more);
+        Assert.Equal(GameState.Exploration, ogg.State);
+        Assert.Contains(more, s => s != 0);
+    }
+
+    [Fact]
+    public void AnOggPackCompressedIntoOneFilePlaysAndItsStingersLoad()
+    {
+        var file = At("ogg.sndtrk");
+        var manifest = GamePack.ExportArchive(Composer.Compose(4), file, AudioFormat.Ogg, bpm: 150);
+        var samples = new float[48_000];
+        StemPlayer.Load(file).Render(samples);
+        Assert.Contains(samples, s => Math.Abs(s) > 0.001f);
+
+        var (stinger, rate) = PackAudio.Read(file, manifest.Stingers.Values.First());
+        Assert.Equal(48_000, rate);
+        Assert.Contains(stinger, s => s != 0);
+    }
+
+    [Fact]
+    public void AStemFileThatIsNeitherWavNorOggIsRefused()
+    {
+        GamePack.Export(Composer.Compose(4), _folder, AudioFormat.Wav, bpm: 150);
+        var stem = At(PackManifest.Load(_folder).Stems["Drums"]);
+        File.WriteAllBytes(stem, new byte[1000]);
+        Assert.Throws<InvalidDataException>(() => StemPlayer.Load(_folder));
+    }
+
+    [Fact]
     public void APackCompressedIntoOneFileHoldsTheSameFilesAndPlays()
     {
         var file = At("theme.sndtrk");
@@ -116,21 +166,14 @@ public sealed class PackAndMidiTests : IDisposable
     }
 
     [Fact]
-    public void APackInOggGetsAReadmeButNoSetupFile()
+    public void APackInOggGetsAReadmeAndASetupFile()
     {
         var file = At("ogg.sndtrk");
         GamePack.ExportArchive(Composer.Compose(4), file, AudioFormat.Ogg, bpm: 150);
         using var zip = System.IO.Compression.ZipFile.OpenRead(file);
         var names = zip.Entries.Select(e => e.FullName).ToList();
         Assert.Contains(names, n => n.EndsWith("/README.md"));
-        Assert.DoesNotContain(names, n => n.EndsWith("/SoundtrackSetup.cs"));
-    }
-
-    [Fact]
-    public void APackInOggCannotBePlayedFromStems()
-    {
-        GamePack.Export(Composer.Compose(4), _folder, AudioFormat.Ogg, bpm: 150);
-        Assert.Throws<InvalidDataException>(() => StemPlayer.Load(_folder));
+        Assert.Contains(names, n => n.EndsWith("/SoundtrackSetup.cs"));
     }
 
     [Theory]

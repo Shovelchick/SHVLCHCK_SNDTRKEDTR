@@ -5,7 +5,7 @@
 using System.Numerics;
 using System.Text;
 
-namespace SHVLCHCK.Soundtrack.Export;
+namespace SHVLCHCK.Soundtrack.Audio;
 
 /// <summary>The sound and tags of a decoded Ogg Vorbis file.</summary>
 /// <param name="Channels">How many channels the file has.</param>
