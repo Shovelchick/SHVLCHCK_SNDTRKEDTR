@@ -4,6 +4,16 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.9.8.0 (2026-12-25)
+
+> Please see the [release notes](rn/rn0.9.8.0.md) for more details.
+
+- The editor's settings file is written to a temporary file first, so a crash while saving cannot leave a broken file.
+- A NaN sample from an effect becomes silence instead of a click.
+- Text boxes move the caret and delete by whole characters, so emoji and accented letters are not split.
+- `MacClipboard` is renamed `SystemClipboard`, and `docs/ARCHITECTURE.md` and an old comment no longer describe NAudio and ImGui as present.
+- The version is 0.9.8.0.
+
 ## 0.9.7.0 (2026-12-25)
 
 > Please see the [release notes](rn/rn0.9.7.0.md) for more details.

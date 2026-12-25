@@ -235,9 +235,9 @@ internal sealed partial class EditorGame : Xna.Game
         AddFont("Roboto-Regular.ttf", Config.Font.Size, 1.015f);
         Theme.Bold = AddFont("Roboto-Bold.ttf", Config.Font.Size, 1.04f);
         Theme.Apply();
-        MacClipboard.Attach();
+        SystemClipboard.Attach();
         // The window cannot be made narrower than the editor.
-        MacClipboard.SetMinimumSize(Window.Handle, MaxWidth, 1);
+        SystemClipboard.SetMinimumSize(Window.Handle, MaxWidth, 1);
         _tooltips = _settings.Tooltips;
         Window.TextInput += (_, e) => { if (!char.IsControl(e.Character)) Gui.GetIO().AddInputCharacter(e.Character); };
         _renderer = new GuiRenderer(GraphicsDevice);

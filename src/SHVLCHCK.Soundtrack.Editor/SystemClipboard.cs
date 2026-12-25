@@ -12,9 +12,9 @@ namespace SHVLCHCK.Soundtrack.Editor;
 
 /// <summary>
 /// Lets text boxes copy and paste with other programs, where the interface otherwise keeps a clipboard of its own.
-/// It uses the SDL library that comes with MonoGame, on every system. (The name is from when it was only for Macs.)
+/// It uses the SDL library that comes with MonoGame, on every system.
 /// </summary>
-internal static unsafe partial class MacClipboard
+internal static unsafe partial class SystemClipboard
 {
     private const string Sdl = "SDL2";
 
@@ -30,7 +30,7 @@ internal static unsafe partial class MacClipboard
     /// <summary>Connects the interface to the system clipboard.</summary>
     public static void Attach()
     {
-        NativeLibrary.SetDllImportResolver(typeof(MacClipboard).Assembly, Find);
+        NativeLibrary.SetDllImportResolver(typeof(SystemClipboard).Assembly, Find);
         var io = Gui.GetIO();
         io.GetClipboardText = Read;
         io.SetClipboardText = Write;

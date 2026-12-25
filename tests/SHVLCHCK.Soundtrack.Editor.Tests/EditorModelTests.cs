@@ -304,6 +304,16 @@ public sealed class EditorSettingsTests : IDisposable
     }
 
     [Fact]
+    public void SavingSettingsLeavesNoTemporaryFileAndReplacesTheOldOne()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        new EditorSettings(1.5f).Save(path);
+        new EditorSettings(2f).Save(path);
+        Assert.Equal(2f, EditorSettings.Load(path).Scale);
+        Assert.Equal([path], Directory.GetFiles(_folder));
+    }
+
+    [Fact]
     public void ATemplateBringsItsMood()
     {
         var model = new EditorModel(_folder, _folder);

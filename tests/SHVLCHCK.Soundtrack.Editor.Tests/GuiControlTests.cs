@@ -1058,3 +1058,22 @@ public sealed class GuiTextBoxTests
         Assert.StartsWith("!w", box.Value);
     }
 }
+
+public sealed class CaretStepTests
+{
+    [Theory]
+    [InlineData("a😀b", 1, 3)]
+    [InlineData("a😀b", 3, 4)]
+    [InlineData("e\u0301x", 0, 2)]
+    [InlineData("abc", 3, 3)]
+    public void TheCaretStepsOverAWholeCharacter(string text, int from, int expected) =>
+        Assert.Equal(expected, Gui.CharRight(text, from));
+
+    [Theory]
+    [InlineData("a😀b", 3, 1)]
+    [InlineData("a😀b", 4, 3)]
+    [InlineData("e\u0301x", 2, 0)]
+    [InlineData("abc", 0, 0)]
+    public void ThePreviousStepAlsoCoversAWholeCharacter(string text, int from, int expected) =>
+        Assert.Equal(expected, Gui.CharLeft(text, from));
+}

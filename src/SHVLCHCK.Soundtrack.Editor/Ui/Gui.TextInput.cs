@@ -104,6 +104,26 @@ internal static partial class Gui
 
     private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_';
 
+    // One step of the caret is one visible character, which can be several UTF-16 units (an emoji, a letter with an accent).
+    internal static int CharRight(string text, int at)
+    {
+        if (at >= text.Length) return text.Length;
+        return Math.Min(text.Length, at + Math.Max(1, System.Globalization.StringInfo.GetNextTextElementLength(text.AsSpan(at))));
+    }
+
+    internal static int CharLeft(string text, int at)
+    {
+        if (at <= 0) return 0;
+        var start = 0;
+        while (start < text.Length)
+        {
+            var next = CharRight(text, start);
+            if (next >= at) return start;
+            start = next;
+        }
+        return Math.Max(0, at - 1);
+    }
+
     private static int WordLeft(string text, int at)
     {
         while (at > 0 && !IsWordChar(text[at - 1])) at--;
@@ -338,12 +358,12 @@ internal static partial class Gui
         if (IsKeyPressed(GuiKey.LeftArrow))
         {
             if (hasSelection && !shift) { state.Caret = state.Anchor = lo; state.LastEdit = 0; moved = true; }
-            else Move(ctrl ? WordLeft(value, state.Caret) : state.Caret - 1);
+            else Move(ctrl ? WordLeft(value, state.Caret) : CharLeft(value, state.Caret));
         }
         else if (IsKeyPressed(GuiKey.RightArrow))
         {
             if (hasSelection && !shift) { state.Caret = state.Anchor = hi; state.LastEdit = 0; moved = true; }
-            else Move(ctrl ? WordRight(value, state.Caret) : state.Caret + 1);
+            else Move(ctrl ? WordRight(value, state.Caret) : CharRight(value, state.Caret));
         }
         else if (multiline && IsKeyPressed(GuiKey.UpArrow))
         {
@@ -373,12 +393,12 @@ internal static partial class Gui
         if (IsKeyPressed(GuiKey.Backspace))
         {
             if (hasSelection) DeleteSelection(0);
-            else if (state.Caret > 0) Replace(ctrl ? WordLeft(value, state.Caret) : state.Caret - 1, state.Caret, "", 2);
+            else if (state.Caret > 0) Replace(ctrl ? WordLeft(value, state.Caret) : CharLeft(value, state.Caret), state.Caret, "", 2);
         }
         else if (IsKeyPressed(GuiKey.Delete))
         {
             if (hasSelection) DeleteSelection(0);
-            else if (state.Caret < value.Length) Replace(state.Caret, ctrl ? WordRight(value, state.Caret) : state.Caret + 1, "", 0);
+            else if (state.Caret < value.Length) Replace(state.Caret, ctrl ? WordRight(value, state.Caret) : CharRight(value, state.Caret), "", 0);
         }
 
         if (ctrl)

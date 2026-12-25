@@ -17,7 +17,7 @@ internal sealed record DialogResult(string? Path, string? Error = null)
 }
 
 /// <summary>
-/// The operating system's own open and save dialogs. ImGui has none, and a native dialog needs no extra package:
+/// The operating system's own open and save dialogs. The interface has none, and a native dialog needs no extra package:
 /// macOS asks AppleScript, Windows asks PowerShell, and Linux asks zenity or kdialog. A dialog blocks until it
 /// closes, so call these off the UI thread.
 /// </summary>

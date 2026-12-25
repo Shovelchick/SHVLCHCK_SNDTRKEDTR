@@ -150,7 +150,9 @@ public sealed class SoundtrackOutput : IDisposable
         _source(_samples);
         for (var i = 0; i < _samples.Length; i++)
         {
-            var value = (short)(Math.Clamp(_samples[i], -1f, 1f) * short.MaxValue);
+            // A NaN from a broken effect would turn into a loud click, so it becomes silence.
+            var sample = _samples[i];
+            var value = float.IsNaN(sample) ? (short)0 : (short)(Math.Clamp(sample, -1f, 1f) * short.MaxValue);
             _pcm[2 * i] = (byte)value;
             _pcm[2 * i + 1] = (byte)(value >> 8);
         }
