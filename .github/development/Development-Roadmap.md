@@ -26,8 +26,17 @@
 - Add section to README and manual about projects that were referenced
 - Add some space below the play buttons for the above text
 - put what belongs in config files
+- autosave when changes are made
+- Warning if something isn't saved before exit/new
+- Update README in .sndtrk
+- Can choose if .sndtrk has wav/ogg
+- Allow user to choose Hz
+- Allow the user to choose what is exported into pack (some games may not need stingers, etc.)
 
 ### PROJECT tab
+
+- Add a "New" button
+- Unless the "New" button is clicked, keep the information in the boxes.
 
 - Change the text on the "Create project folder" to the following, and make the popup wide enough to display on a single line (reduce the font size if necessary)
 
@@ -67,6 +76,8 @@ Modify the SOUND tab:
 
 ### FILES tab
 
+- Freezes when wav/ogg are saved
+- Show progress when saving
 - Remove draw
 - Export as ogg
 
