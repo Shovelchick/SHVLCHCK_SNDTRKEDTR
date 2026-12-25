@@ -4,6 +4,16 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.9.6.0 (2026-12-25)
+
+> Please see the [release notes](rn/rn0.9.6.0.md) for more details.
+
+- Fixed clicks whenever the low-pass filter's cutoff changed: during cutoff sweeps and at every state change of a stem player. The filter no longer clears its memory when retuned.
+- Damaged Ogg Vorbis files are now always reported as `InvalidDataException`.
+- Typing with AltGr works in the editor's text boxes on Windows.
+- A `null` colour list in `editor.json` no longer crashes the editor, and a damaged project from before schema 5 is reported as damaged instead of crashing.
+- The version is 0.9.6.0.
+
 ## 0.9.5.0 (2026-12-25)
 
 > Please see the [release notes](rn/rn0.9.5.0.md) for more details.
