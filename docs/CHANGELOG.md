@@ -12,6 +12,8 @@ SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [rele
 - The license texts of MonoGame, NVorbis, SDL, OpenAL Soft, OggVorbisEncoder and Roboto are in a new `licenses` folder, and a build or publish of the editor copies them beside the program.
 - `THIRD-PARTY-NOTICES.md` and `docs/NOTICES.md` list the same libraries, versions and licenses.
 - The editor is published as a folder, not a single file, so OpenAL Soft (LGPL) stays a separate file that users can replace.
+- The manual has 20 real screenshots of the 0.9.12.0 editor (every tab, the game pack panel, the export progress bar, the NEW, recovery and project folder prompts, Options and Help), and a new "Key ideas" page that explains seeds, genres, styles, parts, sections, mood, states, stingers, loops, stems and packs.
+- The manual's folder text now matches the editor: exports follow the project's own folder, and choosing a template clears the project details.
 - The version is 0.9.12.0.
 
 ## 0.9.11.0 (2026-12-25)
@@ -37,8 +39,7 @@ SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [rele
 > Please see the [release notes](rn/rn0.9.9.0.md) for more details.
 
 - **Export game pack** opens a panel to choose what goes in the pack: each game state's mix, each part's stem, each of the 15 stingers, the outro, the break and the MIDI file, with an **Include all components** button, a size estimate and a button to clear every choice.
-- A component left out is still listed in manifest.json, as 
-ot-included-in-game-pack, and the pack's README.md lists what was left out.
+- A component left out is still listed in manifest.json, as `not-included-in-game-pack`, and the pack's README.md lists what was left out.
 - The game library and the generated SoundtrackSetup.cs cope with a pack that leaves things out: a missing stinger or break does nothing, a missing part is silent, and a pack with no stems says so when loaded.
 - The loop points no longer depend on a looping file having been written.
 - The version is 0.9.9.0.

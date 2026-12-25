@@ -17,6 +17,27 @@ Documents and licenses. There are no changes to the editor's sound or behavior.
 
 - `THIRD-PARTY-NOTICES.md` lists the same libraries, with versions and links to the license texts. It now includes NVorbis and SDL, which were missing.
 
+## Manual
+
+### Added
+
+- 20 screenshots in `docs/man/images`, captured from the running 0.9.12.0 editor on Windows 11 with a sample project: PROJECT, SONG (with the Template list), MIXER, EQUALIZER, MOOD, EDIT (several parts and bar locks, and the remix version), STATES (with the simulator and the scrolled layer meters), FILES, the game pack panel (everything ticked and a smaller choice), the export progress bar, the NEW, recovery and Create project folder prompts, Options and Help.
+- `docs/man/concepts.md`, a "Key ideas" page that explains each idea the editor uses: seed, genre, style, template, sections, parts, pad, counter-melody, mood, remix, locks, mixer, equalizer, SoundFont, game states, intensity, stingers, loops, stems, game packs, the manifest and the three ways to play music in a game.
+
+### Changed
+
+- The manual's folder table now says what the editor does: audio, game packs and MIDI go in the project's own folder, or in `Project` before a project is saved, unless Options sets a folder. Chapter 4 describes the Create project folder prompt and the Options panel, and warns that batch export skips projects saved in their own folder.
+- Chapter 2 says that choosing a template clears the project's NAME, AUTHOR and other details, and that **Draw** is on FILES.
+- The screenshot guide describes how the pictures were made instead of a failed capture.
+- Out-of-date lines are corrected: five mixer channels (seven), the three built-in states (eight), WAV-only stem playback, and the package version.
+- The text `not-included-in-game-pack` was damaged by an earlier edit in the manual, this changelog and the README, and is restored.
+
+### Found while taking the screenshots
+
+- Choosing a template clears the project's NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES and NOTICES. The manual says so; it may not be intended.
+- **Export all saved projects** looks only at the top of the projects folder, but SAVE offers to put each project in a folder of its own, so those projects are skipped.
+- On STATES at the default window height, the lowest layer meters (Pad and Counter-melody) are under the bottom strip until the tab is scrolled.
+
 ## Licenses
 
 ### Added

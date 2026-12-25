@@ -1,12 +1,18 @@
 # 3. Sound and adaptive music
 
-[Manual contents](README.md) · [Previous](02-composing.md) · [Next: Projects and exports](04-projects-and-exports.md)
+[Manual contents](README.md) · [Key ideas](concepts.md) · [Previous](02-composing.md) · [Next: Projects and exports](04-projects-and-exports.md)
 
 ## Mix a soundtrack
 
-Open **MIXER**. The five role channels are independent; the mix is stored in
+Open **MIXER**. The seven part channels are independent; the mix is stored in
 the project. Use headphones or speakers at a moderate level and compare changes at equal
 perceived loudness.
+
+![MIXER tab: Tempo and Octave sliders; a row for each of the seven parts with Volume, Pan, Reverb and Echo sliders and Mute and Solo boxes; the shared reverb room size, echo time and echo repeats](images/mixer-tab.png)
+
+Each part's row is drawn in the part's color. **Tempo** and **Octave** are at the top, the part rows are in the
+middle, and the settings shared by every part are under **Shared effects**. Below them, a note under
+**SoundFonts** says what the Realistic style needs; scroll down to read it.
 
 | Control | Range | Use |
 | --- | --- | --- |
@@ -29,6 +35,8 @@ normalization. Use an external audio tool for final loudness measurement if need
 ## Shape the sound with the equalizer
 
 Parts have the same color wherever they appear in the editor: drums red, bass yellow, harmony blue, melody green, percussion orange, pad purple and counter-melody pink. The master is white.
+
+![EQUALIZER tab: the response graph with the Master curve raised at 80 Hz and lowered at 10 kHz, and a row of five bands for Master and each part](images/equalizer-tab.png)
 
 Open **EQUALIZER**. Each row is one part, and the first row, **Master**, is the whole mix. A row has five bands, at 80 Hz, 300 Hz, 1 kHz, 3.5 kHz and 10 kHz. Each band goes from -12 to +12 decibels, and is how much the sound is raised or lowered at that pitch: the curve passes through the dots. Drag a curve up or down and the dot nearest where you picked it up follows the pointer, while the others stay (double-click a dot to zero it). Tick **SHOW** beside a row to draw its curve in the response; several can be shown together, each in its part's color. Click a part's name to
 see its response drawn as a curve at the top; **Flat** puts a row back to zero.
@@ -96,6 +104,15 @@ These are defaults, not fixed rules for schema 5 projects. The `states` array ho
 
 ### Change states in the editor
 
+![STATES tab: the eight game-state buttons with Combat chosen, the Intensity slider, the stinger buttons, the Game simulator and the layer meters](images/states-tab.png)
+
+The left side of **STATES** is **Game state** (the eight buttons and the **Intensity** slider) and **Stingers**. The
+right side is the **Game simulator** and the **Layers**, one meter for each part. A filled meter means the part is playing.
+The tab fits the minimum window width of 1080; in a window of the default height the lowest meters are below the
+bottom strip, so scroll down to see all seven.
+
+![STATES tab scrolled down, showing the Pad and Counter-melody meters at the bottom of the list](images/states-scrolled-layers.png)
+
 1. Open **STATES** and play the theme (the Play icon is at the left of the bottom strip).
 2. Click **Combat**. A pending-state message indicates the next bar transition.
 3. Wait until the change has happened and compare the layer meters.
@@ -124,6 +141,8 @@ Besides Health and Enemies nearby, it has five checkboxes: Boss fight, Being cha
 | 7 | In a safe place is ticked | Safe |
 | 8 | None of the above | Exploration |
 
+![The simulator with Boss fight ticked: the line under the checkboxes reads "State: boss, because a boss fight is on.", and Boss is lit in Game state](images/states-simulator-boss.png)
+
 Set Health to 1.0, check Enemies nearby, and wait a bar. Check Boss fight and the music grows (the Counter-melody joins). Lower Health to 0.2; low health takes precedence. Check Game paused and everything else gives way to the quiet, muffled mix. Untick them one by one to hear each state in turn. The same order is easy to copy into a game; the engine does not read a game's player health itself, so adapt this logic to your own game.
 
 ## Section transitions, crossfades and ending
@@ -142,7 +161,8 @@ briefly). There is no pause/resume button in this editor.
 
 Stingers are short event cues built from the live theme's key, chord, tempo and sound.
 The runtime schedules them at the next beat by default and dips the underlying music.
-In the editor the stinger buttons are on the **STATES** tab, under Game state.
+In the editor the stinger buttons are on the **STATES** tab, under Game state (see the picture of the tab above;
+**Dialog** is the last button of the first row).
 
 | Button | Runtime enum | Suggested use |
 | --- | --- | --- |

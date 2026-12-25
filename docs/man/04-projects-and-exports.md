@@ -1,6 +1,6 @@
 # 4. Projects and exports
 
-[Manual contents](README.md) · [Previous](03-sound-and-adaptation.md) · [Next: Game integration](05-game-integration.md)
+[Manual contents](README.md) · [Key ideas](concepts.md) · [Previous](03-sound-and-adaptation.md) · [Next: Game integration](05-game-integration.md)
 
 ## Folders and data
 
@@ -11,14 +11,33 @@ machines. Nothing is written to the user profile.
 | --- | --- |
 | `config` | `settings.json` and `editor.json`. This folder cannot be moved |
 | `autosave` | The recovery copy of unsaved work, `autosave.SHVLCHCK_SNDTRK_project` |
-| `Project` | Saved projects. Save and Load open here; each project can have its own folder inside, which is where its audio, game packs, MIDI and SoundFont choices start |
-| `soundtracks` | Exported WAV or OGG files |
-| `sndtrk` | Exported game packs, one `.sndtrk` file each |
-| `midi` | Exported MIDI files |
+| `Project` | Saved projects. Save and Load open here. Each project gets its own folder inside, named after it, which is where its audio, game packs, MIDI and SoundFont choices go |
+| `soundtracks`, `sndtrk`, `midi` | Made empty at start. Exports use them only if you point Options at them (see below), and otherwise follow the project folder |
+
+### Project folders
+
+When you click SAVE and there is no folder yet for the name in the file-name box, the editor offers to make
+one inside `Project`, named after it:
+
+![The Create project folder prompt: "There is no folder for this project yet. Create ...\Project\overworld-demo? Its audio, game packs, MIDI and SoundFonts start there." with Create it and Not now](images/create-project-folder-prompt.png)
+
+Choose **Create it** and the editor makes the folder and opens the Save dialog in it. **Not now** opens the
+dialog in `Project` itself. The folder you save into becomes the project's folder, and from then on exports (WAV, OGG,
+game packs and MIDI) are saved there. Opening a project makes its folder the export folder too. The **Saved in**
+line under each export button on FILES always shows where the next export goes. Before a project has been saved or
+opened, exports go straight into `Project`. Keeping a project's music and packs together makes it easy to back up
+or move. If the folder already exists, SAVE opens the dialog in it without asking.
+
+### Options
 
 In **Options** (gear icon), under **Folders**, change the folder for projects, exported audio, game
-packs, MIDI files or the recovery copy, either by typing a directory or using Browse. **Default** goes back to the
-folder beside the program. A folder you choose is made the first time something is saved in it.
+packs, MIDI files or the recovery copy, either by typing a directory or using Browse:
+
+![Options panel: Show tooltips, and the folders for projects, exported audio, game packs, MIDI files and unsaved work, each with Browse and Default](images/options-panel.png)
+
+A folder set here is used for every project, and the export goes there instead of the project's own folder.
+**Default** goes back to the usual folder: for exports, the folder of the project you saved or opened. A folder you
+choose is made the first time something is saved in it. The line under the list shows where the settings are kept.
 
 A project is a `.SHVLCHCK_SNDTRK_project` file: indented JSON that can be read and edited by hand.
 It holds `schemaVersion` (currently 5) and the project. The project stores its NAME, VERSION,
@@ -41,6 +60,9 @@ Instrument settings, custom states, thresholds and stinger definitions can be ed
 5. To start over, click **NEW**, left of the file name. It makes a new project from the defaults in the config file and clears the file name.
    If the project has unsaved changes it asks first: **Save and start new** saves it and then starts the new one (if the save is cancelled
    or fails, the project stays open), **Start new** discards the changes, **Keep working** goes back. Saved projects are never changed.
+   The file name box goes back to `my-theme`.
+
+![The New project prompt: "This project has unsaved changes. Starting a new project discards them." with Save and start new, Start new and Keep working](images/new-project-prompt.png)
 6. To reopen, click **LOAD** and select the saved `.SHVLCHCK_SNDTRK_project` (or an older `.shvlproj`).
 
 Every Save opens a location dialog; the project name is a suggested filename, not an
@@ -65,6 +87,8 @@ The editor checks for autosave data approximately every five seconds and on norm
 unload. A separate recovery copy is written to the `autosave` folder beside the program, not the
 ordinary project folder. On a later launch, **Unsaved work** offers:
 
+![The Unsaved work prompt: "There is unsaved work from the previous session." with Listen, Recover and Discard](images/recovery-prompt.png)
+
 - **Listen:** preview the recovery theme without opening it (synth fallback for Realistic).
 - **Recover:** open the saved recovery copy; save it immediately under a useful filename.
 - **Discard:** permanently delete that recovery copy. Do not use this if you might need it.
@@ -85,8 +109,15 @@ future versions. Keep the original when migrating or diagnosing a damaged archiv
 
 1. Set the desired game state on **STATES**, for example Exploration.
 2. Confirm the composition, tempo, octave, style and mixer.
-3. Open **FILES** and choose WAV or OGG, then click **Export WAV** or **Export OGG** (the button follows the choice). Under the button the editor shows the folder it saves to, with an **Open folder** button.
-4. Locate both files in the `soundtracks` folder (or the exported-audio folder set in Options).
+3. Open **FILES** and choose WAV or OGG, then click **Export WAV** or **Export OGG** (the button follows the choice). Under the button the editor shows the folder it saves to, with an **Open folder** button. A progress bar shows what is being rendered.
+4. Locate both files in the folder named under the button: the project's folder, or the exported-audio folder set in Options.
+
+![FILES tab: the drawn waveform with Loop starts; Audio with WAV and OGG choices and Export WAV; Game pack with Export game pack and Export all saved projects; MIDI; SoundFont](images/files-tab.png)
+
+FILES holds everything that leaves the editor. On the left, **Audio** exports one song as WAV or OGG, and **Game pack** exports
+a pack (or every saved project in one go). On the right, **MIDI** exports and imports notes and **SoundFont** loads
+a `.sf2` file. Each export has its own **Saved in** line and **Open folder** button. The waveform at the top is
+drawn by **Draw**.
 
 For example, Adventure seed 1 in Chiptune/Exploration generates:
 ```text
@@ -115,7 +146,7 @@ properly prepared loop without checking its seam.
    **OGG** (compressed Ogg Vorbis, far smaller; the game library decodes it while the pack loads).
 3. Click **Export game pack...**. A panel opens where you choose what goes in the pack (see below).
 4. Click **Export** in the panel, then wait for the background job's status message; keep the editor open.
-5. Find the resulting file in the `sndtrk` folder (or the game-pack folder set in Options).
+5. Find the resulting file in the folder named under the button (the project's folder, or the game-pack folder set in Options).
    It is named after the project: the NAME on the PROJECT tab, or, if that is empty, the
    theme, such as `adventure-1-chiptune.sndtrk`.
 
@@ -128,6 +159,15 @@ let the runtime read it directly (see [game integration](05-game-integration.md)
 A pack with everything is large: about 320 to 450 MB per song in WAV, about 24 MB in OGG. A game that
 needs only a main theme does not need all of it, so the panel lets you tick what to export. It opens
 with everything ticked, and keeps your choices until you change them or press **Include all components**.
+
+![The Export game pack panel with every box ticked; the pack will be about 446 MB](images/game-pack-panel.png)
+
+The panel above is the default, with everything ticked: 446 MB for this song in WAV. A game that needs only the
+exploration and combat themes, four stems, one stinger, the outro and the C# file can leave out the rest:
+
+![The same panel with only exploration and combat, the drums, bass, harmony and melody stems, Victory, Outro and C# file ticked; the pack will be about 166 MB](images/game-pack-panel-partial.png)
+
+The size line follows every tick, so you can see what each choice costs before you export.
 
 | Group | Choices |
 | --- | --- |
@@ -147,9 +187,14 @@ Leaving out the C# file gives a pack that is still played by `StemPlayer`; its `
 Exports of audio (WAV or OGG), game packs (also a batch) and MIDI run in the background. A bar under the button fills as the export goes,
 with what it is doing, such as "Rendering the combat mix (3 of 14)". The export buttons wait until it is done.
 
-A component that is left out is still named in manifest.json, with 
-ot-included-in-game-pack where its
-file name would be, so a game can tell \
+![FILES tab during a game pack export: a progress bar reading "23% Rendering the drums stem (3 of 8)" and the message "Export pack is running..." under the transport buttons](images/export-progress.png)
+
+The bar shows on every tab, not only FILES, and the message under the transport row changes to the result when the
+export finishes, for example "Saved the game pack ... .sndtrk". The count is of the pieces to render.
+
+A component that is left out is still named in `manifest.json`, with `not-included-in-game-pack` where its
+file name would be, so a game can tell what the pack lacks (see [what a pack leaves out](05-game-integration.md#what-a-pack-leaves-out)).
+
 Example WAV pack layout, inside the archive:
 ```text
 adventure-1-chiptune/
@@ -199,8 +244,7 @@ OGG packs use `.ogg` instead of `.wav` for audio. The MIDI and JSON filenames st
 | Outro | Separate musical ending with time for audio tails |
 | Break | Four quiet bars with their tail, to play once on request and then return to A |
 | MIDI | Note data for all six sections (Intro, A, B, C, Break, Outro), marked with section names |
-| Manifest | Version, BPM, sample rate, loop bounds, relative filenames (or 
-ot-included-in-game-pack for a component left out) and ownership notice |
+| Manifest | Version, BPM, sample rate, loop bounds, relative filenames (or `not-included-in-game-pack` for a component left out) and ownership notice |
 
 Review mute/solo settings before export: the stem renderer solos one role at a time,
 but other mix choices such as mute and role volume still affect exported audio.
@@ -232,7 +276,9 @@ the same embedded tags; verify the target decoder and loop seam.
 ## Batch export
 
 1. Ensure every project to export is saved directly in the projects folder;
-   nested folders are not searched.
+   nested folders are not searched. This matters because the editor offers to save each project in a
+   folder of its own (see [Project folders](#project-folders)): a project saved that way is not found by the
+   batch. Save it with **Not now** in the prompt, or copy the project file up into the projects folder.
 2. Open **Files**, select WAV or OGG and click **Export all saved projects**.
 3. The editor makes a `<project NAME or file name>.sndtrk` file in the game-pack folder for each
    saved project. It does not include unsaved work in this batch.

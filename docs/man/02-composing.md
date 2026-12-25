@@ -1,8 +1,10 @@
 # 2. Composition and editing
 
-[Manual contents](README.md) · [Previous](01-getting-started.md) · [Next: Sound and adaptive music](03-sound-and-adaptation.md)
+[Manual contents](README.md) · [Key ideas](concepts.md) · [Previous](01-getting-started.md) · [Next: Sound and adaptive music](03-sound-and-adaptation.md)
 
 ## Music terminology
+
+The same words, with how they fit together, are on the [Key ideas](concepts.md) page.
 
 - **Seed:** a number used by the deterministic composer to choose musical material.
 - **Genre:** rules for what is played: rhythms, chord progressions, melodies and tempo.
@@ -21,8 +23,13 @@
 
 Templates are starting points, not audio recordings. Selecting one replaces the current
 composition and its tempo, style, mix, mood, remix and locks, while preserving a loaded
-SoundFont path. Save important work first. Choose a template at the top of the
-**SONG** tab, in **Starting point**, beside Genre and Style.
+SoundFont path. It also starts a fresh project, so the NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES and
+NOTICES on PROJECT are cleared: choose the template first, then fill them in. Save important work first.
+Choose a template at the top of the **SONG** tab, in **Starting point**, beside Genre and Style.
+
+![The Template list open on the SONG tab, showing Overworld, Night drive, Boss fight, Town, Menu, Arcade rush, Royal court and Neon dungeon](images/song-template-list.png)
+
+The list scrolls to show all twelve templates.
 
 | Template | Genre | Style | Seed | Extra shaping |
 | --- | --- | --- | ---: | --- |
@@ -84,6 +91,11 @@ existing mix, save a separate project before switching.
    transition rather than instantly replace it.
 5. Confirm the stored seed at the bottom of the window.
 
+![SONG tab: Generate seed, the seed box with minus, plus and Random, and the four section buttons A, B, C and Break](images/song-tab.png)
+
+The **Section** buttons at the middle of the tab ask the player to move to that section. The one that is playing
+is lit white. They are described under [Tempo, octave and structure](#tempo-octave-and-structure).
+
 The same seed and genre on the same composer version (currently 2) give the same original
 notes. Style, tempo, mixer, mood, manual edits and rerolled notes can make projects with the
 same seed sound different. A project stores the actual notes, so keep the project rather
@@ -115,6 +127,12 @@ can have different section lengths.
 
 On **MOOD**, sliders range from -1 to +1. Zero is neutral. Changes apply on
 release and are used to arrange the stored song non-destructively.
+
+![MOOD tab: the Energy, Tension and Brightness sliders, Reset mood, the nine remix checkboxes with Swing ticked, and Keep these parts with Melody ticked above Vary the rest](images/mood-tab.png)
+
+The tab has three groups. **Mood** is the three sliders, and the line under them says the tempo and key the song
+now plays in (here "Plays at 112 BPM in A Minor"). **Remix** is the nine checkboxes. **New variation** is the
+part locks and the **Vary the rest** button, described [below](#create-a-variation-without-losing-a-motif).
 
 | Slider | Negative | Positive |
 | --- | --- | --- |
@@ -158,6 +176,9 @@ tempo to check combined transformations. Runtime tempo updates are clamped to 40
 5. Return to **MOOD** and click **Vary the rest**.
 6. Listen, then use undo if the result is not preferable.
 
+The picture on the MOOD tab above shows **Melody** ticked under **Keep these parts**. The picture of the
+[EDIT tab](#edit-the-notes) shows two bars locked: their number turns white and reads "2 locked" and "6 locked".
+
 Variation preserves the underlying harmonic framework and tempo while rewriting unlocked
 notes. A role lock covers that role throughout all sections; a bar lock covers all roles
 in the selected section/bar, based on each note's start. It is not a prohibition on
@@ -175,24 +196,34 @@ the exact result with ordinary Generate seed.
 5. Click a numbered bar header to toggle its variation lock.
 6. Play the theme. A playhead appears when the displayed section is playing.
 
+![EDIT tab: sections Intro, A, B, C, Break and Outro; the Drums, Bass and Melody parts ticked and drawn in red, yellow and green; bars 2 and 6 locked](images/edit-tab.png)
+
+In the picture, three parts are ticked and drawn together. Drums (red, the small marks at the bottom) was ticked
+last, so a click would change the drums. Melody (green, top) and Bass (yellow, middle) are for reference. Bars 2
+and 6 are locked, so **Vary the rest** will leave their notes alone.
+
 Notes are added on a sixteenth-note grid (16 positions per bar). Pitched notes snap down
 to the nearest scale pitch when clicked outside the scale. Drum pitches refer to percussion
 sounds rather than pitched scale degrees. Note lengths and velocity for new notes are
 set by the editor; it is not a full DAW piano roll with drag resizing, velocity lanes or
 arbitrary chromatic note entry.
 
-If the tab says **Showing the mood or remix version**, click **Keep it and edit** to
+![EDIT tab with Swing on: the text "Showing the mood or remix version." and the Keep it and edit button](images/edit-remix-version.png)
+
+If the tab says **Showing the mood or remix version**, as above, click **Keep it and edit** to
 commit the arranged notes and effective tempo as the base song. It clears mood and remix
 settings; a filter-only effect may therefore not retain exactly the same timbre. This action
 is undoable. When the arranged notes are already the stored notes, editing remains available.
 
 ## Inspect the waveform
 
-Under the piano roll, click **Draw** (or **Redraw**). The editor renders the intro and one
+At the top of **FILES**, click **Draw** (or **Redraw**). The editor renders the intro and one
 pass of the loop (A, B, A, C) for the selected state and plots the peak amplitudes. The line marked
 **Loop starts** separates the intro from the main body. During playback a position line
 tracks the main sections. If the project or requested state changes, the plot is marked
-**Out of date**; redraw it. It is a peak overview, not an editable sample waveform or LUFS meter.
+**Out of date**; redraw it. It is a peak overview, not an editable sample waveform or LUFS meter. The
+[picture of the FILES tab](04-projects-and-exports.md#export-a-wav-or-ogg-mix) shows a drawn waveform with the
+**Loop starts** line. The SONG tab also draws a live waveform and a whole-song waveform while a song plays.
 
 Source references: [catalog](../../src/SHVLCHCK.Soundtrack.Core/Catalog.cs),
 [composer](../../src/SHVLCHCK.Soundtrack.Core/Composer.cs),

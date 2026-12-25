@@ -1,6 +1,6 @@
 # 5. Game integration
 
-[Manual contents](README.md) · [Previous](04-projects-and-exports.md) · [Next: Reference](06-reference.md)
+[Manual contents](README.md) · [Key ideas](concepts.md) · [Previous](04-projects-and-exports.md) · [Next: Reference](06-reference.md)
 
 ## Choose a playback strategy
 
@@ -17,7 +17,7 @@ project to audio is not required to use the live player.
 
 The engine's libraries target `net10.0;net11.0`. Add the correct MonoGame package for
 your target platform alongside the adapter. The editor is not required by a game.
-The current repository packages are version 0.9.0 and are not published according to
+The current repository packages are version 0.9.12 (check `Directory.Build.props`) and are not published according to
 the project README.
 
 Build the packages from the engine repository root:
@@ -32,7 +32,7 @@ For a separate non-centrally-managed game project, add a reference such as:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SHVLCHCK.Soundtrack.MonoGame" Version="0.9.0" />
+  <PackageReference Include="SHVLCHCK.Soundtrack.MonoGame" Version="0.9.12" />
 </ItemGroup>
 ```
 
@@ -254,9 +254,9 @@ var stealth = new GameState(
 _music.SetState(stealth);
 ```
 
-Custom states are supplied by your game; the editor and default pack export only expose
-the three built-in states. The export API accepts custom states for state-mix rendering
-through its optional `states` argument.
+The editor and the pack panel offer the eight built-in states (plus any extra states saved in the project's
+JSON). A state of your own that is not in the project is supplied by your game. The export API accepts custom
+states for state-mix rendering through its optional `states` argument.
 
 ## Play pre-rendered stems
 
@@ -307,8 +307,7 @@ Every `.sndtrk` file the editor exports holds, beside the stems and `manifest.js
 ### What a pack leaves out
 
 The editor can export a pack without some of its components (see [Choose what goes in the pack](04-projects-and-exports.md#choose-what-goes-in-the-pack)).
-manifest.json still lists every state, part and stinger, with 
-ot-included-in-game-pack instead of a file name for each one left out; PackManifest.IsIncluded(entry) tests for it.
+manifest.json still lists every state, part and stinger, with `not-included-in-game-pack` instead of a file name for each one left out; PackManifest.IsIncluded(entry) tests for it.
 A game can still ask for anything, and nothing crashes:
 
 | The game asks for | A pack that leaves it out gives |
