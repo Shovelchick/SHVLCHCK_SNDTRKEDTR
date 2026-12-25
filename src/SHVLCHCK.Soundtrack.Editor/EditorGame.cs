@@ -203,7 +203,7 @@ internal sealed partial class EditorGame : Xna.Game
         if (scratch is null) ApplyFolders(_settings);
         _ = new Xna.GraphicsDeviceManager(this) { PreferredBackBufferWidth = Config.Window.Width, PreferredBackBufferHeight = Config.Window.Height };
         var version = typeof(EditorGame).Assembly.GetName().Version;
-        Window.Title = version is null ? "SHVLCHCK_SNDTRKEDTR" : $"SHVLCHCK_SNDTRKEDTR v{version.Major}.{version.Minor}.{version.Build}";
+        Window.Title = version is null ? "SHVLCHCK_SNDTRKEDTR" : $"SHVLCHCK_SNDTRKEDTR v{version.ToString(4)}";
         Window.AllowUserResizing = true;
         IsMouseVisible = true;
         _model.Player.Event += OnMusicEvent;
@@ -1039,8 +1039,8 @@ internal sealed partial class EditorGame : Xna.Game
                 var next = channel;
                 ImGui.PushID((int)role);
                 ImGui.TableNextColumn();
-                ImGui.TextColored(PartColor(role), role.ToString());
-                Tip($"The {role.ToString().ToLowerInvariant()} part.");
+                ImGui.TextColored(PartColor(role), role.Label());
+                Tip($"The {role.Label().ToLowerInvariant()} part.");
                 ImGui.PushStyleColor(ImGuiCol.SliderGrab, PartColor(role));
                 ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, PartColor(role));
 
@@ -1480,13 +1480,15 @@ internal sealed partial class EditorGame : Xna.Game
         Tip("Pick a seed at random and compose from it.");
 
         Section("Sections");
-        foreach (var section in (SectionKind[])[SectionKind.A, SectionKind.B])
+        foreach (var section in (SectionKind[])[SectionKind.A, SectionKind.B, SectionKind.C, SectionKind.Break])
         {
             var current = status.Playing && status.Section == section;
             var played = current ? (float)(status.Position / _model.Arranged.Song[section].LengthTicks) : 0;
             if (ProgressButton($"Section {section}", $"{section}", new Vector2(150, 0), played, bold: current))
                 _model.Player.GoTo(section);
-            Tip($"Move to section {section} at the end of the phrase. Sections loop until you move on.");
+            Tip(section == SectionKind.Break
+                ? "Play the four bar break at the end of the phrase, then go back to A. It is not part of the usual loop."
+                : $"Move to section {section} at the end of the phrase. The song plays A, B, A, C and repeats.");
             ImGui.SameLine();
         }
         ImGui.NewLine();
@@ -1573,9 +1575,9 @@ internal sealed partial class EditorGame : Xna.Game
             ImGui.PushStyleColor(ImGuiCol.PlotHistogram, PartColor(role));
             ImGui.ProgressBar(status.LayerGains[(int)role], new Vector2(260, 0), "");
             ImGui.PopStyleColor();
-            Tip($"How loud the {role.ToString().ToLowerInvariant()} layer is right now. Layers fade in and out with intensity.");
+            Tip($"How loud the {role.Label().ToLowerInvariant()} layer is right now. Layers fade in and out with intensity.");
             ImGui.SameLine();
-            ImGui.TextColored(PartColor(role), role.ToString());
+            ImGui.TextColored(PartColor(role), role.Label());
         }
     }
 

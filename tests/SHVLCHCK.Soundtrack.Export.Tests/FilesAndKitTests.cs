@@ -299,7 +299,7 @@ public class PackKitTests : IDisposable
     public void TheReadmeNamesTheVersionOfTheEditor()
     {
         PackKit.Write(_folder, "Pack", Manifest());
-        Assert.Matches(@"SHVLCHCK Soundtrack Editor \d+\.\d+\.\d+", Readme);
+        Assert.Matches(@"SHVLCHCK Soundtrack Editor \d+\.\d+\.\d+\.\d+", Readme);
     }
 
     [Fact]
@@ -548,7 +548,7 @@ public sealed class RenderingValidationTests : IDisposable
         var (samples, intro) = WavExporter.Render(song, GameState.Combat, bpm: 240);
         var frames = (int)Math.Round(song.Intro.LengthTicks * 60.0 / (240 * Music.TicksPerBeat) * SongRenderer.SampleRate);
         Assert.Equal(frames, intro);
-        var loop = (int)Math.Round((song.A.LengthTicks + song.B.LengthTicks) * 60.0 / (240 * Music.TicksPerBeat) * SongRenderer.SampleRate);
+        var loop = (int)Math.Round((2 * song.A.LengthTicks + song.B.LengthTicks + song.C.LengthTicks) * 60.0 / (240 * Music.TicksPerBeat) * SongRenderer.SampleRate);
         Assert.Equal((intro + 2 * loop) * 2, samples.Length);
         Assert.True(samples.Max(Math.Abs) > 0.05f);
     }
@@ -571,7 +571,7 @@ public sealed class RenderingValidationTests : IDisposable
     {
         var song = Composer.Compose(1);
         var open = new GameState("open", 1, SongRenderer.OpenCutoff, []);
-        var muted = new GameState("muted", 1, SongRenderer.OpenCutoff, [Role.Drums, Role.Bass, Role.Harmony, Role.Melody, Role.Percussion]);
+        var muted = new GameState("muted", 1, SongRenderer.OpenCutoff, Enum.GetValues<Role>());
         Assert.Equal(0f, WavExporter.Render(song, muted, bpm: 240).Samples.Max(Math.Abs), 3);
         Assert.True(WavExporter.Render(song, open, bpm: 240).Samples.Max(Math.Abs) > 0.05f);
     }

@@ -136,6 +136,13 @@ public static class ProjectFile
                 old["mix"] = JsonSerializer.SerializeToNode(Catalog.FindStyle("Chiptune").Mix, CoreJson.Default.Mix);
             }
             if (version < 1) throw new InvalidDataException("The file is not a soundtrack project.");
+            // Projects saved before sections C and Break existed get them from B and A.
+            if (root!["project"] is JsonObject saved)
+            {
+                AddMissingSections(saved["song"]);
+                AddMissingSections(saved["snapshot"]?["song"]);
+                AddMissingParts(saved);
+            }
             if (version == SchemaVersion)
                 foreach (var (field, _) in root!.AsObject())
                     Require(field is "schemaVersion" or "project", field, "unknown field");
@@ -149,6 +156,62 @@ public static class ProjectFile
         {
             throw new InvalidDataException($"The project file is damaged: {e.Message}", e);
         }
+    }
+
+    // C repeats B, and the break is the first bars of A without drums or tune. Both are meant to be varied afterwards.
+    private static void AddMissingSections(JsonNode? song)
+    {
+        if (song is not JsonObject s || s["a"] is not JsonObject a || s["b"] is not JsonObject b) return;
+        if (s["c"] is null)
+        {
+            var c = (JsonObject)b.DeepClone();
+            c["name"] = "c";
+            s["c"] = c;
+        }
+        if (s["break"] is not null) return;
+
+        var bars = Math.Min(4, a["bars"]?.GetValue<int>() ?? 4);
+        var limit = bars * Music.TicksPerBar;
+        var rest = (JsonObject)a.DeepClone();
+        rest["name"] = "break";
+        rest["bars"] = bars;
+        rest["chords"] = new JsonArray([.. (a["chords"] as JsonArray ?? []).Take(bars).Select(c => JsonValue.Create(c!.GetValue<int>()))]);
+        foreach (var track in (rest["tracks"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            var quiet = track["role"]?.ToString() is "Drums" or "Melody";
+            var notes = (track["notes"] as JsonArray ?? []).OfType<JsonObject>()
+                .Where(n => !quiet && n["start"]!.GetValue<int>() < limit).Select(n => (JsonNode)n.DeepClone()).ToArray();
+            foreach (var note in notes.OfType<JsonObject>())
+                note["length"] = Math.Min(note["length"]!.GetValue<int>(), limit - note["start"]!.GetValue<int>());
+            track["notes"] = new JsonArray(notes);
+        }
+        s["break"] = rest;
+    }
+
+    // Projects saved before the pad and the counter-melody existed get both as empty parts, with the sounds and
+    // mixer strips of their style, so they can be written with Vary.
+    private static void AddMissingParts(JsonObject project)
+    {
+        foreach (var song in new[] { project["song"], project["snapshot"]?["song"] }.OfType<JsonObject>())
+            foreach (var kind in new[] { "intro", "a", "b", "c", "break", "outro" })
+                if (song[kind]?["tracks"] is JsonArray tracks)
+                    foreach (var role in new[] { nameof(Role.Pad), nameof(Role.CounterMelody) })
+                        if (!tracks.OfType<JsonObject>().Any(t => t["role"]?.ToString() == role))
+                            tracks.Add((JsonNode)new JsonObject { ["role"] = role, ["notes"] = new JsonArray() });
+
+        var style = Catalog.Styles.FirstOrDefault(s => s.Name == project["style"]?.ToString());
+        if (style is null) return;
+        if (project["mix"] is JsonObject mix && JsonSerializer.SerializeToNode(style.Mix, CoreJson.Default.Mix) is JsonObject fresh)
+            foreach (var name in new[] { "pad", "counterMelody" })
+                mix[name] ??= fresh[name]?.DeepClone();
+
+        if (project["instruments"] is not JsonObject instruments) return;
+        var patches = JsonSerializer.SerializeToNode(style, CoreJson.Default.Style)!;
+        foreach (var name in new[] { "pad", "counterMelody" })
+            instruments[name] ??= patches[name]?.DeepClone();
+        var genre = Catalog.Genres.FirstOrDefault(g => g.Name == project["song"]?["genre"]?.ToString()) ?? Catalog.Genres[0];
+        instruments["padProgram"] ??= genre.PadProgram;
+        instruments["counterProgram"] ??= genre.CounterProgram;
     }
 
     private static void Require([DoesNotReturnIf(false)] bool condition, string field, string problem)
@@ -167,11 +230,14 @@ public static class ProjectFile
             "project.remix", "contains unknown flags");
         var instruments = project.EffectiveInstruments;
         Require(Enum.IsDefined(instruments.DrumKit), "project.instruments.drumKit", "unknown drum kit");
-        foreach (var (name, patch) in new[] { ("bass", instruments.Bass), ("harmony", instruments.Harmony), ("melody", instruments.Melody) })
+        foreach (var (name, patch) in new[] { ("bass", instruments.Bass), ("harmony", instruments.Harmony), ("melody", instruments.Melody),
+            ("pad", instruments.Pad), ("counterMelody", instruments.CounterMelody) })
             Require(Enum.IsDefined(patch.Wave), $"project.instruments.{name}.wave", "unknown wave");
         Require(instruments.BassProgram is >= 0 and <= 127, "project.instruments.bassProgram", "must be between 0 and 127");
         Require(instruments.HarmonyProgram is >= 0 and <= 127, "project.instruments.harmonyProgram", "must be between 0 and 127");
         Require(instruments.MelodyProgram is >= 0 and <= 127, "project.instruments.melodyProgram", "must be between 0 and 127");
+        Require(instruments.PadProgram is >= 0 and <= 127, "project.instruments.padProgram", "must be between 0 and 127");
+        Require(instruments.CounterProgram is >= 0 and <= 127, "project.instruments.counterProgram", "must be between 0 and 127");
         var states = project.EffectiveStates;
         Require(states.All(s => s is not null && !string.IsNullOrWhiteSpace(s.Name)), "project.states", "state names cannot be empty");
         Require(states.Select(s => s.Name).Distinct(StringComparer.Ordinal).Count() == states.Count,

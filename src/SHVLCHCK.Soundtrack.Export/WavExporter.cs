@@ -32,7 +32,7 @@ public static class WavExporter
         int Frames(int ticks) =>
             (int)Math.Round(ticks * 60.0 / (renderer.Bpm * Music.TicksPerBeat) * SongRenderer.SampleRate);
         var intro = Frames(song.Intro.LengthTicks);
-        var loop = Frames(song.A.LengthTicks + song.B.LengthTicks);
+        var loop = Frames(song.LoopLengthTicks); // A, B, A, C
 
         var samples = new float[(intro + 2 * loop) * 2];
         renderer.Render(samples);

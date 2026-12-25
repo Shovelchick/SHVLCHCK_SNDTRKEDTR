@@ -88,6 +88,8 @@ internal sealed class EditorConfig
         ["harmony"] = "#5999FF",
         ["melody"] = "#59D973",
         ["percussion"] = "#FF9933",
+        ["pad"] = "#B07CFF",
+        ["countermelody"] = "#F266B3",
     };
 
     private static readonly JsonSerializerOptions Options = new()

@@ -4,7 +4,7 @@
 
   <br>
 
-  ![VERSION](https://img.shields.io/badge/Version-0.4.0-teal?style=for-the-badge)<br>
+  ![VERSION](https://img.shields.io/badge/Version-0.9.0.0-teal?style=for-the-badge)<br>
   <br>
   ![.NET](https://img.shields.io/badge/.NET-11.0-purple?style=flat-square)&nbsp;&nbsp;
   ![LANGUAGE](https://img.shields.io/badge/Language-C%23-blue?style=flat-square)&nbsp;&nbsp;
@@ -18,12 +18,12 @@
 
 **SHVLCHCK Soundtrack Editor** (SHVLCHCK_SNDTRKEDTR) is a game soundtrack editor and runtime, written in C# on .NET 11 with MonoGame. It composes a theme from a seed, lets you shape it, and exports it either as audio files or as a game pack that your game plays and adapts while it runs.
 
-Repository: <https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR> · Version 0.4.0
+Repository: <https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR> · Version 0.9.0.0
 
 ## What it does
 
 - **Composes from a seed.** The same seed, genre and style always give the same theme. Eight genres (adventure, classical, rock, pop, ambient, horror, synthwave, orchestral) in six styles (chiptune, electronic, soft pads, retro synth, handheld, and realistic through a SoundFont you provide), plus templates, locks for parts and bars you want to keep, and new variations.
-- **Adapts to the game.** Five layers (drums, bass, harmony, melody, percussion) and game states (exploration, combat, low health) that change on the bar, an intensity control, crossfades between themes, stingers on the beat in the current key, ducking for dialogue, and events for beats, sections and states.
+- **Adapts to the game.** Seven layers (drums, bass, harmony, melody, percussion, pad, counter-melody) and game states (exploration, combat, low health) that change on the bar, an intensity control, crossfades between themes, stingers on the beat in the current key, ducking for dialogue, and events for beats, sections and states.
 - **Mixes it.** Volume, pan, mute, solo, reverb, echo, tempo and octave, and a five-band equalizer for each part and for the whole mix.
 - **Edits it.** Mood sliders (energy, tension, brightness), simple, complex, slower and sadder remixes, and a piano roll for notes.
 - **Exports it.** WAV and OGG with loop points, MIDI export and import, and game packs.

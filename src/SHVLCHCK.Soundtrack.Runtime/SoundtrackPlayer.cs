@@ -30,7 +30,7 @@ public enum Quantize
 /// <summary>A snapshot of playback for display. It runs ahead of what is heard by the output latency.</summary>
 public sealed record PlayerStatus(
     string State, string? PendingState, bool Playing, SectionKind Section, SectionKind? PendingSection,
-    int Bar, int Beat, double Position, float Intensity, IReadOnlyList<float> LayerGains);
+    int Bar, int Beat, double Position, float Intensity, IReadOnlyList<float> LayerGains, int LoopStep = 0);
 
 /// <summary>
 /// The adaptive music player a game talks to. Call its methods from the game thread and have the
@@ -122,7 +122,7 @@ public sealed class SoundtrackPlayer
                 music?.Kind ?? SectionKind.Intro, _nextSection?.Section,
                 (int)(tick / Music.TicksPerBar) + 1, (int)(tick % Music.TicksPerBar / Music.TicksPerBeat) + 1,
                 tick, _intensity,
-                [.. Enum.GetValues<Role>().Select(role => music?.Gain(role) ?? 0)]);
+                [.. Enum.GetValues<Role>().Select(role => music?.Gain(role) ?? 0)], music?.LoopStep ?? 0);
         }
     }
 

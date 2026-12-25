@@ -12,13 +12,14 @@ public sealed record StateSettings(string Name, float Intensity, float Cutoff, I
     [
         new("exploration", 0.4f, 16_000, []),
         new("combat", 1, 16_000, []),
-        new("low health", 0.55f, 800, Array.AsReadOnly<Role>([Role.Melody])),
+        new("low health", 0.55f, 800, Array.AsReadOnly<Role>([Role.Melody, Role.CounterMelody])),
     ]);
 }
 
 /// <summary>The intensity of each layer's entry point, and how far below it the layer leaves.</summary>
 public sealed record LayerThresholds(float Drums = 0.5f, float Bass = 0.15f, float Harmony = 0,
-    float Melody = 0.3f, float Percussion = 0.75f, float Hysteresis = 0.05f)
+    float Melody = 0.3f, float Percussion = 0.75f, float Pad = 0.1f, float CounterMelody = 0.55f,
+    float Hysteresis = 0.05f)
 {
     /// <summary>The original layer thresholds.</summary>
     public static LayerThresholds Default { get; } = new();
@@ -32,6 +33,8 @@ public sealed record LayerThresholds(float Drums = 0.5f, float Bass = 0.15f, flo
         Role.Bass => Bass,
         Role.Harmony => Harmony,
         Role.Melody => Melody,
-        _ => Percussion,
+        Role.Percussion => Percussion,
+        Role.Pad => Pad,
+        _ => CounterMelody,
     };
 }

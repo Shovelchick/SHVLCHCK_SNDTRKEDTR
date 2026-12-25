@@ -549,7 +549,7 @@ internal sealed class EditorModel
 
     private static bool SameFrame(Song a, Song b) =>
         a.Genre == b.Genre && a.Tonic == b.Tonic && a.Mode == b.Mode
-        && a.A.Chords.SequenceEqual(b.A.Chords) && a.B.Chords.SequenceEqual(b.B.Chords);
+        && Song.Order.All(kind => a[kind].Chords.SequenceEqual(b[kind].Chords));
 
     // The file of a saved project: the new extension, or the old one for a project saved by an earlier version.
     private static string ExistingPath(string folder, string name)

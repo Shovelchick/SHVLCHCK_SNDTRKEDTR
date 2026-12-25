@@ -287,7 +287,7 @@ public sealed class EditorConfigDetailTests : IDisposable
     public void ALoadedConfigIsAlwaysCompleteEvenIfTheFileOmittedEveryPartColour()
     {
         var config = Read("{\"partColors\":{}}", out _);
-        Assert.Equal(5, config.PartColors.Count);
+        Assert.Equal(7, config.PartColors.Count);
         Assert.All(Enum.GetValues<Role>(), role => Assert.NotEqual(Vector4.One, config.Color(role)));
     }
 }

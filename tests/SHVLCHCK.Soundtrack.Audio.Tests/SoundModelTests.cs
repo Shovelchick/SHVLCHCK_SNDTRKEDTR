@@ -96,6 +96,13 @@ public class CompiledSongTests
         Assert.Equal(SectionKind.A, song.After(SectionKind.Intro));
         Assert.Equal(SectionKind.B, song.After(SectionKind.A));
         Assert.Equal(SectionKind.A, song.After(SectionKind.B));
+        Assert.Equal(SectionKind.A, song.After(SectionKind.C));
+        Assert.Equal(SectionKind.A, song.After(SectionKind.Break));
+        // The second A leads to C, and C wraps round to A.
+        Assert.Equal(SectionKind.C, song.After(SectionKind.A, 2, out var step));
+        Assert.Equal(3, step);
+        Assert.Equal(SectionKind.A, song.After(SectionKind.C, 3, out step));
+        Assert.Equal(0, step);
         Assert.Null(song.After(SectionKind.Outro));
     }
 

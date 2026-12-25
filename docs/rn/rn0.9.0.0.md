@@ -1,0 +1,56 @@
+❰ [Back to repository main page](../../README.md) ❬ [Changelog](../CHANGELOG.md) ❬ Release 0.9.0.0
+
+# SHVLCHCK Soundtrack Editor 0.9.0.0: release notes
+
+## About this release
+
+Songs now have two more sections, C and Break, so a theme lasts longer before it repeats and has a calm moment to drop into, and two more parts, a Pad and a Counter-melody, that fill out the sound and give games more layers to fade in. The version number now has four parts.
+
+## Source code
+
+### Added
+
+- Section C: eight bars with their own chords (a third progression from the genre) and their own tune, for contrast after A and B.
+- Section Break: four quiet bars with no drums or melody, a held bass note in each bar, and the harmony and percussion a little softer. It ends on the dominant chord, so it leads back to A.
+- The song plays A, B, A, C and repeats. The Break is not in the loop. It plays when its button on the SONG tab is pressed or when a game calls `GoTo(SectionKind.Break)`, and A follows it.
+- The EDIT tab and the SONG tab list C and Break. Variations keep the chords of both, and the Break stays quiet.
+- Game packs include the Break as `break.wav` or `break.ogg`, with `break` and `breakFrames` in the manifest (manifest version 1 is unchanged; older packs have neither). `StemPlayer.HasBreak` and `StemPlayer.PlayBreak(onBar)` play it: the loop fades out over about ten milliseconds, the break plays, and the music returns to the start of A while the break's tail rings on. The pack's README and `SoundtrackSetup.cs` (`PlayBreak()`) cover it.
+- `PlayerStatus.LoopStep` and `SongRenderer.LoopStep` say where the loop of A, B, A and C has got to, which tells the two A sections apart. The waveform's position line uses it.
+- `Song.Order`, `Song.Loop`, `Song.LoopLengthTicks` and `Song.LoopOffset`.
+- Part Pad: long chords held under everything, one chord for a bar, or for up to two bars when a chord comes round again (four in Ambient). Each genre has its own voicings, and a pad sound and General MIDI program.
+- Part Counter-melody: a second, quieter tune that answers the melody. It plays rhythms of the genre's own, a third or more below whatever the melody is doing, on chord tones at the strong beats. It is silent in the Break.
+- The mixer, equalizer, layers, EDIT tab, locks and game states list both parts, in their own colors (pad purple, counter-melody pink). The Pad joins at intensity 0.10 and the Counter-melody at 0.55. A state can mute either one.
+- Game packs hold `stems/pad` and `stems/countermelody`, and MIDI export writes a track for each on channels 6 and 7.
+- `Role.Pad`, `Role.CounterMelody`, `Role.Label()`, the `Pad` and `CounterMelody` channels of `Mix` and of the style, the `Pad` and `CounterMelody` patches and programs of `InstrumentSettings`, and the `Pad` and `CounterMelody` thresholds of `LayerThresholds`.
+
+### Changed
+
+- `SectionKind` gains `C` and `Break`, and `Song` gains `C` and `Break` sections. Code that builds a `Song` by hand must pass them.
+- The loop in WAV exports, game pack loops and the waveform is A, B, A, C, so a loop is 32 bars instead of 16. The loop points move to match.
+- MIDI export marks six sections (Intro, A, B, C, Break, Outro). A file with only the older four markers is read with C copied from B and a Break made from the start of A.
+- Bar locks cover the first ten bars of each section, down from sixteen, to fit six sections in the same saved field. Generated sections have at most eight bars. A longer section from an imported MIDI file can have its first ten bars locked; the bars after that cannot be locked, and a variation rewrites them. Saved locks from earlier projects are not converted.
+- Projects saved before this open with C copied from B and a Break made from A, which you can vary. The project schema lists `c` and `break`.
+- The version is 0.9.0.0. The editor window title and a pack's README show all four numbers. NuGet drops a trailing zero, so the packages are 0.9.0. The composer remains version 2: the intro, A, B and outro come out as they did for the same seed.
+- A song has seven parts, not five. Code that builds a `Mix`, `Style` or `InstrumentSettings` by hand must pass the two new strips and patches. Genre files may add `padVoicings`, `padHold`, `padProgram`, `counterRhythms` and `counterProgram`; a genre without them gets plain triads and its own melody rhythms.
+- The five older parts come out as they did for the same seed, because the new parts have random streams of their own. The composer remains version 2.
+- Low health now mutes the Counter-melody as well as the Melody, since the Counter-melody answers the melody. Projects keep the states they saved.
+- Projects saved before this open with empty Pad and Counter-melody parts and the sound and mixer strips of their style. Vary the song to write them. The project schema lists the new fields. Part locks use one bit a part, so seven fit, and bar locks are still ten bars of each of the six sections.
+- In the editor the part tick boxes on EDIT sit on their own line, so seven fit a 1080-wide window.
+
+## Known issues
+
+- The new sections, the pack break, the Pad and the Counter-melody have been tested but not heard on screen. The new synth sounds and genre patterns are first guesses, so expect to tune them by ear. Listen to the Break and to C in a few genres.
+- The break in a pack is one mix with all its layers on. The game state's muting and intensity do not change it.
+- Releases 0.5.0 to 0.8.x do not exist; the version jumps from 0.4.0.
+- Existing issues listed in earlier releases are not addressed by this release.
+
+## Manual verification
+
+- Tick Pad and Counter-melody on EDIT, listen to each alone (solo them on MIXER) in Ambient, Horror and Orchestral, and check the pad is held and the counter-melody answers the tune.
+
+- Press A, B, C and Break on the SONG tab and check the song plays A, B, A, C and that the Break leads back to A.
+- On EDIT, view C and Break, add a note, vary the song and check the Break stays quiet.
+- Export WAV and check the loop is A, B, A, C; export a game pack in WAV and OGG and check `break` is in the folder and the manifest.
+- In a game using the pack's `SoundtrackSetup.cs`, call `PlayBreak()` and check the break plays on the next bar and A starts afterwards.
+- Export MIDI, import it again and check all six sections come back.
+- Open a project saved by 0.4.0 and check it opens.

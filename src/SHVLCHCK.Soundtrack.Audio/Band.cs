@@ -52,6 +52,8 @@ internal sealed class SynthBand : IBand
             Role.Bass => style.Bass.Chorus,
             Role.Harmony => style.Harmony.Chorus,
             Role.Melody => style.Melody.Chorus,
+            Role.Pad => style.Pad.Chorus,
+            Role.CounterMelody => style.CounterMelody.Chorus,
             _ => 0,
         }))];
         _current = new float[roles.Length * Lanes];
@@ -132,7 +134,7 @@ internal sealed class SynthBand : IBand
 internal sealed class SoundFontBand : IBand
 {
     // MIDI channels from 1. Ten is percussion by convention; eleven is made percussion by bank select.
-    private static readonly int[] Channels = [10, 2, 3, 4, 11];
+    private static readonly int[] Channels = [10, 2, 3, 4, 11, 5, 6];
     private const int DrumBankSelect = 120;
 
     private readonly SoundFontSampler _sampler;
@@ -174,6 +176,8 @@ internal sealed class SoundFontBand : IBand
         Program(Role.Harmony, instruments?.HarmonyProgram ?? genre.HarmonyProgram);
         Program(Role.Melody, instruments?.MelodyProgram ?? genre.MelodyProgram);
         Program(Role.Percussion, 0);
+        Program(Role.Pad, instruments?.PadProgram ?? genre.PadProgram);
+        Program(Role.CounterMelody, instruments?.CounterProgram ?? genre.CounterProgram);
     }
 
     private void Program(Role role, int program) =>

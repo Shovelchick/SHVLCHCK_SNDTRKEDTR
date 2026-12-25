@@ -22,7 +22,7 @@ public sealed record Sound(Style Style, Mix Mix, SoundBank? Bank = null, float C
     {
         ArgumentNullException.ThrowIfNull(project);
         var i = project.EffectiveInstruments;
-        return new Sound(new Style(project.Style, i.DrumKit, i.Bass, i.Harmony, i.Melody, project.Mix, i.Sampled),
+        return new Sound(new Style(project.Style, i.DrumKit, i.Bass, i.Harmony, i.Melody, i.Pad, i.CounterMelody, project.Mix, i.Sampled),
             project.Mix, bank, cutoff, i, project.EffectiveStingers);
     }
 

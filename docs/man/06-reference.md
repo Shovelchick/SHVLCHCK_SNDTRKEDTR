@@ -18,7 +18,7 @@ touching the file. Delete the file to get a fresh one.
 | `audio.outputLatencyMs`, `fallbackLatencyMs` | 140, 200 | How long after a block is queued it is heard, with the dedicated and the fallback output |
 | `audio.autosaveSeconds` | 5 | How often unsaved work is saved for recovery |
 | `newProject.seed`, `genre`, `style` | 1, Adventure, Chiptune | The song the editor opens with |
-| `partColors` | drums `#F24D4D`, bass `#F7D940`, harmony `#5999FF`, melody `#59D973`, percussion `#FF9933` | The color of each part, as `#RRGGBB`. The master stays white |
+| `partColors` | drums `#F24D4D`, bass `#F7D940`, harmony `#5999FF`, melody `#59D973`, percussion `#FF9933`, pad `#B07CFF`, countermelody `#F266B3` | The color of each part, as `#RRGGBB`. The master stays white |
 
 The `config` folder's own name, the settings you change in Options (`settings.json`) and the file formats are not in
 this file.
@@ -168,7 +168,7 @@ See the [screenshot guide](screenshots.md) for the unattended UI smoke command.
   rights and external banks need valid deployed locations.
 - No single-sample or SFZ import, DAW-class piano editing, arbitrary plugin host,
   look-ahead limiter or LUFS loudness normalization.
-- The engine uses a 4/4 grid, Major, Minor, Mixolydian and Dorian modes and five roles with existing genre
+- The engine uses a 4/4 grid, Major, Minor, Mixolydian and Dorian modes and seven roles with existing genre
   patterns; seed generation is not a substitute for unrestricted composition.
 - Sampled sound does not support synth echo/drive effects.
 - WAV-only built-in stem playback; fixed tempo/key/notes and no live cue/event interface

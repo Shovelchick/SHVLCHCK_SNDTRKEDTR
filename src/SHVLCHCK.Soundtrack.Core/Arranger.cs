@@ -93,7 +93,7 @@ public static class Arranger
 
                 if (role == Role.Bass && tension > 0.33f) notes = Pulse(notes);
                 if (role is Role.Bass or Role.Harmony && tension < -0.33f) notes = Thin(role, notes);
-                if (role == Role.Harmony && tension > 0.33f) notes = Sevenths(notes, song.Tonic, song.Mode);
+                if (role is Role.Harmony or Role.Pad && tension > 0.33f) notes = Sevenths(notes, song.Tonic, song.Mode);
 
                 return new Track(role, [.. notes.Select(note => note with
                 {
@@ -112,6 +112,8 @@ public static class Arranger
             Intro = Change(song.Intro),
             A = Change(song.A),
             B = Change(song.B),
+            C = Change(song.C),
+            Break = Change(song.Break),
             Outro = Change(song.Outro),
         }, tempo, cutoff);
     }
@@ -122,7 +124,7 @@ public static class Arranger
         if (role == Role.Percussion) return [];
         if (role == Role.Drums) return notes.Where(n => n.Start % Beat == 0);
 
-        var grid = role == Role.Melody ? Beat : Beat * 2;
+        var grid = role is Role.Melody or Role.CounterMelody ? Beat : Beat * 2;
         var kept = notes.Where(n => n.Start % grid == 0).ToList();
         var starts = kept.Select(n => n.Start).Distinct().Order().ToList();
         return kept.Select(note =>
@@ -138,7 +140,7 @@ public static class Arranger
     private static IEnumerable<Note> Busy(Role role, IEnumerable<Note> notes, int tonic, Mode mode)
     {
         var all = notes.ToList();
-        if (role == Role.Percussion) return all;
+        if (role is Role.Percussion or Role.Pad) return all; // a pad is meant to be held
         if (role == Role.Drums)
         {
             var hats = all.Where(n => n.Pitch is Hat or OpenHat).Select(n => n.Start).ToHashSet();
@@ -158,7 +160,7 @@ public static class Arranger
             var second = role switch
             {
                 Role.Bass => note.Pitch + 12,
-                Role.Melody => Neighbour(note.Pitch, tonic, mode),
+                Role.Melody or Role.CounterMelody => Neighbour(note.Pitch, tonic, mode),
                 _ => note.Pitch,
             };
             return new[]

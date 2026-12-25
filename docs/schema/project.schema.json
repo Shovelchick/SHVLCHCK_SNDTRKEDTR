@@ -67,13 +67,15 @@
                 "Bass",
                 "Harmony",
                 "Melody",
-                "Percussion"
+                "Percussion",
+                "Pad",
+                "CounterMelody"
               ]
             },
             {
               "type": "integer",
               "minimum": 0,
-              "maximum": 4
+              "maximum": 6
             }
           ]
         },
@@ -190,6 +192,14 @@
           "$ref": "#/$defs/section",
           "description": "Second loop section."
         },
+        "c": {
+          "$ref": "#/$defs/section",
+          "description": "Third loop section, for contrast."
+        },
+        "break": {
+          "$ref": "#/$defs/section",
+          "description": "Quiet section that plays only when asked for."
+        },
         "outro": {
           "$ref": "#/$defs/section",
           "description": "Ending section."
@@ -208,6 +218,8 @@
         "intro",
         "a",
         "b",
+        "c",
+        "break",
         "outro"
       ]
     },
@@ -297,6 +309,14 @@
           "$ref": "#/$defs/channel",
           "description": "Percussion strip."
         },
+        "pad": {
+          "$ref": "#/$defs/channel",
+          "description": "Pad strip."
+        },
+        "counterMelody": {
+          "$ref": "#/$defs/channel",
+          "description": "Counter-melody strip."
+        },
         "roomSize": {
           "type": "number",
           "description": "Shared reverb room size."
@@ -319,7 +339,9 @@
         "bass",
         "harmony",
         "melody",
-        "percussion"
+        "percussion",
+        "pad",
+        "counterMelody"
       ]
     },
     "mood": {
@@ -357,7 +379,7 @@
         },
         "bars": {
           "type": "integer",
-          "description": "Sixteen bits per section.",
+          "description": "Ten bits per section.",
           "minimum": 0,
           "maximum": 18446744073709551615
         }
@@ -465,6 +487,14 @@
           "$ref": "#/$defs/patch",
           "description": "Melody synth patch."
         },
+        "pad": {
+          "$ref": "#/$defs/patch",
+          "description": "Pad synth patch."
+        },
+        "counterMelody": {
+          "$ref": "#/$defs/patch",
+          "description": "Counter-melody synth patch."
+        },
         "sampled": {
           "type": "boolean",
           "description": "Whether to use a SoundFont."
@@ -486,6 +516,18 @@
           "description": "Melody SoundFont program.",
           "minimum": 0,
           "maximum": 127
+        },
+        "padProgram": {
+          "type": "integer",
+          "description": "Pad SoundFont program.",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "counterProgram": {
+          "type": "integer",
+          "description": "Counter-melody SoundFont program.",
+          "minimum": 0,
+          "maximum": 127
         }
       },
       "required": [
@@ -493,10 +535,14 @@
         "bass",
         "harmony",
         "melody",
+        "pad",
+        "counterMelody",
         "sampled",
         "bassProgram",
         "harmonyProgram",
-        "melodyProgram"
+        "melodyProgram",
+        "padProgram",
+        "counterProgram"
       ]
     },
     "snapshot": {
@@ -578,13 +624,15 @@
                   "Bass",
                   "Harmony",
                   "Melody",
-                  "Percussion"
+                  "Percussion",
+                  "Pad",
+                  "CounterMelody"
                 ]
               },
               {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 4
+                "maximum": 6
               }
             ]
           },
@@ -629,6 +677,18 @@
         "percussion": {
           "type": "number",
           "description": "Percussion entry intensity.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "pad": {
+          "type": "number",
+          "description": "Pad entry intensity.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "counterMelody": {
+          "type": "number",
+          "description": "Counter-melody entry intensity.",
           "minimum": 0,
           "maximum": 1
         },

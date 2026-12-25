@@ -11,7 +11,7 @@ namespace SHVLCHCK.Soundtrack.Export;
 
 /// <summary>
 /// Exports everything a game needs from one theme: a mix per state, a stem per role, the stingers,
-/// the outro, a MIDI file and a manifest.
+/// the outro, the break, a MIDI file and a manifest.
 /// </summary>
 public static class GamePack
 {
@@ -94,12 +94,18 @@ public static class GamePack
         ending.Jump(SectionKind.Outro);
         var outro = Write("outro", OneShot(ending, song.Outro.LengthTicks));
 
+        // The break plays on its own, all its layers on; the stem player stops the loop for it and then returns to A.
+        var rest = new SongRenderer(CompiledSong.Once(song.Break, song.Bpm, genre), sound);
+        var breakFile = Write("break", OneShot(rest, song.Break.LengthTicks));
+        var breakFrames = (int)Math.Round(song.Break.LengthTicks * 60.0 / (tempo * Music.TicksPerBeat) * SongRenderer.SampleRate);
+
         MidiFiles.Write(Path.Combine(folder, "song.mid"), song, tempo, sound.Instruments);
 
         var manifest = new PackManifest(PackManifest.CurrentVersion, tempo, SongRenderer.SampleRate, start, end,
             mixes, stems, stingers, outro, "song.mid", Ownership.Notice,
             saveStateSettings ? [.. states.Select(s => new StateSettings(s.Name, s.Intensity, s.Cutoff, s.Muted))] : null,
-            saveStateSettings ? states.Select(s => s.Thresholds).FirstOrDefault(t => t is not null) : null);
+            saveStateSettings ? states.Select(s => s.Thresholds).FirstOrDefault(t => t is not null) : null,
+            breakFile, breakFrames);
         manifest.Save(folder);
         return manifest;
     }

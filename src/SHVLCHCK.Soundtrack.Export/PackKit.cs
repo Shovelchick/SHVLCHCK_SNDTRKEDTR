@@ -35,7 +35,7 @@ public static class PackKit
     }
 
     private static string Version =>
-        typeof(PackKit).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "";
+        typeof(PackKit).Assembly.GetName().Version is { } v ? v.ToString(4) : "";
 
     // The states this player has a ready-made name for.
     private static readonly (string Name, string Member, string Method)[] KnownStates =
@@ -102,6 +102,12 @@ public static class PackKit
             Line($"    public void {method}() => _player.SetState(GameState.{member});");
         }
         Line();
+        if (manifest.Break is not null)
+        {
+            Line("    /// <summary>Play the quiet four bar break, on the next bar by default. The music then returns to the start of A.</summary>");
+            Line("    public void PlayBreak(bool onBar = true) => _player.PlayBreak(onBar);");
+            Line();
+        }
         Line("    /// <summary>Play a stinger over the music, by name.</summary>");
         Line("    public void PlayStinger(string name)");
         Line("    {");
@@ -142,9 +148,11 @@ public static class PackKit
         Line("| --- | --- |");
         Line($"| `{PackManifest.FileName}` | Describes the pack: tempo, loop points and the name of every file |");
         Line("| `states/` | One mix for each game state: " + states + " |");
-        Line("| `stems/` | One file for each part (drums, bass, harmony, melody, percussion), to fade in and out |");
+        Line("| `stems/` | One file for each part (drums, bass, harmony, melody, percussion, pad, counter-melody), to fade in and out |");
         Line("| `stingers/` | Short sounds for events: " + stingers + " |");
         Line("| `outro.*` | The ending, to play when the music should finish |");
+        if (manifest.Break is not null)
+            Line($"| `{manifest.Break}` | A quiet four bar break, to play instead of the loop for a calm moment; the music then returns to the start of A |");
         Line("| `song.mid` | The song as MIDI, for a DAW |");
         if (playable)
         {
@@ -152,7 +160,7 @@ public static class PackKit
         }
         Line($"| `{ReadmeName}` | This file |");
         Line();
-        if (playable) PlayableInstructions(Line, packName);
+        if (playable) PlayableInstructions(Line, packName, manifest.Break is not null);
         else
         {
             Line("## Playing it");
@@ -164,10 +172,15 @@ public static class PackKit
         }
         Line("## Looping, for any engine");
         Line();
-        Line($"Every mix and stem is stereo at {manifest.SampleRate} Hz and the same length. It holds the intro and then two passes of the loop. ");
+        Line($"Every mix and stem is stereo at {manifest.SampleRate} Hz and the same length. It holds the intro and then two passes of the loop, which plays A, B, A and C. ");
         Line($"Play from the start, and when you reach frame {manifest.LoopEnd} go back to frame {manifest.LoopStart}. ");
         Line($"The tempo is {manifest.Bpm:0.##} BPM, 4/4, so a bar is {4 * 60.0 / manifest.Bpm * manifest.SampleRate:0} frames. ");
         Line("Change state on a bar line. Ogg files also carry `LOOPSTART` and `LOOPLENGTH` tags.");
+        if (manifest.Break is not null)
+        {
+            Line();
+            Line($"The break is a separate one shot file. To play it, stop the loop on a bar line, play `{manifest.Break}` once, and go back to frame {manifest.LoopStart} (the start of A) after its first {manifest.BreakFrames} frames; the rest of the file is its tail, which rings on over A.");
+        }
         Line();
         Line("## The music is yours");
         Line();
@@ -175,7 +188,7 @@ public static class PackKit
         return text.ToString();
     }
 
-    private static void PlayableInstructions(Action<string> line, string packName)
+    private static void PlayableInstructions(Action<string> line, string packName, bool hasBreak)
     {
         line("## Add it to your MonoGame game");
         line("");
@@ -233,6 +246,7 @@ public static class PackKit
         line("");
         line("   The music starts as soon as it is created, in the exploration state. A state change takes hold on the next bar.");
         line("   A stinger plays at once over the music; it does not wait for the beat, and the music does not duck for it.");
+        if (hasBreak) line("   `_music.PlayBreak()` plays the quiet break on the next bar and then goes back to the start of A.");
         line("   The stem player has a fixed tempo and key. For music that changes live, use `SoundtrackPlayer` from the same libraries (see the manual).");
         line("");
     }

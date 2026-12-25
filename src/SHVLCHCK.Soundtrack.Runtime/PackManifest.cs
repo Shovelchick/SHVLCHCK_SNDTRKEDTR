@@ -12,13 +12,16 @@ namespace SHVLCHCK.Soundtrack.Runtime;
 
 /// <summary>
 /// Describes an exported game pack. File names are relative to the folder the manifest is in.
-/// Each looping file holds the intro and two passes of the loop; repeat from <c>LoopStart</c>.
+/// Each looping file holds the intro and two passes of the loop (A, B, A, C); repeat from <c>LoopStart</c>.
+/// <c>Break</c> is the file of the quiet four bar break with its tail, and <c>BreakFrames</c> the frames before the tail starts;
+/// older packs have neither.
 /// </summary>
 public sealed record PackManifest(
     int Version, double Bpm, int SampleRate, int LoopStart, int LoopEnd,
     Dictionary<string, string> States, Dictionary<string, string> Stems,
     Dictionary<string, string> Stingers, string Outro, string Midi, string Notice,
-    IReadOnlyList<StateSettings>? StateSettings = null, LayerThresholds? LayerSettings = null)
+    IReadOnlyList<StateSettings>? StateSettings = null, LayerThresholds? LayerSettings = null,
+    string? Break = null, int BreakFrames = 0)
 {
     /// <summary>The manifest version this release reads and writes.</summary>
     public const int CurrentVersion = 1;

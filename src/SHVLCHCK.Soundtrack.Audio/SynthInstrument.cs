@@ -42,7 +42,14 @@ public sealed class SynthInstrument : IMidiInstrument
         ArgumentNullException.ThrowIfNull(style);
         _drums = role is Role.Drums or Role.Percussion;
         _kit = style.DrumKit;
-        _patch = role switch { Role.Bass => style.Bass, Role.Harmony => style.Harmony, _ => style.Melody };
+        _patch = role switch
+        {
+            Role.Bass => style.Bass,
+            Role.Harmony => style.Harmony,
+            Role.Pad => style.Pad,
+            Role.CounterMelody => style.CounterMelody,
+            _ => style.Melody,
+        };
         _rate = sampleRate;
         _smoothing = _drums || _patch.Cutoff <= 0 ? 1 : 1 - MathF.Exp(-MathF.Tau * _patch.Cutoff / sampleRate);
         WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 2);

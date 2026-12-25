@@ -17,7 +17,7 @@ project to audio is not required to use the live player.
 
 The engine's libraries target `net10.0;net11.0`. Add the correct MonoGame package for
 your target platform alongside the adapter. The editor is not required by a game.
-The current repository packages are version 0.4.0 and are not published according to
+The current repository packages are version 0.9.0 and are not published according to
 the project README.
 
 Build the packages from the engine repository root:
@@ -32,7 +32,7 @@ For a separate non-centrally-managed game project, add a reference such as:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SHVLCHCK.Soundtrack.MonoGame" Version="0.4.0" />
+  <PackageReference Include="SHVLCHCK.Soundtrack.MonoGame" Version="0.9.0" />
 </ItemGroup>
 ```
 
@@ -200,6 +200,7 @@ _music.Revise(arrangement.Song, cutoff: arrangement.Cutoff);
 _music.SetTempo(song.Bpm * arrangement.TempoScale);
 
 _music.GoTo(SectionKind.B);  // next four-bar phrase
+_music.GoTo(SectionKind.Break);  // four quiet bars, then back to A
 _music.Play(Composer.Compose(73, "Rock"),
     fadeSeconds: 2, sound: Sound.Of("Electronic")); // different cue
 ```
@@ -271,6 +272,9 @@ _stemOutput = new SoundtrackOutput(_stems.Render);
 // When game state changes:
 _stems.SetStateByName("combat"); // next bar by default; reads saved pack settings when present
 
+// To play the quiet break, then return to the start of A:
+_stems.PlayBreak(); // next bar by default; returns false for a pack without a break
+
 // In Update:
 _stemOutput?.Update();
 
@@ -284,7 +288,7 @@ The field declarations and statements above belong in the corresponding lifecycl
 methods; `packFolder` is your deployed folder path. `StemPlayer` reads 48 kHz,
 16-bit stereo WAV stems into memory (do not use an OGG pack). It aligns all stems
 and loops according to the manifest. State changes fade gains and adjust the filter.
-Its public control interface has State, SetState and Render; it is not a drop-in
+Its public control interface has State, SetState, SetStateByName, HasBreak, PlayBreak and Render; it is not a drop-in
 replacement for all live player capabilities. For a different intensity, submit a new
 GameState with that intensity. There is no live note/tempo editing, built-in stinger
 trigger or beat event API in StemPlayer; play the pack's one-shots separately through

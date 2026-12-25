@@ -45,9 +45,9 @@ public sealed class PackAndMidiTests : IDisposable
         var read = PackManifest.Load(_folder);
 
         Assert.Equal(written.LoopStart, read.LoopStart);
-        Assert.Equal((3, 5, Enum.GetValues<StingerKind>().Length), (read.States.Count, read.Stems.Count, read.Stingers.Count));
+        Assert.Equal((3, 7, Enum.GetValues<StingerKind>().Length), (read.States.Count, read.Stems.Count, read.Stingers.Count));
         Assert.All(
-            [.. read.States.Values, .. read.Stems.Values, .. read.Stingers.Values, read.Outro, read.Midi],
+            [.. read.States.Values, .. read.Stems.Values, .. read.Stingers.Values, read.Outro, read.Break!, read.Midi],
             file => Assert.True(new FileInfo(At(file)).Length > 500, file));
     }
 
@@ -87,7 +87,7 @@ public sealed class PackAndMidiTests : IDisposable
         Assert.False(Directory.Exists(At("theme")));
         var read = PackManifest.Load(file);
         Assert.Equal(written.LoopStart, read.LoopStart);
-        Assert.All([.. read.States.Values, .. read.Stems.Values, read.Outro], name =>
+        Assert.All([.. read.States.Values, .. read.Stems.Values, read.Outro, read.Break!], name =>
             Assert.True(PackManifest.ReadFile(file, name).Length > 500, name));
         var samples = new float[4800];
         StemPlayer.Load(file).Render(samples);
@@ -111,9 +111,12 @@ public sealed class PackAndMidiTests : IDisposable
         Assert.Contains("Exploration()", code);
         Assert.Contains("Combat()", code);
         Assert.Contains("PlayStinger", code);
+        Assert.Contains("PlayBreak", code);
         var readme = zip.Entries.First(e => e.FullName.EndsWith("/README.md"));
         using var text = new StreamReader(readme.Open());
-        Assert.Contains("Get the libraries", text.ReadToEnd());
+        var instructions = text.ReadToEnd();
+        Assert.Contains("Get the libraries", instructions);
+        Assert.Contains("break.wav", instructions);
     }
 
     [Fact]
@@ -195,5 +198,45 @@ public sealed class PackAndMidiTests : IDisposable
     {
         File.WriteAllText(At("bad.mid"), "not MIDI at all");
         Assert.Throws<InvalidDataException>(() => MidiFiles.Read(At("bad.mid")));
+    }
+
+    [Fact]
+    public void TheStemPlayerPlaysTheBreakAndThenReturnsToTheLoop()
+    {
+        var song = Composer.Compose(4);
+        var manifest = GamePack.Export(song, _folder, bpm: 120);
+        Assert.Equal("break.wav", manifest.Break);
+        Assert.Equal(4 * 96_000, manifest.BreakFrames);
+
+        var player = StemPlayer.Load(_folder);
+        Assert.True(player.HasBreak);
+        var plain = StemPlayer.Load(_folder);
+        Assert.True(player.PlayBreak(onBar: false));
+
+        // The first bar of the break is not the first bar of the song.
+        var withBreak = new float[96_000 * 2];
+        var without = new float[96_000 * 2];
+        player.Render(withBreak);
+        plain.Render(without);
+        Assert.NotEqual(without, withBreak);
+
+        // After the break the music carries on, and stays within range.
+        var after = new float[96_000 * 2 * 4];
+        player.Render(after);
+        var next = new float[96_000 * 2];
+        player.Render(next);
+        Assert.Contains(next, s => Math.Abs(s) > 0.001f);
+        Assert.All(next, s => Assert.InRange(s, -1f, 1f));
+    }
+
+    [Fact]
+    public void APackWithoutABreakStillPlays()
+    {
+        var manifest = GamePack.Export(Composer.Compose(4), _folder, bpm: 120);
+        (manifest with { Break = null, BreakFrames = 0 }).Save(_folder);
+
+        var player = StemPlayer.Load(_folder);
+        Assert.False(player.HasBreak);
+        Assert.False(player.PlayBreak());
     }
 }

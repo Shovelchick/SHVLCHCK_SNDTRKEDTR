@@ -17,7 +17,7 @@ public sealed record Channel(
 /// whole mix (<c>Master</c>).
 /// </summary>
 public sealed record Mix(
-    Channel Drums, Channel Bass, Channel Harmony, Channel Melody, Channel Percussion,
+    Channel Drums, Channel Bass, Channel Harmony, Channel Melody, Channel Percussion, Channel Pad, Channel CounterMelody,
     float RoomSize = 0.5f, float EchoBeats = 0.75f, float EchoFeedback = 0.3f, Tone Master = default)
 {
     /// <summary>The strip of one role.</summary>
@@ -28,7 +28,9 @@ public sealed record Mix(
         Role.Bass => Bass,
         Role.Harmony => Harmony,
         Role.Melody => Melody,
-        _ => Percussion,
+        Role.Percussion => Percussion,
+        Role.Pad => Pad,
+        _ => CounterMelody,
     };
 
     /// <summary>A copy with another strip for one role.</summary>
@@ -45,7 +47,9 @@ public sealed record Mix(
             Role.Bass => this with { Bass = channel },
             Role.Harmony => this with { Harmony = channel },
             Role.Melody => this with { Melody = channel },
-            _ => this with { Percussion = channel },
+            Role.Percussion => this with { Percussion = channel },
+            Role.Pad => this with { Pad = channel },
+            _ => this with { CounterMelody = channel },
         };
     }
 
@@ -53,7 +57,8 @@ public sealed record Mix(
     public float Level(Role role)
     {
         var channel = this[role];
-        var soloed = Drums.Solo || Bass.Solo || Harmony.Solo || Melody.Solo || Percussion.Solo;
+        var soloed = Drums.Solo || Bass.Solo || Harmony.Solo || Melody.Solo || Percussion.Solo
+            || Pad.Solo || CounterMelody.Solo;
         return channel.Mute || (soloed && !channel.Solo) ? 0 : Math.Clamp(channel.Volume, 0, 2);
     }
 }

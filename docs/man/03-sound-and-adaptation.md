@@ -28,14 +28,14 @@ normalization. Use an external audio tool for final loudness measurement if need
 
 ## Shape the sound with the equalizer
 
-Parts have the same color wherever they appear in the editor: drums red, bass yellow, harmony blue, melody green and percussion orange. The master is white.
+Parts have the same color wherever they appear in the editor: drums red, bass yellow, harmony blue, melody green, percussion orange, pad purple and counter-melody pink. The master is white.
 
 Open **EQUALIZER**. Each row is one part, and the first row, **Master**, is the whole mix. A row has five bands, at 80 Hz, 300 Hz, 1 kHz, 3.5 kHz and 10 kHz. Each band goes from -12 to +12 decibels, and is how much the sound is raised or lowered at that pitch: the curve passes through the dots. Drag a curve up or down and the dot nearest where you picked it up follows the pointer, while the others stay (double-click a dot to zero it). Tick **SHOW** beside a row to draw its curve in the response; several can be shown together, each in its part's color. Click a part's name to
 see its response drawn as a curve at the top; **Flat** puts a row back to zero.
 
 | Row | Applied | Use |
 | --- | --- | --- |
-| A part (Drums, Bass, Harmony, Melody, Percussion) | Before the part's pan, reverb and echo | Make the bass warmer, thin out the harmony, soften the melody |
+| A part (Drums, Bass, Harmony, Melody, Percussion, Pad, Counter-melody) | Before the part's pan, reverb and echo | Make the bass warmer, thin out the harmony, soften the melody |
 | Master | After the reverb and echo, before the final soft clipping | Brighten or darken the whole mix |
 
 The equalizer is stored in the project, so it is used by the editor, by WAV and OGG exports, and by game packs
@@ -77,11 +77,11 @@ automatically raise overall volume: it determines which roles are eligible to pl
 
 | State | Intensity | Filter | Default active roles (before mixer/arrangement) |
 | --- | ---: | --- | --- |
-| Exploration | 0.40 | Open | Harmony, Bass, Melody |
-| Combat | 1.00 | Open | All five |
-| Low health | 0.55 | 800 Hz low-pass | Harmony, Bass, Drums (Melody explicitly muted) |
+| Exploration | 0.40 | Open | Harmony, Pad, Bass, Melody |
+| Combat | 1.00 | Open | All seven |
+| Low health | 0.55 | 800 Hz low-pass | Harmony, Pad, Bass, Drums (Melody and Counter-melody explicitly muted) |
 
-The threshold to join each layer is Harmony 0.00, Bass 0.15, Melody 0.30, Drums 0.50,
+The threshold to join each layer is Harmony 0.00, Pad 0.10, Bass 0.15, Melody 0.30, Drums 0.50, Counter-melody 0.55,
 Percussion 0.75. A layer that is already on can remain on until intensity falls more than
 0.05 below its join threshold. This hysteresis avoids rapid toggling near a boundary.
 Muted roles stay silent regardless of intensity. The mixer and generated notes also

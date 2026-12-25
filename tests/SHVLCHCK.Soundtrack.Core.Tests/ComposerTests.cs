@@ -10,7 +10,7 @@ namespace SHVLCHCK.Soundtrack.Core.Tests;
 public class ComposerTests
 {
     private static string Describe(Song song) => string.Join(';',
-        new[] { song.Intro, song.A, song.B, song.Outro }.SelectMany(s => s.Tracks).SelectMany(t =>
+        new[] { song.Intro, song.A, song.B, song.Outro }.SelectMany(s => s.Tracks.Where(t => t.Role <= Role.Percussion)).SelectMany(t =>
             t.Notes.Select(n => $"{t.Role},{n.Start},{n.Length},{n.Pitch},{n.Velocity}")))
         + $"|{song.Tonic},{song.Mode},{song.Bpm}";
 
@@ -58,5 +58,31 @@ public class ComposerTests
         var song = Composer.Compose(7);
         Assert.Equal((2, 8, 8, 2), (song.Intro.Bars, song.A.Bars, song.B.Bars, song.Outro.Bars));
         Assert.All(ManySongs(), s => Assert.NotEqual(s.A.Chords, s.B.Chords));
+    }
+
+    [Fact]
+    public void CContrastsWithAAndBreakIsFourQuietBars()
+    {
+        foreach (var song in ManySongs())
+        {
+            Assert.Equal((8, 4), (song.C.Bars, song.Break.Bars));
+            Assert.NotEqual(song.A.Chords, song.C.Chords);
+            Assert.NotEqual(song.A[Role.Melody].Notes, song.C[Role.Melody].Notes);
+            Assert.Empty(song.Break[Role.Drums].Notes);
+            Assert.Empty(song.Break[Role.Melody].Notes);
+            Assert.NotEmpty(song.Break[Role.Harmony].Notes);
+            Assert.All(song.Break.Tracks.SelectMany(t => t.Notes), n => Assert.InRange(n.Start, 0, song.Break.LengthTicks - 1));
+        }
+    }
+
+    [Fact]
+    public void VaryingKeepsTheBreakQuietAndCsChords()
+    {
+        var song = Composer.Compose(7);
+        var varied = Composer.Regenerate(song, 99);
+        Assert.Equal(song.C.Chords, varied.C.Chords);
+        Assert.Equal(song.Break.Chords, varied.Break.Chords);
+        Assert.Empty(varied.Break[Role.Drums].Notes);
+        Assert.Empty(varied.Break[Role.Melody].Notes);
     }
 }

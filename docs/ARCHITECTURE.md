@@ -100,7 +100,7 @@ A game references `MonoGame` (which brings in Runtime, Audio and Core). It never
 
 - Time is in ticks (480 per quarter note). Seconds come from a tempo map.
 - `Song` has key, scale, chord progression, tempo, sections and tracks.
-- A `Track` has a **role** (drums, bass, harmony, melody, pad, percussion). Roles drive layers and stems.
+- A `Track` has a **role** (drums, bass, harmony, melody, percussion, pad, counter-melody). Roles drive layers and stems.
 - A `Section` is intro, loop body (A, B, bridge) or outro, with its own markers and exit points.
 - The model is immutable. An edit produces a new version that shares unchanged parts, which makes undo and redo simple and lets the audio thread read a stable snapshot.
 

@@ -4,6 +4,20 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.9.0.0 (2026-12-25)
+
+> Please see the [release notes](rn/rn0.9.0.0.md) for more details.
+
+- Two more song sections. C is eight bars with its own chords and tune, and the Break is four quiet bars of harmony and light percussion. The song now plays A, B, A, C and repeats. The Break plays only from its button on the SONG tab or when the game asks for it, then A follows. A and B keep the same notes for the same seed.
+- The loop, the waveform, WAV and game pack loops and MIDI export include C, and MIDI export marks all six sections.
+- Game packs hold the Break as `break.wav` or `break.ogg`, listed in the manifest. `StemPlayer.PlayBreak()` plays it on the next bar and returns to A, and the pack's README and `SoundtrackSetup.cs` cover it.
+- Projects saved before this get C from B and a Break from A when opened.
+- Bar locks cover the first ten bars of each section.
+- Two more parts, so a song has seven: a **Pad** (long chords held under everything) and a **Counter-melody** (a second, quieter tune that answers the melody). Every genre has pad voicings and counter-melody rhythms, and every style has a sound for each. The existing five parts keep the same notes for the same seed.
+- The mixer, equalizer, layers, game states, locks, EDIT tab, game pack stems (`pad` and `countermelody`) and MIDI export all include them. The Pad joins at intensity 0.10 and the Counter-melody at 0.55. The Counter-melody is silent in the Break, and the Low health state mutes it with the Melody.
+- Projects saved before this open with empty Pad and Counter-melody parts, with the sound and mixer strip of their style. Vary the song to write them.
+- The version has four numbers. The editor window title and a pack's README show all four. NuGet drops a trailing zero, so the packages are 0.9.0.
+
 ## 0.4.0 (2026-12-24)
 
 > Please see the [release notes](rn/rn0.4.0.md) for more details.

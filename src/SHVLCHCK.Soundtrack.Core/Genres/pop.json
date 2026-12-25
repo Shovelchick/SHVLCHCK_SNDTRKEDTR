@@ -16,5 +16,10 @@
   "rhythms": [
     [[0,3],[3,3],[6,4],[10,2],[12,4]], [[2,2],[4,4],[8,2],[10,6]], [[0,4],[4,4],[8,8]], [[0,2],[2,4],[6,2],[8,4],[12,4]]
   ],
-  "bassProgram": 33, "harmonyProgram": 4, "melodyProgram": 80
+  "bassProgram": 33, "harmonyProgram": 4, "melodyProgram": 80,
+  "padVoicings": [[0,2,4],[0,2,4,6],[0,4,9]], "padHold": 2, "padProgram": 89,
+  "counterRhythms": [
+    [[2,2],[6,2],[10,2],[14,2]], [[4,4],[10,2],[14,2]], [[0,2],[3,3],[8,4]], [[6,4],[12,2],[14,2]]
+  ],
+  "counterProgram": 11
 }

@@ -3,8 +3,10 @@
   "bass": { "wave": "Triangle", "level": 0.34 },
   "harmony": { "wave": "Pulse", "duty": 0.25, "level": 0.09 },
   "melody": { "wave": "Pulse", "duty": 0.5, "level": 0.16 },
+  "pad": { "wave": "Triangle", "level": 0.1, "attack": 0.2, "decay": 0.4, "sustain": 0.8, "release": 0.5 },
+  "counterMelody": { "wave": "Pulse", "duty": 0.125, "level": 0.08, "release": 0.04 },
   "mix": {
-    "drums": {}, "bass": {}, "harmony": { "pan": -0.35 }, "melody": { "pan": 0.15 }, "percussion": { "pan": 0.35 },
+    "drums": {}, "bass": {}, "harmony": { "pan": -0.35 }, "melody": { "pan": 0.15 }, "percussion": { "pan": 0.35 }, "pad": { "pan": 0.1 }, "counterMelody": { "pan": -0.3 },
     "roomSize": 0.5, "echoBeats": 0.75, "echoFeedback": 0.3
   }
 }

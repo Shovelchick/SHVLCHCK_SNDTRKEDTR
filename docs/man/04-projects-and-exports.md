@@ -126,6 +126,7 @@ adventure-1-chiptune/
   manifest.json
   song.mid
   outro.wav
+  break.wav
   states/
     exploration.wav
     combat.wav
@@ -136,6 +137,8 @@ adventure-1-chiptune/
     harmony.wav
     melody.wav
     percussion.wav
+    pad.wav
+    countermelody.wav
   stingers/
     victory.wav
     levelup.wav
@@ -160,7 +163,8 @@ OGG packs use `.ogg` instead of `.wav` for audio. The MIDI and JSON filenames st
 | Stems | Role-isolated, synchronized theme audio, with project mix/effects; all roles enabled for export |
 | Stingers | Individual recorded cues in the key of the exported theme |
 | Outro | Separate musical ending with time for audio tails |
-| MIDI | Note data for all sections, marked with section names |
+| Break | Four quiet bars with their tail, to play once on request and then return to A |
+| MIDI | Note data for all six sections (Intro, A, B, C, Break, Outro), marked with section names |
 | Manifest | Version, BPM, sample rate, loop bounds, relative filenames and ownership notice |
 
 Review mute/solo settings before export: the stem renderer solos one role at a time,
@@ -229,8 +233,8 @@ Import treats music as 4/4 and uses the first tempo (or 120 BPM if omitted); it 
 key and chords. It uses named role tracks when recognizable, identifies channel 10
 drums, and otherwise assigns pitched groups by register (lowest bass, highest melody,
 others harmony). Drum pitches map to the supported kit. With matching engine markers it
-reconstructs section boundaries; without them, the imported music is used for A and B,
-with the first/last bar used as intro/outro. The import limits a section to 256 bars
+reconstructs section boundaries; without them, the imported music is used for A, B and C,
+with the first/last bar used as intro/outro, and the break made from the first bars of A. A file with only the older four markers gets C from B and a break from A. The import limits a section to 256 bars
 and does not support SMPTE/frame-timed MIDI, empty MIDI, arbitrary tempo maps or full DAW
 round-tripping. Inspect the result, since automatic role assignment and key estimates can
 differ from the original author's intent.

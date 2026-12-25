@@ -232,7 +232,7 @@ public class EditorShapingTests
     {
         var wave = Model().Waveform();
         Assert.Equal(1000, wave.Peaks.Length);
-        Assert.InRange(wave.LoopStart, 0.1f, 0.13f); // two bars of eighteen
+        Assert.InRange(wave.LoopStart, 0.05f, 0.07f); // two bars of thirty-four
         Assert.Contains(wave.Peaks, p => p > 0.05f);
     }
 }

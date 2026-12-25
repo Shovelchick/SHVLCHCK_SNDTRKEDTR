@@ -8,8 +8,10 @@
 - **Genre:** rules for what is played: rhythms, chord progressions, melodies and tempo.
 - **Style:** how the composition sounds: synth instruments or sampled instruments and mixer defaults.
 - **Beat and bar:** the timing grid is 4/4, four quarter-note beats per bar.
-- **Section:** a named portion of a song. A generated song has Intro (2 bars), A (8), B (8), Outro (2).
-- **Role/layer:** one part of the music (Drums, Bass, Harmony, Melody or Percussion).
+- **Section:** a named portion of a song. A generated song has Intro (2 bars), A (8), B (8), C (8), Break (4) and Outro (2).
+- **Role/layer:** one part of the music (Drums, Bass, Harmony, Melody, Percussion, Pad or Counter-melody).
+- **Pad:** long chords held under everything, one chord for each bar or two. It fills out the sound, most of all in Ambient, Horror and Orchestral.
+- **Counter-melody:** a second, quieter tune that answers the melody, a third or more below it. It is silent in the Break, and games can fade it in as intensity rises.
 - **Stem:** an audio file holding an individual role for separate playback/mixing.
 - **BPM:** beats per minute. A bar takes 240 / BPM seconds in 4/4.
 - **Key and mode:** tonic (home note) and scale used for pitched parts. The composer supports Major, Minor, Mixolydian and Dorian modes; available modes depend on the genre.
@@ -102,9 +104,9 @@ selection is retained by those operations. To protect notes during rewriting, us
 | End | Requests the outro and then silence; runtime default is next bar |
 | Tempo (MIXER tab) | Adjust base tempo, 60–200 BPM in editor |
 | Octave (MIXER tab) | Shift playback by -2 to +2 octaves |
-| A / B | Request a section change at a four-bar phrase boundary |
+| A / B / C / Break | Request a section change at a four-bar phrase boundary |
 
-The player normally runs Intro → A → B → A → B and so on until ended. Explicit section
+The player normally runs Intro, then A, B, A and C, and repeats that loop until ended. The Break is not in the loop: it plays only when you press its button on the SONG tab (or the game asks for it), and then A follows. C has its own chords and tune for contrast, and the Break is four quiet bars, mostly harmony and light percussion. Explicit section
 requests jump at a musical boundary; use the status and pending-section message to see
 when a request takes effect. The generated outro provides a musical ending. Imported songs
 can have different section lengths.
@@ -155,7 +157,7 @@ the exact result with ordinary Generate seed.
 ## Edit the notes
 
 1. Open **EDIT**.
-2. Select Intro, A, B or Outro, then tick one or more parts (one checkbox for each part, in the part's color). Every ticked part is drawn in its own color, and the part ticked last is drawn solid while the others are fainter. Unticking the last shown part is not possible, as one part always stays shown.
+2. Select Intro, A, B, C, Break or Outro, then tick one or more parts (one checkbox for each part, in the part's color). Every ticked part is drawn in its own color, and the part ticked last is drawn solid while the others are fainter. Unticking the last shown part is not possible, as one part always stays shown.
 3. The note grid has time increasing left to right and pitch increasing bottom to top.
    Strong vertical lines divide bars; smaller lines divide beats.
 4. Click an empty location to add a note to the part ticked last. Click an existing note of that part to remove it. The other ticked parts are for reference and are not changed.
@@ -176,7 +178,7 @@ is undoable. When the arranged notes are already the stored notes, editing remai
 ## Inspect the waveform
 
 Under the piano roll, click **Draw** (or **Redraw**). The editor renders the intro and one
-pass of the A/B loop for the selected state and plots the peak amplitudes. The line marked
+pass of the loop (A, B, A, C) for the selected state and plots the peak amplitudes. The line marked
 **Loop starts** separates the intro from the main body. During playback a position line
 tracks the main sections. If the project or requested state changes, the plot is marked
 **Out of date**; redraw it. It is a peak overview, not an editable sample waveform or LUFS meter.

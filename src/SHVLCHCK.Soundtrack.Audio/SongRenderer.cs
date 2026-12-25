@@ -83,6 +83,11 @@ public sealed class SongRenderer
     /// <summary>The section being played.</summary>
     public SectionKind Kind { get; private set; }
 
+    /// <summary>
+    /// Where the loop of A, B, A and C has got to, from 0 (the first A) to 3 (C). It tells the two A sections apart.
+    /// </summary>
+    public int LoopStep { get; private set; }
+
     /// <summary>True once the last section has played out. Release tails may still be sounding.</summary>
     public bool Finished { get; private set; }
 
@@ -177,6 +182,7 @@ public sealed class SongRenderer
     {
         _band.AllSoundOff();
         Kind = kind;
+        LoopStep = CompiledSong.StepOf(kind);
         _part = _song[kind];
         _tick = 0;
         _next = 0;
@@ -229,8 +235,9 @@ public sealed class SongRenderer
             {
                 while (_next < events.Length) Dispatch(events[_next++]);
                 var over = Math.Max(0, _tick - length);
-                if (_song.After(Kind) is not { } following) { Finished = true; return; }
+                if (_song.After(Kind, LoopStep, out var nextStep) is not { } following) { Finished = true; return; }
                 Kind = following;
+                LoopStep = nextStep;
                 _part = _song[following];
                 _tick = over;
                 _next = _nextBeat = 0;

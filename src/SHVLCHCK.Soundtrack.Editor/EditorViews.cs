@@ -75,9 +75,9 @@ internal sealed partial class EditorGame
             ImGui.SameLine();
             var locked = _model.Project.Locks.Part(role);
             ImGui.PushStyleColor(ImGuiCol.Text, PartColor(role));
-            if (ImGui.Checkbox($"{role}##lock", ref locked)) _model.ToggleLock(role);
+            if (ImGui.Checkbox($"{role.Label()}##lock", ref locked)) _model.ToggleLock(role);
             ImGui.PopStyleColor();
-            Tip($"Keep the {role.ToString().ToLowerInvariant()} part exactly as it is when you make a new variation.");
+            Tip($"Keep the {role.Label().ToLowerInvariant()} part exactly as it is when you make a new variation.");
         }
         if (ImGui.Button("Vary the rest")) _model.Vary((ulong)Random.Shared.Next(1_000_000));
         Tip("Write new versions of the parts that are not kept.");
@@ -86,26 +86,26 @@ internal sealed partial class EditorGame
 
     private void NotesPanel(PlayerStatus status)
     {
-        foreach (var kind in Enum.GetValues<SectionKind>())
+        foreach (var kind in Song.Order)
         {
             if (ImGui.RadioButton(kind.ToString(), _shown == kind)) _shown = kind;
             Tip($"Show the {kind} section.");
             ImGui.SameLine();
         }
-        ImGui.SameLine(0, 30);
+        ImGui.NewLine(); // seven parts and six sections do not fit one line of a 1080-wide window
         foreach (var role in Enum.GetValues<Role>())
         {
             ImGui.PushStyleColor(ImGuiCol.Text, PartColor(role));
             var on = _shownParts.Contains(role);
-            if (ImGui.Checkbox($"{role}##show", ref on)) ShowPart(role, on);
+            if (ImGui.Checkbox($"{role.Label()}##show", ref on)) ShowPart(role, on);
             ImGui.PopStyleColor();
-            Tip($"Show the {role.ToString().ToLowerInvariant()} notes. The part ticked last is the one that clicks change.");
+            Tip($"Show the {role.Label().ToLowerInvariant()} notes. The part ticked last is the one that clicks change.");
             ImGui.SameLine();
         }
         ImGui.NewLine();
 
         if (_model.CanEditNotes)
-            ImGui.TextDisabled($"Click to add or remove a note in {_part}, the part ticked last. Click a bar number to lock that bar.");
+            ImGui.TextDisabled($"Click to add or remove a note in {_part.Label()}, the part ticked last. Click a bar number to lock that bar.");
         else
         {
             ImGui.TextDisabled("Showing the mood or remix version.");
@@ -228,15 +228,10 @@ internal sealed partial class EditorGame
         draw.AddText(origin + new Vector2(loop + 4, 2), Colour(0.7f), "Loop starts");
         draw.AddRect(origin, origin + new Vector2(width, Height), ImGui.GetColorU32(ImGuiCol.Border), 4f, ImDrawFlags.None, 1f);
 
-        if (!status.Playing || status.Section == SectionKind.Outro) return;
+        if (!status.Playing || status.Section is SectionKind.Outro or SectionKind.Break) return;
         var song = _model.Arranged.Song;
-        var before = status.Section switch
-        {
-            SectionKind.Intro => 0,
-            SectionKind.A => song.Intro.LengthTicks,
-            _ => song.Intro.LengthTicks + song.A.LengthTicks,
-        };
-        var total = song.Intro.LengthTicks + song.A.LengthTicks + song.B.LengthTicks;
+        var before = status.Section == SectionKind.Intro ? 0 : song.Intro.LengthTicks + song.LoopOffset(status.LoopStep);
+        var total = song.Intro.LengthTicks + song.LoopLengthTicks;
         var at = width * (float)((before + status.Position) / total);
         draw.AddLine(origin + new Vector2(at, 0), origin + new Vector2(at, Height), Colour(0.95f), 2);
     }
@@ -350,14 +345,14 @@ internal sealed partial class EditorGame
     }
 
     private int _eqRow;
-    private readonly bool[] _eqShow = [true, false, false, false, false, false];
+    private readonly bool[] _eqShow = [true, .. new bool[Enum.GetValues<Role>().Length]];
 
     private void EqualizerPanel()
     {
         var mix = _model.Project.Mix;
         var sampled = _model.Project.EffectiveInstruments.Sampled && _model.Project.SoundFont is not null;
         Role[] roles = Enum.GetValues<Role>();
-        string[] names = ["Master", .. roles.Select(role => role.ToString())];
+        string[] names = ["Master", .. roles.Select(role => role.Label())];
         Tone Of(int row) => row == 0 ? mix.Master : mix[roles[row - 1]].Eq;
 
         Vector4 RowColor(int row) => row == 0 ? Vector4.One : PartColor(roles[row - 1]);
@@ -615,16 +610,11 @@ internal sealed partial class EditorGame
         if (_model.WaveformIsStale)
             draw.AddText(origin + new Vector2(width - ImGui.CalcTextSize("Updating").X - 8, 2), Colour(0.6f), "Updating");
 
-        if (status.Playing && status.Section != SectionKind.Outro)
+        if (status.Playing && status.Section is not (SectionKind.Outro or SectionKind.Break))
         {
             var song = _model.Arranged.Song;
-            var before = status.Section switch
-            {
-                SectionKind.Intro => 0,
-                SectionKind.A => song.Intro.LengthTicks,
-                _ => song.Intro.LengthTicks + song.A.LengthTicks,
-            };
-            var total = song.Intro.LengthTicks + song.A.LengthTicks + song.B.LengthTicks;
+            var before = status.Section == SectionKind.Intro ? 0 : song.Intro.LengthTicks + song.LoopOffset(status.LoopStep);
+            var total = song.Intro.LengthTicks + song.LoopLengthTicks;
             var at = width * (float)((before + status.Position) / total);
             // The live view holds the last few thousandths of a second, which end where the song is now.
             var seconds = _live.Length / 48000f;
