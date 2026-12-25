@@ -467,3 +467,38 @@ file static class ComparerExtension
         public int GetHashCode(float obj) => 0;
     }
 }
+
+/// <summary>How a preset zone and an instrument zone are added up into what a note plays.</summary>
+public sealed class RegionTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("shvlchck").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private Region Build(Action<Zone> preset, Action<Zone> instrument)
+    {
+        var font = SoundBank.Load(TinySoundFont.Write(_folder)).Font;
+        var (presetZone, instrumentZone) = (new Zone { Link = 0 }, new Zone { Link = 0 });
+        preset(presetZone);
+        instrument(instrumentZone);
+        return Region.Build(font, null, presetZone, null, instrumentZone)!;
+    }
+
+    [Fact]
+    public void AddressOffsetsAtPresetLevelAreIgnored()
+    {
+        var plain = Build(_ => { }, _ => { });
+        var offset = Build(p => { p.Generators[0] = 500; p.Generators[1] = -500; p.Generators[2] = 100; p.Generators[3] = -100; }, _ => { });
+        Assert.Equal((plain.Start, plain.End, plain.LoopStart, plain.LoopEnd), (offset.Start, offset.End, offset.LoopStart, offset.LoopEnd));
+
+        var shifted = Build(_ => { }, i => i.Generators[0] = 500);
+        Assert.Equal(plain.Start + 500, shifted.Start);
+    }
+
+    [Fact]
+    public void WithoutResonanceTheFilterIsFlatUntilItsCutoff()
+    {
+        Assert.Equal(0.707f, Build(_ => { }, _ => { }).Resonance, 3);
+        Assert.True(Build(_ => { }, i => i.Generators[9] = 200).Resonance > 7f); // 20 dB of peak
+    }
+}

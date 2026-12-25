@@ -23,6 +23,16 @@ public sealed class EditorConfigTests : IDisposable
 
 
     [Fact]
+    public void AFolderThatCannotBeWrittenToIsReportedAndOneThatCanIsNot()
+    {
+        Assert.Null(EditorGame.WriteProblem(_folder));
+        var problem = EditorGame.WriteProblem(Path.Combine(_folder, "missing", "deeper"));
+        Assert.NotNull(problem);
+        Assert.Contains("cannot be written to", problem);
+        Assert.Empty(Directory.GetFiles(_folder));
+    }
+
+    [Fact]
     public void ANullColourListIsReplacedByTheBuiltInColours()
     {
         var config = Read("""{ "partColors": null }""", out var problem);

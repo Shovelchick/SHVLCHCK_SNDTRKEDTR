@@ -61,28 +61,26 @@ public static class OggVorbisDecoder
         var setup = Setup.Read(packets[2], identification.Channels);
 
         var decoder = new PacketDecoder(setup, identification.Channels, identification.Block0, identification.Block1);
-        var output = new List<float[]>();
-        var total = 0L;
+
+        // The last page says how many frames the file really holds; the rest of the last block is padding. The
+        // sound goes straight into one array of that size, so the file is never held twice. No packet can add more
+        // than half a long block, which bounds the size when the page's number is missing or nonsense.
+        var channels = identification.Channels;
+        var bound = (long)(packets.Count - 3) * (identification.Block1 / 2);
+        var capacity = lastGranule >= 0 ? Math.Min(lastGranule, bound) : bound;
+        var samples = new float[capacity * channels];
+        var at = 0L;
         for (var i = 3; i < packets.Count; i++)
         {
             var block = decoder.Decode(packets[i]);
             if (block is null) continue;
-            output.Add(block);
-            total += block.Length / identification.Channels;
-        }
-
-        // The last page says how many frames the file really holds; the rest of the last block is padding.
-        var frames = lastGranule >= 0 && lastGranule < total ? lastGranule : total;
-        var samples = new float[frames * identification.Channels];
-        var at = 0;
-        foreach (var block in output)
-        {
             var count = Math.Min(block.Length, samples.Length - at);
             if (count <= 0) break;
             Array.Copy(block, 0, samples, at, count);
             at += count;
         }
-        return new DecodedAudio(identification.Channels, identification.SampleRate, samples, tags);
+        if (at < samples.Length) Array.Resize(ref samples, (int)at);
+        return new DecodedAudio(channels, identification.SampleRate, samples, tags);
     }
 
     private readonly record struct Identification(int Channels, int SampleRate, int Block0, int Block1);

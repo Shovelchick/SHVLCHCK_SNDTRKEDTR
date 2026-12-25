@@ -2,6 +2,7 @@
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
+using System.Diagnostics;
 using Microsoft.Xna.Framework.Audio;
 using SHVLCHCK.Soundtrack.Audio;
 
@@ -45,7 +46,7 @@ public sealed class SoundtrackOutput : IDisposable
             try { stream = new OpenAlStream(Depth); }
             catch (Exception e) { failure = e; started.Set(); return; }
             started.Set();
-            using (stream) Pump(stream);
+            Pump(stream);
         })
         { Name = "soundtrack audio", IsBackground = true, Priority = ThreadPriority.Highest };
         _thread.Start();
@@ -97,18 +98,25 @@ public sealed class SoundtrackOutput : IDisposable
         _fallback = null;
     }
 
-    private void Pump(OpenAlStream stream)
+    private void Pump(OpenAlStream? stream)
     {
         try
         {
             // Without this, macOS wakes the thread late when other apps are busy or in front.
             if (OperatingSystem.IsMacOS()) MacAudioThread.MakeRealTime(TimeSpan.FromSeconds((double)BlockFrames / SongRenderer.SampleRate));
+            var checkedAt = Stopwatch.GetTimestamp();
             while (!_stop.IsSet)
             {
-                while (stream.HasRoom)
+                while (stream is not null && stream.HasRoom)
                 {
                     Fill();
                     if (stream.Submit(_pcm, SongRenderer.SampleRate)) _underruns++;
+                }
+                // Headphones unplugged, or the default device changed: close the dead output and open the new one.
+                if (Stopwatch.GetElapsedTime(checkedAt) >= TimeSpan.FromMilliseconds(stream is null ? 1000 : 500))
+                {
+                    checkedAt = Stopwatch.GetTimestamp();
+                    if (stream is null || !stream.Connected) stream = Reopen(stream);
                 }
                 // Wakes at once when the output is disposed.
                 _stop.Wait(2);
@@ -121,6 +129,20 @@ public sealed class SoundtrackOutput : IDisposable
             try { Failed?.Invoke(e); }
             catch (Exception) { /* A faulty handler must not end the game either. */ }
         }
+        finally
+        {
+            try { stream?.Dispose(); }
+            catch (Exception) { /* The device may already be gone. */ }
+        }
+    }
+
+    // Tries once to open the output again. Until it works the music is silent and this is tried every second.
+    private static OpenAlStream? Reopen(OpenAlStream? old)
+    {
+        try { old?.Dispose(); }
+        catch (Exception) { /* The device may already be gone. */ }
+        try { return new OpenAlStream(Depth); }
+        catch (Exception) { return null; }
     }
 
     private void Fill()

@@ -123,6 +123,25 @@ public sealed class OggVorbisDecoderTests : IDisposable
             catch (InvalidDataException) { }
         }
     }
+
+    [Fact]
+    public void ADecodedFileHoldsExactlyTheSamplesTheLastPageSays()
+    {
+        // The decoder writes into one array sized from the last page, so a file that ends mid-block must not come out
+        // longer or shorter than its length, and a file with a nonsense last page must still decode.
+        var samples = new float[48_017 * 2];
+        for (var i = 0; i < samples.Length; i++) samples[i] = 0.3f * MathF.Sin(MathF.Tau * 220 * (i / 2) / 48_000);
+        var audio = RoundTrip(samples);
+        Assert.Equal(48_017, audio.Frames);
+
+        var path = Path.Combine(_folder, "t.ogg");
+        var bytes = File.ReadAllBytes(path);
+        var last = bytes.AsSpan().LastIndexOf("OggS"u8);
+        BitConverter.GetBytes(long.MaxValue).CopyTo(bytes, last + 6);
+        var nonsense = OggVorbisDecoder.Decode(bytes);
+        Assert.InRange(nonsense.Frames, 48_017, 49_100);
+    }
+
     [Fact]
     public void ACutOffFileDoesNotCrash()
     {

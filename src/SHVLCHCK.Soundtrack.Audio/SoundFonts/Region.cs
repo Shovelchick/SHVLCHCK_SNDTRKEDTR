@@ -60,10 +60,10 @@ internal sealed class Region
         var region = new Region { Sample = sample };
         var total = font.Samples.Length;
         int Address(int fine, int coarse) => fine + coarse * 32_768;
-        region.Start = Math.Clamp(sample.Start + Address(Sum(0), Sum(4)), 0, total);
-        region.End = Math.Clamp(sample.End + Address(Sum(1), Sum(12)), region.Start, total);
-        region.LoopStart = Math.Clamp(sample.StartLoop + Address(Sum(2), Sum(45)), region.Start, region.End);
-        region.LoopEnd = Math.Clamp(sample.EndLoop + Address(Sum(3), Sum(50)), region.LoopStart, region.End);
+        region.Start = Math.Clamp(sample.Start + Address(Instrument(0), Instrument(4)), 0, total);
+        region.End = Math.Clamp(sample.End + Address(Instrument(1), Instrument(12)), region.Start, total);
+        region.LoopStart = Math.Clamp(sample.StartLoop + Address(Instrument(2), Instrument(45)), region.Start, region.End);
+        region.LoopEnd = Math.Clamp(sample.EndLoop + Address(Instrument(3), Instrument(50)), region.LoopStart, region.End);
         var mode = Instrument(54) & 3;
         region.Loops = (mode is 1 or 3) && region.LoopEnd - region.LoopStart >= 2;
         region.LoopsUntilRelease = mode == 3;
@@ -79,7 +79,8 @@ internal sealed class Region
         region.Pan = Math.Clamp(Sum(17) / 500f, -1, 1);
         var cutoffCents = Math.Clamp(Sum(8), 1500, 13_500);
         region.Cutoff = cutoffCents >= 13_500 ? 0 : 8.176f * MathF.Pow(2, cutoffCents / 1200f);
-        region.Resonance = MathF.Pow(10, Math.Clamp(Sum(9), 0, 960) / 200f);
+        // 0 centibels is no peak at all, which is the flat 0.707; every 200 centibels doubles the height of the peak.
+        region.Resonance = 0.707f * MathF.Pow(10, Math.Clamp(Sum(9), 0, 960) / 200f);
         region.Delay = Seconds(Sum(33));
         region.Attack = Seconds(Sum(34));
         region.Hold = Seconds(Sum(35));

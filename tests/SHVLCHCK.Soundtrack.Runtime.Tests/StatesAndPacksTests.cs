@@ -171,6 +171,37 @@ public sealed class PackManifestTests : IDisposable
         Assert.Equal([1, 2, 3], PackManifest.ReadFile(_folder, "stems/a.bin"));
     }
 
+    [Theory]
+    [InlineData("../outside.wav")]
+    [InlineData("stems/../../outside.wav")]
+    public void AFileNameThatLeavesTheFolderIsRefused(string name)
+    {
+        File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(_folder)!, "outside.wav"), [1]);
+        try { Assert.Throws<InvalidDataException>(() => PackManifest.ReadFile(_folder, name)); }
+        finally { File.Delete(Path.Combine(Path.GetDirectoryName(_folder)!, "outside.wav")); }
+    }
+
+    [Fact]
+    public void AFullPathAsAFileNameIsRefused()
+    {
+        var outside = Path.Combine(Path.GetTempPath(), $"shvlchck-outside-{Guid.NewGuid():N}.wav");
+        File.WriteAllBytes(outside, [1]);
+        try { Assert.Throws<InvalidDataException>(() => PackManifest.ReadFile(_folder, outside)); }
+        finally { File.Delete(outside); }
+    }
+
+    [Fact]
+    public void AMissingStemInAFolderPackIsAnIoErrorNotABundle()
+    {
+        var wav = StemPlayerTests.Wav(200, _ => 0);
+        File.WriteAllBytes(Path.Combine(_folder, "drums.wav"), wav);
+        var manifest = new PackManifest(PackManifest.CurrentVersion, 120, 48_000, 0, 100,
+            new() { ["exploration"] = "x.wav" }, new() { ["Drums"] = "drums.wav", ["Bass"] = "gone.wav", ["99"] = "none.wav" },
+            [], "o.wav", "s.mid", "n");
+        manifest.Save(_folder);
+        Assert.ThrowsAny<IOException>(() => StemPlayer.Load(_folder));
+    }
+
     private string Zip(params (string Name, byte[] Bytes)[] entries)
     {
         var path = Path.Combine(_folder, Guid.NewGuid().ToString("N") + PackManifest.ArchiveExtension);

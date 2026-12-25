@@ -65,6 +65,24 @@ internal sealed partial class EditorGame : Xna.Game
 
     private static string MidiFolder => Path.Combine(AppContext.BaseDirectory, Config.Folders.Midi);
 
+    // Settings, projects and exports live beside the program. Where that folder cannot be written to, such as a Mac
+    // app opened straight from Downloads or a program in a protected folder, nothing would be saved, so say so at once.
+    internal static string? WriteProblem(string folder)
+    {
+        try
+        {
+            var probe = Path.Combine(folder, $".write-test-{Environment.ProcessId}");
+            File.WriteAllText(probe, "");
+            File.Delete(probe);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"The folder {folder} cannot be written to, so settings and projects will not be saved. "
+                + "Move the program to a folder you can write to, such as one in your own folder, and open it from there.";
+        }
+    }
+
     // The folders exist from the first start.
     private static void CreateFolders()
     {
@@ -198,7 +216,8 @@ internal sealed partial class EditorGame : Xna.Game
         _model = new EditorModel(
             scratch ?? _settings.ProjectFolder ?? DefaultProjectFolder,
             autosaveFolder, Config);
-        if (configProblem is not null) _model.Tell(configProblem);
+        var folderProblem = scratch is null && look is null ? WriteProblem(AppContext.BaseDirectory) : null;
+        if (configProblem is not null || folderProblem is not null) _model.Tell(string.Join(" ", new[] { configProblem, folderProblem }.OfType<string>()));
         // The unattended check keeps its exports in its scratch folder.
         if (scratch is null) ApplyFolders(_settings);
         _ = new Xna.GraphicsDeviceManager(this) { PreferredBackBufferWidth = Config.Window.Width, PreferredBackBufferHeight = Config.Window.Height };

@@ -4,6 +4,17 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.9.7.0 (2026-12-25)
+
+> Please see the [release notes](rn/rn0.9.7.0.md) for more details.
+
+- Loading an OGG pack takes less memory: the decoder writes into one array, and at most three stems are read at once.
+- A missing file in a pack folder gives its own error, and a file name in a manifest cannot leave the pack folder.
+- The music output now recovers when the audio device is unplugged or changed, and no longer leaks a device when it fails to open.
+- SoundFont playback: samples start after the envelope delay, a filter without resonance is flat, and preset-level address offsets are ignored.
+- The editor says at startup if the folder beside the program cannot be written to.
+- The version is 0.9.7.0.
+
 ## 0.9.6.0 (2026-12-25)
 
 > Please see the [release notes](rn/rn0.9.6.0.md) for more details.

@@ -252,7 +252,13 @@ internal sealed class SoundFontSynth
         {
             Envelope(voice);
             if (!voice.Active) return;
-            if (voice.Level <= 0) { Advance(voice, region, data, vibrate); if (!voice.Active) return; continue; }
+            if (voice.Level <= 0)
+            {
+                // The sample starts when the delay is over, not before.
+                if (voice.Stage != Stage.Delay) Advance(voice, region, data, vibrate);
+                if (!voice.Active) return;
+                continue;
+            }
 
             var at = (int)voice.Position;
             var fraction = (float)(voice.Position - at);

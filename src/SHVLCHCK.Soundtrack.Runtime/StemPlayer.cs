@@ -41,10 +41,13 @@ public sealed class StemPlayer
         _manifest = manifest;
         state = Resolve(state);
         // The files are read side by side, which matters for Ogg, whose decoding takes a while.
-        var roles = manifest.Stems.Where(s => Enum.TryParse<Role>(s.Key, out _)).ToArray();
+        var roles = manifest.Stems.Where(s => Enum.GetNames<Role>().Contains(s.Key)).ToArray();
         var loaded = new short[roles.Length][];
-        try { Parallel.For(0, roles.Length, i => loaded[i] = ReadAudio(pack, roles[i].Value, manifest.SampleRate)); }
-        catch (AggregateException e) when (e.InnerExceptions[0] is InvalidDataException bad) { throw new InvalidDataException(bad.Message, bad); }
+        // Decoding takes memory as well as time, so only a few files are in hand at once.
+        var options = new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount, 1, 3) };
+        try { Parallel.For(0, roles.Length, options, i => loaded[i] = ReadAudio(pack, roles[i].Value, manifest.SampleRate)); }
+        // The caller gets the file's own error, as with a pack read one file at a time, not a bundle of errors.
+        catch (AggregateException e) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw(); }
         for (var i = 0; i < roles.Length; i++) _stems[(int)Enum.Parse<Role>(roles[i].Key)] = loaded[i];
 
         var lengths = _stems.OfType<short[]>().Select(s => s.Length / 2).ToList();
@@ -71,6 +74,7 @@ public sealed class StemPlayer
     /// <param name="pack">The pack folder, or a <c>.sndtrk</c> file.</param>
     /// <param name="initialState">The state to start in, or null for exploration.</param>
     /// <exception cref="InvalidDataException">The pack cannot be played from stems.</exception>
+    /// <exception cref="IOException">The manifest or a file of a pack folder is missing.</exception>
     public static StemPlayer Load(string pack, GameState? initialState = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pack);

@@ -50,7 +50,15 @@ public sealed record PackManifest(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pack);
         ArgumentException.ThrowIfNullOrWhiteSpace(relative);
-        if (Directory.Exists(pack)) return File.ReadAllBytes(Path.Combine(pack, relative));
+        if (Directory.Exists(pack))
+        {
+            // A name from a manifest stays inside the pack: no full path, and no way up out of the folder.
+            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(pack)) + Path.DirectorySeparatorChar;
+            var path = Path.GetFullPath(Path.Combine(root, relative));
+            var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            if (!path.StartsWith(root, comparison)) throw new InvalidDataException($"{relative} is not inside the pack.");
+            return File.ReadAllBytes(path);
+        }
 
         using var zip = ZipFile.OpenRead(pack);
         // The files sit at the top of the archive, or inside the one folder that was compressed.
