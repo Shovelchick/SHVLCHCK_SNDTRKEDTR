@@ -951,6 +951,8 @@ internal sealed partial class EditorGame : Xna.Game
         (StingerKind.LowTime, "Low time", "Play urgent, quickening pulses for a timer running low."),
         (StingerKind.PuzzleSolved, "Puzzle solved", "Play a satisfying resolving chord."),
         (StingerKind.AreaEntered, "Area entered", "Play a short title phrase for a new region."),
+        (StingerKind.Failure, "Failure", "Play a low, falling figure for a wrong answer, a locked door or a failed quest."),
+        (StingerKind.Reinforcements, "Reinforcements", "Play a rising call and drum roll for allies or a power-up arriving mid-fight."),
     ];
 
     // A tooltip for the item just drawn. It also shows on disabled items, so the person can learn why.
@@ -1531,13 +1533,13 @@ internal sealed partial class EditorGame : Xna.Game
 
         Section("Stingers");
         StingerButton(StingerKind.Victory, "Victory", status);
-        Tip("Play a short winning fanfare over the music.");
+        StingerTip(StingerKind.Victory, "Play a short winning fanfare over the music.");
         ImGui.SameLine();
         StingerButton(StingerKind.LevelUp, "Level up", status);
-        Tip("Play a short rising jingle over the music.");
+        StingerTip(StingerKind.LevelUp, "Play a short rising jingle over the music.");
         ImGui.SameLine();
         StingerButton(StingerKind.GameOver, "Game over", status);
-        Tip("Play a short falling jingle over the music.");
+        StingerTip(StingerKind.GameOver, "Play a short falling jingle over the music.");
         ImGui.SameLine();
         var ducked = status.Playing ? (ImGui.GetTime() - _duckStart) / DuckSeconds : 1;
         if (ProgressButton("Dialog", "Dialog", default, ducked < 1 ? (float)ducked : 0))
@@ -1549,9 +1551,14 @@ internal sealed partial class EditorGame : Xna.Game
         for (var i = 0; i < MoreStingers.Length; i++)
         {
             var (kind, label, tip) = MoreStingers[i];
-            if (i % 4 != 0) ImGui.SameLine(); // four to a row so the last does not run under the simulator column
+            // Four to a row at most, and fewer when the next would not fit before the simulator column.
+            if (i % 4 != 0)
+            {
+                ImGui.SameLine();
+                if (ImGui.GetContentRegionAvail().X < ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2) ImGui.NewLine();
+            }
             StingerButton(kind, label, status);
-            Tip(tip);
+            StingerTip(kind, tip);
         }
     }
 

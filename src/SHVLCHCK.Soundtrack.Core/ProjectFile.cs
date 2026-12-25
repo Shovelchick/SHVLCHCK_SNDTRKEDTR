@@ -149,7 +149,7 @@ public static class ProjectFile
                     Require(field is "schemaVersion" or "project", field, "unknown field");
             var project = root!["project"].Deserialize(version == SchemaVersion ? Strict.Project : CoreJson.Default.Project)
                 ?? throw new InvalidDataException("The project is empty.");
-            project = project with { Instruments = project.EffectiveInstruments, States = project.EffectiveStates, Layers = project.EffectiveLayers, StingerDefinitions = project.EffectiveStingers };
+            project = project with { Instruments = project.EffectiveInstruments, States = project.EffectiveStates, Layers = project.EffectiveLayers, StingerDefinitions = WithNewCues(project.EffectiveStingers) };
             if (version == SchemaVersion) Validate(project);
             return project;
         }
@@ -158,6 +158,12 @@ public static class ProjectFile
             throw new InvalidDataException($"The project file is damaged: {e.Message}", e);
         }
     }
+
+    // Projects saved before a cue existed get its original definition.
+    private static IReadOnlyDictionary<StingerKind, StingerDefinition> WithNewCues(IReadOnlyDictionary<StingerKind, StingerDefinition> saved) =>
+        Enum.GetValues<StingerKind>().All(saved.ContainsKey)
+            ? saved
+            : Enum.GetValues<StingerKind>().ToDictionary(kind => kind, kind => saved.TryGetValue(kind, out var definition) ? definition : Stingers.Defaults[kind]);
 
     // C repeats B, and the break is the first bars of A without drums or tune. Both are meant to be varied afterwards.
     private static void AddMissingSections(JsonNode? song)
@@ -270,7 +276,7 @@ public static class ProjectFile
     private static void ValidateStingers(IReadOnlyDictionary<StingerKind, StingerDefinition> definitions)
     {
         Require(definitions.Count == Enum.GetValues<StingerKind>().Length &&
-            Enum.GetValues<StingerKind>().All(definitions.ContainsKey), "project.stingerDefinitions", "requires all thirteen named cues");
+            Enum.GetValues<StingerKind>().All(definitions.ContainsKey), "project.stingerDefinitions", "requires every named cue");
         foreach (var (kind, definition) in definitions)
         {
             var path = $"project.stingerDefinitions.{kind}";

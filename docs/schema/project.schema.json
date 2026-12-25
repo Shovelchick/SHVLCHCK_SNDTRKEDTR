@@ -847,6 +847,10 @@
           "$ref": "#/$defs/stinger",
           "description": "Discovery cue."
         },
+        "Failure": {
+          "$ref": "#/$defs/stinger",
+          "description": "Failure cue."
+        },
         "GameOver": {
           "$ref": "#/$defs/stinger",
           "description": "GameOver cue."
@@ -875,6 +879,10 @@
           "$ref": "#/$defs/stinger",
           "description": "QuestComplete cue."
         },
+        "Reinforcements": {
+          "$ref": "#/$defs/stinger",
+          "description": "Reinforcements cue."
+        },
         "Victory": {
           "$ref": "#/$defs/stinger",
           "description": "Victory cue."
@@ -886,6 +894,7 @@
         "Checkpoint",
         "Danger",
         "Discovery",
+        "Failure",
         "GameOver",
         "ItemGet",
         "LevelUp",
@@ -893,6 +902,7 @@
         "PlayerDeath",
         "PuzzleSolved",
         "QuestComplete",
+        "Reinforcements",
         "Victory"
       ]
     },
@@ -1037,13 +1047,13 @@
           "anyOf": [
             {
               "$ref": "#/$defs/stingerDefinitions",
-              "description": "The thirteen saved cue definitions."
+              "description": "The saved definitions of the named cues."
             },
             {
               "type": "null"
             }
           ],
-          "description": "The thirteen saved cue definitions."
+          "description": "The saved definitions of the named cues."
         }
       },
       "required": [

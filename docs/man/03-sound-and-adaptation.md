@@ -159,6 +159,18 @@ In the editor the stinger buttons are on the **STATES** tab, under Game state.
 | Low time | LowTime | Timer warning |
 | Puzzle solved | PuzzleSolved | Successful puzzle |
 | Area entered | AreaEntered | Entry into a new region |
+| Failure | Failure | A wrong answer, a locked door or a failed quest |
+| Reinforcements | Reinforcements | Allies or a power-up arriving in the middle of a fight |
+
+Every stinger has three versions, so a cue heard hundreds of times does not sound the same each time. The
+first version is the original tune and the other two are built in. A game still asks for a stinger by
+its name, and the player chooses a version for itself, never the same one twice in a row for that
+stinger. To ask for one, pass its number: `Stinger(StingerKind.ItemGet, version: 1)` plays the second
+version (counting from 0). In the editor, a click on a stinger button plays the first version and each
+click after that plays the next, then the first again; the button's tooltip says which is next. The
+`MusicEvent` raised when a stinger begins has the version that played in `Version`.
+A stinger whose saved definition has been edited in JSON has only that one version, because the built-in
+versions would not suit a changed tune.
 
 **Dialog** is not a stinger: it lowers music temporarily (two seconds in the editor).
 In a game, use `Duck` with an appropriate duration and gain for your dialogue.
@@ -167,7 +179,7 @@ Trigger cues once per event, not every frame. Listen for the boundary timing; do
 expect the cue to sound at the exact frame the button is pressed. The exported stingers
 are fixed one-shots in the exported theme's key, not dynamically reharmonized audio.
 
-All thirteen cue definitions are saved in `stingerDefinitions`. Their duration is in bars, pitched events use sixteenth-note steps, relative degrees and velocities, and drum events use fixed MIDI pitches. `followsChord` makes the degree follow the sounding chord. Edit these settings in JSON, keeping all thirteen names. Refer to the [project schema](../schema/project.schema.json).
+The definitions of all fifteen cues are saved in `stingerDefinitions`. Their duration is in bars, pitched events use sixteenth-note steps, relative degrees and velocities, and drum events use fixed MIDI pitches. `followsChord` makes the degree follow the sounding chord. Edit these settings in JSON, keeping all fifteen names. A project saved before Failure and Reinforcements existed gets their original definitions when it is opened. Only the first version of each cue is saved; the other two are built in. Refer to the [project schema](../schema/project.schema.json).
 
 Source references: [game state and thresholds](../../src/SHVLCHCK.Soundtrack.Runtime/GameState.cs),
 [runtime player](../../src/SHVLCHCK.Soundtrack.Runtime/SoundtrackPlayer.cs),

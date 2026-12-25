@@ -57,7 +57,7 @@ public sealed class SoundtrackPlayer
     private sealed record EndCommand(Quantize When) : Command;
     private sealed record SectionCommand(SectionKind Section, Quantize When) : Command;
     private sealed record StateCommand(GameState State, Quantize When) : Command;
-    private sealed record StingerCommand(StingerKind Kind, Quantize When) : Command;
+    private sealed record StingerCommand(StingerKind Kind, Quantize When, int? Version) : Command;
     private sealed record DuckCommand(float Level, float Seconds) : Command;
     private sealed record IntensityCommand(float Value) : Command;
     private sealed record TempoCommand(double Bpm) : Command;
@@ -82,6 +82,7 @@ public sealed class SoundtrackPlayer
     private SectionCommand? _nextSection;
     private StateCommand? _nextState;
     private StingerCommand? _nextStinger;
+    private readonly StingerPicker _picker = new();
     private ReviseCommand? _nextRevision;
     private bool _stinging;
     private volatile GameState _state;
@@ -163,11 +164,12 @@ public sealed class SoundtrackPlayer
         _commands.Enqueue(new ReviseCommand(compiled, WriteStingers(song, compiled.Genre, _requestedStingers), cutoff, when, _requestedStingers));
     }
 
-    // Every stinger on every chord, so whichever chord is sounding is ready.
+    // Every version of every stinger on every chord, so whichever chord is sounding is ready.
+    // Row (kind * Versions + version) holds one chord per entry.
     private static CompiledSong[][] WriteStingers(Song song, Genre genre, IReadOnlyDictionary<StingerKind, StingerDefinition> definitions) =>
-    [.. Enum.GetValues<StingerKind>().Select(kind =>
+    [.. Enum.GetValues<StingerKind>().SelectMany(kind => Enumerable.Range(0, Stingers.Versions).Select(version =>
         Enumerable.Range(0, 7).Select(chord =>
-            CompiledSong.Once(Stingers.Write(kind, song.Tonic, song.Mode, chord, definitions), song.Bpm, genre)).ToArray())];
+            CompiledSong.Once(Stingers.Write(kind, song.Tonic, song.Mode, chord, definitions, version), song.Bpm, genre)).ToArray()))];
 
     /// <summary>Stops at once.</summary>
     public void Stop() => _commands.Enqueue(new StopCommand());
@@ -186,9 +188,23 @@ public sealed class SoundtrackPlayer
         _commands.Enqueue(new StateCommand(state, when));
     }
 
-    /// <summary>Plays a short cue over the music, in its key and tempo, and dips the music under it.</summary>
-    public void Stinger(StingerKind kind, Quantize when = Quantize.Beat) =>
-        _commands.Enqueue(new StingerCommand(kind, when));
+    /// <summary>
+    /// Plays a short cue over the music, in its key and tempo, and dips the music under it. Every cue has
+    /// <see cref="Stingers.Versions"/> versions; unless one is asked for, one is chosen that is not the one played last.
+    /// </summary>
+    /// <param name="kind">Which cue.</param>
+    /// <param name="when">When to start it.</param>
+    /// <param name="version">The version, from 0 to <see cref="Stingers.Versions"/> - 1, or null to choose one.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="version"/> is not a version.</exception>
+    public void Stinger(StingerKind kind, Quantize when = Quantize.Beat, int? version = null)
+    {
+        if (version is { } v)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(v, nameof(version));
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(v, Stingers.Versions, nameof(version));
+        }
+        _commands.Enqueue(new StingerCommand(kind, when, version));
+    }
 
     /// <summary>Lowers the music for a while, for dialogue or an important sound.</summary>
     public void Duck(float level = 0.3f, double seconds = 2) =>
@@ -384,7 +400,7 @@ public sealed class SoundtrackPlayer
                 _nextState = change;
                 break;
             case StingerCommand stinger when _cue is not null:
-                if (idle || stinger.When == Quantize.Immediate) Sting(_cue, stinger.Kind);
+                if (idle || stinger.When == Quantize.Immediate) Sting(_cue, stinger.Kind, stinger.Version);
                 else _nextStinger = stinger;
                 break;
             case DuckCommand duck:
@@ -469,7 +485,7 @@ public sealed class SoundtrackPlayer
         if (_nextSection is { } section && (anyTime || Due(section.When, bar, beat))) Jump(section.Section);
         if (_nextRevision is { } revision && (anyTime || Due(revision.When, bar, beat))) Revised(cue, revision);
         if (_nextState is { } state && (anyTime || Due(state.When, bar, beat))) Enter(state.State, immediate: false);
-        if (_nextStinger is { } stinger && (anyTime || Due(stinger.When, bar, beat))) Sting(cue, stinger.Kind);
+        if (_nextStinger is { } stinger && (anyTime || Due(stinger.When, bar, beat))) Sting(cue, stinger.Kind, stinger.Version);
     }
 
     private void Jump(SectionKind section)
@@ -487,17 +503,20 @@ public sealed class SoundtrackPlayer
         cue.Definitions = revision.Definitions;
     }
 
-    private void Sting(Cue cue, StingerKind kind)
+    private void Sting(Cue cue, StingerKind kind, int? requested)
     {
         _nextStinger = null;
-        cue.Stinger.Play(cue.Stingers[(int)kind][cue.Music.Chord]);
+        var count = Stingers.VersionsOf(kind, cue.Definitions);
+        var version = requested is { } asked ? asked % count : _picker.Next(kind.ToString(), count);
+        _picker.Played(kind.ToString(), version);
+        cue.Stinger.Play(cue.Stingers[(int)kind * Stingers.Versions + version][cue.Music.Chord]);
         cue.Stinger.Bpm = cue.Music.Bpm;
         _stinging = true;
 
-        var bars = Stingers.Bars(kind, cue.Definitions);
+        var bars = Stingers.Bars(kind, cue.Definitions, version);
         _duckLevel = 0.35f;
         _duckFrames = (int)(bars * 4 * 60 / cue.Music.Bpm * SongRenderer.SampleRate);
-        Raise(MusicEventKind.Stinger, kind.ToString(), 0, 0);
+        Raise(MusicEventKind.Stinger, kind.ToString(), 0, 0, version);
     }
 
     private void Enter(GameState state, bool immediate)
@@ -520,11 +539,11 @@ public sealed class SoundtrackPlayer
         }
     }
 
-    private void Raise(MusicEventKind kind, string name, int bar, int beat)
+    private void Raise(MusicEventKind kind, string name, int bar, int beat, int version = 0)
     {
         var delay = OutputLatency.TotalSeconds + (double)_offset / SongRenderer.SampleRate;
         // Nobody may be calling Update, so the queue is kept short.
         if (_events.Count > 256) _events.TryDequeue(out _);
-        _events.Enqueue((_blockStart + (long)(delay * Stopwatch.Frequency), new MusicEvent(kind, name, bar, beat)));
+        _events.Enqueue((_blockStart + (long)(delay * Stopwatch.Frequency), new MusicEvent(kind, name, bar, beat, version)));
     }
 }

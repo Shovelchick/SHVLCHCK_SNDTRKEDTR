@@ -83,12 +83,16 @@ public static class GamePack
             return samples;
         }
 
-        var stingers = Enum.GetValues<StingerKind>().ToDictionary(k => k.ToString(), k =>
-        {
-            var section = Stingers.Write(k, song.Tonic, song.Mode, 0, sound.StingerDefinitions);
-            var renderer = new SongRenderer(CompiledSong.Once(section, song.Bpm, genre), sound);
-            return Write(Path.Combine("stingers", k.ToString().ToLowerInvariant()), OneShot(renderer, section.LengthTicks));
-        });
+        // Every stinger has several versions. The first is also listed on its own, as older packs listed it.
+        var stingerVersions = Enum.GetValues<StingerKind>().ToDictionary(k => k.ToString(), k =>
+            Enumerable.Range(0, Stingers.VersionsOf(k, sound.StingerDefinitions)).Select(version =>
+            {
+                var section = Stingers.Write(k, song.Tonic, song.Mode, 0, sound.StingerDefinitions, version);
+                var renderer = new SongRenderer(CompiledSong.Once(section, song.Bpm, genre), sound);
+                var stem = k.ToString().ToLowerInvariant() + (version == 0 ? "" : $"-{version + 1}");
+                return Write(Path.Combine("stingers", stem), OneShot(renderer, section.LengthTicks));
+            }).ToArray());
+        var stingers = stingerVersions.ToDictionary(s => s.Key, s => s.Value[0]);
 
         var ending = new SongRenderer(new CompiledSong(song), sound);
         ending.Jump(SectionKind.Outro);
@@ -105,7 +109,7 @@ public static class GamePack
             mixes, stems, stingers, outro, "song.mid", Ownership.Notice,
             saveStateSettings ? [.. states.Select(s => new StateSettings(s.Name, s.Intensity, s.Cutoff, s.Muted))] : null,
             saveStateSettings ? states.Select(s => s.Thresholds).FirstOrDefault(t => t is not null) : null,
-            breakFile, breakFrames);
+            breakFile, breakFrames, stingerVersions);
         manifest.Save(folder);
         return manifest;
     }

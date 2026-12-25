@@ -180,6 +180,65 @@ public class SoundtrackPlayerDetailTests
     }
 
     [Fact]
+    public void AStingerNeverPlaysTheSameVersionTwiceInARow()
+    {
+        var player = Playing();
+        player.OutputLatency = TimeSpan.Zero;
+        var events = new List<MusicEvent>();
+        player.Event += events.Add;
+        for (var i = 0; i < 40; i++)
+        {
+            player.Stinger(StingerKind.ItemGet, Quantize.Immediate);
+            Advance(player, SongRenderer.SampleRate / 2);
+        }
+        Thread.Sleep(50);
+        player.Update();
+        var versions = events.Where(e => e.Kind == MusicEventKind.Stinger && e.Name == "ItemGet").Select(e => e.Version).ToArray();
+        Assert.Equal(40, versions.Length);
+        Assert.All(versions, v => Assert.InRange(v, 0, Stingers.Versions - 1));
+        Assert.Equal(Stingers.Versions, versions.Distinct().Count());
+        for (var i = 1; i < versions.Length; i++) Assert.NotEqual(versions[i - 1], versions[i]);
+    }
+
+    [Fact]
+    public void AStingerPlaysTheVersionItIsAskedFor()
+    {
+        var player = Playing();
+        player.OutputLatency = TimeSpan.Zero;
+        var events = new List<MusicEvent>();
+        player.Event += events.Add;
+        foreach (var version in new[] { 2, 2, 1, 0 })
+        {
+            player.Stinger(StingerKind.Failure, Quantize.Immediate, version);
+            Advance(player, SongRenderer.SampleRate / 2);
+        }
+        Thread.Sleep(50);
+        player.Update();
+        Assert.Equal([2, 2, 1, 0], events.Where(e => e.Kind == MusicEventKind.Stinger).Select(e => e.Version));
+        Assert.Throws<ArgumentOutOfRangeException>(() => player.Stinger(StingerKind.Failure, version: Stingers.Versions));
+    }
+
+    [Fact]
+    public void ThePickerNeverRepeatsAVersionButKeepsEachNameApart()
+    {
+        var picker = new StingerPicker(new Random(1));
+        var last = new Dictionary<string, int>();
+        for (var i = 0; i < 500; i++)
+            foreach (var name in new[] { "Victory", "Danger" })
+            {
+                var version = picker.Next(name, 3);
+                Assert.InRange(version, 0, 2);
+                if (last.TryGetValue(name, out var before)) Assert.NotEqual(before, version);
+                last[name] = version;
+            }
+        Assert.Equal(0, picker.Next("Only", 1));
+        Assert.Equal(0, picker.Next("Only", 1));
+        picker.Played("Victory", 1);
+        for (var i = 0; i < 50; i++) { var v = picker.Next("Victory", 3); Assert.NotEqual(1, v); picker.Played("Victory", 1); }
+        Assert.Throws<ArgumentOutOfRangeException>(() => picker.Next("Victory", 0));
+    }
+
+    [Fact]
     public void AStingerDoesNothingWhenNoSongHasBeenStarted()
     {
         var player = new SoundtrackPlayer();

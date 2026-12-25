@@ -15,6 +15,7 @@ internal sealed partial class EditorGame
     private const double DuckSeconds = 2;
 
     private StingerKind? _stinger;
+    private readonly int[] _nextVersion = new int[Enum.GetValues<StingerKind>().Length];
     private double _stingerStart, _stingerSeconds, _duckStart = double.MinValue;
 
     // Raised as the sound is heard, so the fill starts with the stinger and not with the click.
@@ -23,15 +24,28 @@ internal sealed partial class EditorGame
         if (music.Kind != MusicEventKind.Stinger || !Enum.TryParse<StingerKind>(music.Name, out var kind)) return;
         _stinger = kind;
         _stingerStart = ImGui.GetTime();
-        _stingerSeconds = Stingers.Bars(kind, _model.Project.EffectiveStingers) * 4 * 60 / _model.PlayingTempo;
+        _stingerSeconds = Stingers.Bars(kind, _model.Project.EffectiveStingers, music.Version) * 4 * 60 / _model.PlayingTempo;
     }
 
     private void StingerButton(StingerKind kind, string label, PlayerStatus status)
     {
         var amount = status.Playing && _stinger == kind ? (ImGui.GetTime() - _stingerStart) / _stingerSeconds : 0;
         if (amount >= 1) _stinger = null;
-        if (ProgressButton(label, label, default, amount < 1 ? (float)amount : 0)) _model.Player.Stinger(kind);
+        if (ProgressButton(label, label, default, amount < 1 ? (float)amount : 0))
+        {
+            // Each click plays the next version of the cue, starting with the first.
+            var count = Stingers.VersionsOf(kind, _model.Project.EffectiveStingers);
+            var version = _nextVersion[(int)kind] % count;
+            _nextVersion[(int)kind] = (version + 1) % count;
+            _model.Player.Stinger(kind, version: version);
+        }
     }
+
+    // The tooltip of a stinger button, which says that another click plays another version.
+    private void StingerTip(StingerKind kind, string text) =>
+        Tip(Stingers.VersionsOf(kind, _model.Project.EffectiveStingers) is var count and > 1
+            ? $"{text} Click again for the next of its {count} versions; next is version {_nextVersion[(int)kind] % count + 1}."
+            : text);
 
     // A button filled with the accent color over the given part of its width, from the left or from the right.
     // A size of zero fits the label.

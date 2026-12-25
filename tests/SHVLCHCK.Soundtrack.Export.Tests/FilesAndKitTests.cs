@@ -202,6 +202,20 @@ public class PackKitTests : IDisposable
     }
 
     [Fact]
+    public void ASetupFileLoadsEveryStingerVersionAndNeverRepeatsOne()
+    {
+        GamePack.Export(Composer.Compose(2), _folder, AudioFormat.Wav, bpm: 240);
+        PackKit.Write(_folder, "demo", PackManifest.Load(_folder));
+        var setup = Setup;
+        Assert.Contains("manifest.StingerVersions", setup);
+        Assert.Contains("StingerPicker", setup);
+        Assert.Contains("_picker.Next(name, versions.Length)", setup);
+        Assert.Contains("public void PlayStinger(string name, int version)", setup);
+        Assert.Contains("public void Failure() => PlayStinger(\"Failure\");", setup);
+        Assert.Contains("public void Reinforcements() => PlayStinger(\"Reinforcements\");", setup);
+    }
+
+    [Fact]
     public void ASetupFileHasAMethodForEachStingerSoundOrderedByName()
     {
         PackKit.Write(_folder, "Pack", Manifest(stingers: ["Victory", "Checkpoint", "GameOver"]));
@@ -632,6 +646,18 @@ public sealed class GamePackStatesTests : IDisposable
         Assert.Equal(Enum.GetNames<StingerKind>().Order(), manifest.Stingers.Keys.Order());
         Assert.All(manifest.Stingers.Values.Append(manifest.Outro).Concat(manifest.Stems.Values),
             file => Assert.True(File.Exists(Path.Combine(_folder, file)), file));
+        // Every stinger has all its versions as files, the first being the one listed on its own.
+        Assert.Equal(Enum.GetNames<StingerKind>().Order(), manifest.StingerVersions!.Keys.Order());
+        Assert.All(manifest.StingerVersions, pair =>
+        {
+            Assert.Equal(Stingers.Versions, pair.Value.Length);
+            Assert.Equal(manifest.Stingers[pair.Key], pair.Value[0]);
+            Assert.Equal(pair.Value.Length, pair.Value.Distinct().Count());
+            Assert.All(pair.Value, file => Assert.True(File.Exists(Path.Combine(_folder, file)), file));
+        });
+        Assert.Equal(Enum.GetValues<StingerKind>().Length * Stingers.Versions, Directory.GetFiles(Path.Combine(_folder, "stingers")).Length);
+        var reread = PackManifest.Load(_folder).StingerVersions!;
+        Assert.All(manifest.StingerVersions, pair => Assert.Equal(pair.Value, reread[pair.Key]));
         Assert.True(File.Exists(Path.Combine(_folder, "song.mid")));
         Assert.Equal(240, manifest.Bpm);
         Assert.Equal(Ownership.Notice, manifest.Notice);

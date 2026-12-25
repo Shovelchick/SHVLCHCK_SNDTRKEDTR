@@ -152,7 +152,7 @@ public sealed class Schema4Tests : IDisposable
         Assert.NotNull(loaded.Instruments);
         Assert.Equal(8, loaded.EffectiveStates.Count);
         Assert.Equal(LayerThresholds.Default, loaded.EffectiveLayers);
-        Assert.Equal(13, loaded.EffectiveStingers.Count);
+        Assert.Equal(15, loaded.EffectiveStingers.Count);
     }
 
     [Fact]

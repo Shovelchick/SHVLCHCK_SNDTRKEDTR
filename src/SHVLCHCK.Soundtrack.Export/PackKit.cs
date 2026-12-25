@@ -60,6 +60,7 @@ public static class PackKit
         Line("using System;");
         Line("using System.Collections.Generic;");
         Line("using System.IO;");
+        Line("using System.Linq;");
         Line("using Microsoft.Xna.Framework.Audio;");
         Line("using SHVLCHCK.Soundtrack.MonoGame;");
         Line("using SHVLCHCK.Soundtrack.Runtime;");
@@ -70,7 +71,8 @@ public static class PackKit
         Line("{");
         Line("    private readonly StemPlayer _player;");
         Line("    private readonly SoundtrackOutput _output;");
-        Line("    private readonly Dictionary<string, SoundEffect> _stingers = [];");
+        Line("    private readonly Dictionary<string, SoundEffect[]> _stingers = [];");
+        Line("    private readonly StingerPicker _picker = new();");
         Line();
         Line("    /// <param name=\"pack\">The path of the .sndtrk file, or of the pack folder.</param>");
         Line("    public SoundtrackSetup(string pack)");
@@ -78,9 +80,13 @@ public static class PackKit
         Line("        // The music: every state's layers are in the stems, and the player fades them in and out.");
         Line("        _player = StemPlayer.Load(pack);");
         Line();
-        Line("        // The stingers are short sound effects. Each one is read from the pack once, here.");
-        Line("        foreach (var (name, file) in PackManifest.Load(pack).Stingers)");
-        Line("            _stingers[name] = SoundEffect.FromStream(new MemoryStream(PackManifest.ReadFile(pack, file)));");
+        Line("        // The stingers are short sound effects, each with several versions. Every file is read from the pack once, here.");
+        Line("        var manifest = PackManifest.Load(pack);");
+        Line("        foreach (var (name, file) in manifest.Stingers)");
+        Line("        {");
+        Line("            var files = manifest.StingerVersions is { } versions && versions.TryGetValue(name, out var all) ? all : [file];");
+        Line("            _stingers[name] = [.. files.Select(f => SoundEffect.FromStream(new MemoryStream(PackManifest.ReadFile(pack, f))))];");
+        Line("        }");
         Line();
         Line("        // The music plays on its own thread; Update only matters where the fallback output is used.");
         Line("        _output = new SoundtrackOutput(_player.Render);");
@@ -113,10 +119,19 @@ public static class PackKit
             Line("    public void PlayBreak(bool onBar = true) => _player.PlayBreak(onBar);");
             Line();
         }
-        Line("    /// <summary>Play a stinger over the music, by name.</summary>");
+        Line("    /// <summary>Play a stinger over the music, by name. It plays a different version from the last time.</summary>");
         Line("    public void PlayStinger(string name)");
         Line("    {");
-        Line("        if (_stingers.TryGetValue(name, out var stinger)) stinger.Play();");
+        Line("        if (_stingers.TryGetValue(name, out var versions)) versions[_picker.Next(name, versions.Length)].Play();");
+        Line("    }");
+        Line();
+        Line("    /// <summary>Play one version of a stinger, counting from 0.</summary>");
+        Line("    public void PlayStinger(string name, int version)");
+        Line("    {");
+        Line("        if (!_stingers.TryGetValue(name, out var versions) || versions.Length == 0) return;");
+        Line("        version = Math.Clamp(version, 0, versions.Length - 1);");
+        Line("        _picker.Played(name, version);");
+        Line("        versions[version].Play();");
         Line("    }");
         foreach (var name in manifest.Stingers.Keys.Order(StringComparer.Ordinal))
         {
@@ -128,7 +143,7 @@ public static class PackKit
         Line("    public void Dispose()");
         Line("    {");
         Line("        _output.Dispose();");
-        Line("        foreach (var stinger in _stingers.Values) stinger.Dispose();");
+        Line("        foreach (var stinger in _stingers.Values.SelectMany(versions => versions)) stinger.Dispose();");
         Line("    }");
         Line("}");
         return text.ToString();
@@ -154,7 +169,7 @@ public static class PackKit
         Line($"| `{PackManifest.FileName}` | Describes the pack: tempo, loop points and the name of every file |");
         Line("| `states/` | One mix for each game state: " + states + " |");
         Line("| `stems/` | One file for each part (drums, bass, harmony, melody, percussion, pad, counter-melody), to fade in and out |");
-        Line("| `stingers/` | Short sounds for events: " + stingers + " |");
+        Line("| `stingers/` | Short sounds for events, each in " + Core.Stingers.Versions + " versions: " + stingers + " |");
         Line("| `outro.*` | The ending, to play when the music should finish |");
         if (manifest.Break is not null)
             Line($"| `{manifest.Break}` | A quiet four bar break, to play instead of the loop for a calm moment; the music then returns to the start of A |");
@@ -251,6 +266,7 @@ public static class PackKit
         line("");
         line("   The music starts as soon as it is created, in the exploration state. A state change takes hold on the next bar.");
         line("   A stinger plays at once over the music; it does not wait for the beat, and the music does not duck for it.");
+        line("   Every stinger has several versions, and `PlayStinger` never plays the same one twice in a row. `PlayStinger(\"Victory\", 0)` plays one version in particular.");
         if (hasBreak) line("   `_music.PlayBreak()` plays the quiet break on the next bar and then goes back to the start of A.");
         line("   The stem player has a fixed tempo and key. For music that changes live, use `SoundtrackPlayer` from the same libraries (see the manual).");
         line("");

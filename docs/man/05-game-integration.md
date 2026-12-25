@@ -228,7 +228,7 @@ Bar and Phrase (four bars).
 | SetOctave(octaves) | Clamp -2 to +2 |
 | SetMix(mix) | Change active mix; another Play brings its own sound |
 | GoTo(section, when) | Phrase; request section |
-| Stinger(kind, when) | Beat; key-aware cue + underlying duck |
+| Stinger(kind, when, version) | Beat; key-aware cue + underlying duck. Without a version, one of three is chosen that is not the one played last |
 | Duck(level, seconds) | 0.3 gain for 2 seconds |
 | End(when) | Bar; outro then stop |
 | Stop() | Immediate command, subject to already-buffered audio |
@@ -302,7 +302,7 @@ intentionally mix separate streams.
 Every `.sndtrk` file the editor exports holds, beside the stems and `manifest.json`:
 
 - `README.md`: setup steps for MonoGame, the pack's contents, how to get the runtime libraries, and the loop points for any other engine.
-- `SoundtrackSetup.cs`: a class written for that pack. It loads the pack, plays and updates it, changes state with `SetState`, has a method for each state the pack contains (for example `Combat()`), and plays each stinger by name. Copy it into your game and change its namespace.
+- `SoundtrackSetup.cs`: a class written for that pack. It loads the pack, plays and updates it, changes state with `SetState`, has a method for each state the pack contains (for example `Combat()`), and plays each stinger by name (`PlayStinger("Victory")` plays a different one of its three versions each time, `PlayStinger("Victory", 0)` a particular one). Copy it into your game and change its namespace.
 
 The runtime libraries are not in the pack. The README says how to get them: build the repository and reference `SHVLCHCK.Soundtrack.MonoGame`, reference the built DLLs, or use NuGet packages if they are published. A pack exported as OGG gets only the README, because `StemPlayer` needs WAV.
 

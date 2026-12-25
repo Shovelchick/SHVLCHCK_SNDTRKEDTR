@@ -24,7 +24,7 @@ A project is a `.SHVLCHCK_SNDTRK_project` file: indented JSON that can be read a
 It holds `schemaVersion` (currently 4) and the project. The project stores its NAME, VERSION,
 AUTHOR, WEBSITE, DESCRIPTION, NOTES and NOTICES, the song (including generator version and actual
 notes), base tempo, octave, style, mix (including each part's equalizer and the master equalizer), SoundFont path, mood, remixes and locks. Its SoundFont is
-external. Schema 4 also saves the instrument patches and SoundFont program numbers, the arrangement snapshot when needed, named game states, layer thresholds and all thirteen stinger definitions. Older projects acquire the original defaults when opened and become schema 4 when saved. Playback state, transient intensity, UI preferences and undo history are not stored in
+external. Schema 4 also saves the instrument patches and SoundFont program numbers, the arrangement snapshot when needed, named game states, layer thresholds and all fifteen stinger definitions. Older projects acquire the original defaults when opened and become schema 4 when saved. Playback state, transient intensity, UI preferences and undo history are not stored in
 the project. Files from earlier versions, a `.shvlproj` zip holding `project.json`, still open;
 they are saved with the new extension.
 
@@ -153,6 +153,10 @@ adventure-1-chiptune/
     lowtime.wav
     puzzlesolved.wav
     areaentered.wav
+    failure.wav
+    reinforcements.wav
+    victory-2.wav       (and victory-3.wav; every stinger has three versions)
+    ...
 ```
 
 OGG packs use `.ogg` instead of `.wav` for audio. The MIDI and JSON filenames stay the same.
@@ -161,7 +165,7 @@ OGG packs use `.ogg` instead of `.wav` for audio. The MIDI and JSON filenames st
 | --- | --- |
 | State mixes | Whole arranged theme in each built-in game state, with loop points |
 | Stems | Role-isolated, synchronized theme audio, with project mix/effects; all roles enabled for export |
-| Stingers | Individual recorded cues in the key of the exported theme |
+| Stingers | Individual recorded cues in the key of the exported theme, three versions of each (45 files), listed in the manifest as `stingerVersions`; `stingers` still names the first version of each |
 | Outro | Separate musical ending with time for audio tails |
 | Break | Four quiet bars with their tail, to play once on request and then return to A |
 | MIDI | Note data for all six sections (Intro, A, B, C, Break, Outro), marked with section names |

@@ -60,7 +60,9 @@ public sealed class FileFormatBaselineTests
 
     [Fact]
     public void StingersMatchVersion036() =>
-        Assert.Equal(File.ReadAllLines(Fixture("stingers.txt")), FileFormatBaselineData.StingerFingerprints());
+        // The first version of each of the original thirteen cues is unchanged; later cues have no baseline.
+        Assert.Equal(File.ReadAllLines(Fixture("stingers.txt")), FileFormatBaselineData.StingerFingerprints()
+            .Where(line => !line.StartsWith("Failure|", StringComparison.Ordinal) && !line.StartsWith("Reinforcements|", StringComparison.Ordinal)));
 
     [Fact]
     public void ArrangementsMatchVersion036() =>
