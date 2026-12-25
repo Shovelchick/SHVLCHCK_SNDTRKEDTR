@@ -16,6 +16,8 @@ namespace SHVLCHCK.Soundtrack.Runtime;
 /// <c>Break</c> is the file of the quiet four bar break with its tail, and <c>BreakFrames</c> the frames before the tail starts;
 /// older packs have neither. <c>Stingers</c> names the first version of each stinger; <c>StingerVersions</c> lists every version
 /// of each, first included, and is missing from older packs, which have just the one.
+/// A component the pack leaves out has <see cref="NotIncluded"/> where its file name would be (see <see cref="IsIncluded"/>),
+/// and no <c>StingerVersions</c> entry.
 /// </summary>
 public sealed record PackManifest(
     int Version, double Bpm, int SampleRate, int LoopStart, int LoopEnd,
@@ -26,10 +28,17 @@ public sealed record PackManifest(
 {
     /// <summary>The manifest version this release reads and writes.</summary>
     public const int CurrentVersion = 1;
+    /// <summary>What the manifest says in place of a file name for a component the pack leaves out.</summary>
+    public const string NotIncluded = "not-included-in-game-pack";
     /// <summary>The manifest's file name within a pack folder.</summary>
     public const string FileName = "manifest.json";
     /// <summary>The extension of a pack compressed into one file, with its dot.</summary>
     public const string ArchiveExtension = ".sndtrk";
+
+    /// <summary>Whether a manifest entry names a file the pack holds.</summary>
+    /// <param name="file">An entry of <c>States</c>, <c>Stems</c>, <c>Stingers</c>, <c>Outro</c>, <c>Break</c> or <c>Midi</c>.</param>
+    /// <returns>False if the entry is missing, empty or <see cref="NotIncluded"/>.</returns>
+    public static bool IsIncluded(string? file) => !string.IsNullOrWhiteSpace(file) && file != NotIncluded;
 
     /// <summary>Writes the manifest into a pack folder.</summary>
     /// <param name="folder">The pack folder, which must exist.</param>

@@ -41,7 +41,7 @@ public sealed class StemPlayer
         _manifest = manifest;
         state = Resolve(state);
         // The files are read side by side, which matters for Ogg, whose decoding takes a while.
-        var roles = manifest.Stems.Where(s => Enum.GetNames<Role>().Contains(s.Key)).ToArray();
+        var roles = manifest.Stems.Where(s => Enum.GetNames<Role>().Contains(s.Key) && PackManifest.IsIncluded(s.Value)).ToArray();
         var loaded = new short[roles.Length][];
         // Decoding takes memory as well as time, so only a few files are in hand at once.
         var options = new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount, 1, 3) };
@@ -51,12 +51,12 @@ public sealed class StemPlayer
         for (var i = 0; i < roles.Length; i++) _stems[(int)Enum.Parse<Role>(roles[i].Key)] = loaded[i];
 
         var lengths = _stems.OfType<short[]>().Select(s => s.Length / 2).ToList();
-        if (lengths.Count == 0) throw new InvalidDataException("The pack has no stems.");
+        if (lengths.Count == 0) throw new InvalidDataException("The pack has no stems. Export it with at least one part, or play its state mixes yourself.");
         _frames = lengths.Min();
         (_loopStart, _loopEnd) = (manifest.LoopStart, Math.Min(manifest.LoopEnd, _frames));
         if (_loopStart >= _loopEnd) throw new InvalidDataException("The stems are shorter than the loop.");
         _barFrames = 4 * 60.0 / manifest.Bpm * manifest.SampleRate;
-        if (manifest.Break is { } breakFile && manifest.BreakFrames > 0)
+        if (manifest.Break is { } breakFile && PackManifest.IsIncluded(breakFile) && manifest.BreakFrames > 0)
         {
             _break = ReadAudio(pack, breakFile, manifest.SampleRate);
             _breakFrames = Math.Min(manifest.BreakFrames, _break.Length / 2);

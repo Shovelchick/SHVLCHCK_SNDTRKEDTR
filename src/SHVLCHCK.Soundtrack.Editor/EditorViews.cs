@@ -274,15 +274,15 @@ internal sealed partial class EditorGame
 
         Section("Game pack");
         Gui.BeginDisabled(_model.Job is not null);
-        if (Gui.Button("Export game pack")) _model.ExportPack();
-        Tip("Save everything a game needs from this theme in one compressed .sndtrk file.");
+        if (Gui.Button("Export game pack...")) _openPack = true;
+        Tip("Choose what to put in a game pack, then save it as one compressed .sndtrk file.");
         Gui.SameLine();
         if (Gui.Button("Export all saved projects")) _model.ExportAllPacks();
-        Tip("Save a game pack for every project in the projects folder.");
+        Tip("Save a game pack, with every component, for each project in the projects folder.");
         Gui.EndDisabled();
         FolderLine(_model.PackFolder, "pack");
-        Gui.TextWrapped("A pack has a mix for each game state, a stem for each part, the stingers, the outro, " +
-            "a MIDI file and a manifest. Low-CPU playback needs WAV stems.");
+        Gui.TextWrapped("A pack can hold a mix for each game state, a stem for each part, the stingers, the outro, " +
+            "the break, a MIDI file and a manifest. You choose which when you export; the rest are listed in the manifest as left out. Low-CPU playback needs WAV stems.");
 
         Gui.TableNextColumn();
         Section("MIDI");

@@ -29,14 +29,20 @@ public static class WavExporter
             renderer.SetLayer(role, state.Plays(role, state.Intensity) ? 1 : 0, immediate: true);
         renderer.SetCutoff(state.Cutoff, immediate: true);
 
-        int Frames(int ticks) =>
-            (int)Math.Round(ticks * 60.0 / (renderer.Bpm * Music.TicksPerBeat) * SongRenderer.SampleRate);
-        var intro = Frames(song.Intro.LengthTicks);
-        var loop = Frames(song.LoopLengthTicks); // A, B, A, C
+        var (intro, loop) = LoopFrames(song, renderer.Bpm);
 
         var samples = new float[(intro + 2 * loop) * 2];
         renderer.Render(samples);
         return (samples, intro);
+    }
+
+    /// <summary>The length of the intro and of one pass of the loop (A, B, A, C), in frames, without rendering anything.</summary>
+    /// <param name="song">The song.</param>
+    /// <param name="bpm">The tempo the renderer plays at.</param>
+    internal static (int Intro, int Loop) LoopFrames(Song song, double bpm)
+    {
+        int Frames(int ticks) => (int)Math.Round(ticks * 60.0 / (bpm * Music.TicksPerBeat) * SongRenderer.SampleRate);
+        return (Frames(song.Intro.LengthTicks), Frames(song.LoopLengthTicks));
     }
 
     /// <summary>

@@ -110,8 +110,8 @@ properly prepared loop without checking its seam.
 1. Open **Files**.
 2. Select **WAV** (lossless PCM; loads fastest) or
    **OGG** (compressed Ogg Vorbis, far smaller; the game library decodes it while the pack loads).
-3. Click **Export game pack**.
-4. Wait for the background job's status message; keep the editor open.
+3. Click **Export game pack...**. A panel opens where you choose what goes in the pack (see below).
+4. Click **Export** in the panel, then wait for the background job's status message; keep the editor open.
 5. Find the resulting file in the `sndtrk` folder (or the game-pack folder set in Options).
    It is named after the project: the NAME on the PROJECT tab, or, if that is empty, the
    theme, such as `adventure-1-chiptune.sndtrk`.
@@ -120,6 +120,27 @@ The editor builds the pack in a folder with the project's name, compresses that 
 `.sndtrk` file (a zip), and removes the working folder. Unzip a `.sndtrk` to see the layout, or
 let the runtime read it directly (see [game integration](05-game-integration.md)).
 
+### Choose what goes in the pack
+
+A pack with everything is large: about 320 to 450 MB per song in WAV, about 24 MB in OGG. A game that
+needs only a main theme does not need all of it, so the panel lets you tick what to export. It opens
+with everything ticked, and keeps your choices until you change them or press **Include all components**.
+
+| Group | Choices |
+| --- | --- |
+| Music: one mix for each game state | The mix of each state of the project |
+| Music: one stem for each part | Drums, bass, harmony, melody, percussion, pad, counter-melody |
+| Stingers | Each of the 15 stingers, with all three versions |
+| Also | Outro, break and the MIDI file |
+
+**Include all components** ticks everything. **Include nothing** clears every tick, so you can tick only
+what the game needs. The panel shows about how big the pack will be, and a tooltip on each choice shows its own size.
+The size is close for WAV and a rough estimate for OGG. **Export** is off while nothing is ticked.
+**Export all saved projects** always writes every component.
+
+A component that is left out is still named in manifest.json, with 
+ot-included-in-game-pack where its
+file name would be, so a game can tell \
 Example WAV pack layout, inside the archive:
 ```text
 adventure-1-chiptune/
@@ -169,7 +190,8 @@ OGG packs use `.ogg` instead of `.wav` for audio. The MIDI and JSON filenames st
 | Outro | Separate musical ending with time for audio tails |
 | Break | Four quiet bars with their tail, to play once on request and then return to A |
 | MIDI | Note data for all six sections (Intro, A, B, C, Break, Outro), marked with section names |
-| Manifest | Version, BPM, sample rate, loop bounds, relative filenames and ownership notice |
+| Manifest | Version, BPM, sample rate, loop bounds, relative filenames (or 
+ot-included-in-game-pack for a component left out) and ownership notice |
 
 Review mute/solo settings before export: the stem renderer solos one role at a time,
 but other mix choices such as mute and role volume still affect exported audio.

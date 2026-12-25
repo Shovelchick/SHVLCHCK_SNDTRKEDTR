@@ -435,14 +435,20 @@ internal sealed class EditorModel
         return Path.Combine(folder, name + PackManifest.ArchiveExtension);
     }
 
-    /// <summary>Everything a game needs from this theme, compressed into one file named after the project.</summary>
+    /// <summary>The components the next game pack will hold. Everything, until the person chooses otherwise.</summary>
+    public PackContents PackContents { get; set; } = PackContents.All;
+
+    /// <summary>About how big each component of a game pack of this theme would be.</summary>
+    public PackSizes EstimatePack() => PackSizes.Estimate(Arranged.Song, Format, PlayingTempo, CurrentSound());
+
+    /// <summary>The chosen components of this theme, compressed into one file named after the project.</summary>
     public void ExportPack()
     {
         var (song, tempo, octave, sound) = (Arranged.Song, PlayingTempo, Project.Octave, CurrentSound());
-        var (format, file, states) = (Format, PackPath(PackFolder, Project.Name, ThemeName), States);
+        var (format, file, states, contents) = (Format, PackPath(PackFolder, Project.Name, ThemeName), States, PackContents);
         Start("Export pack", () =>
         {
-            GamePack.ExportArchive(song, file, format, tempo, octave, sound, states);
+            GamePack.ExportArchive(song, file, format, tempo, octave, sound, states, contents);
             return $"Saved the game pack {file}";
         });
     }

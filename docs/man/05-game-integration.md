@@ -304,6 +304,20 @@ Every `.sndtrk` file the editor exports holds, beside the stems and `manifest.js
 - `README.md`: setup steps for MonoGame, the pack's contents, how to get the runtime libraries, and the loop points for any other engine.
 - `SoundtrackSetup.cs`: a class written for that pack. It loads the pack, plays and updates it, changes state with `SetState`, has a method for each state the pack contains (for example `Combat()`), and plays each stinger by name (`PlayStinger("Victory")` plays a different one of its three versions each time, `PlayStinger("Victory", 0)` a particular one). Copy it into your game and change its namespace.
 
+### What a pack leaves out
+
+The editor can export a pack without some of its components (see [Choose what goes in the pack](04-projects-and-exports.md#choose-what-goes-in-the-pack)).
+manifest.json still lists every state, part and stinger, with 
+ot-included-in-game-pack instead of a file name for each one left out; PackManifest.IsIncluded(entry) tests for it.
+A game can still ask for anything, and nothing crashes:
+
+| The game asks for | A pack that leaves it out gives |
+| --- | --- |
+| A state | The state still plays, made from the stems the pack has, because every state's settings stay in the manifest. The mix file of the state is for other engines |
+| A part (stem) | That part is silent. A pack with no stems at all cannot be loaded by StemPlayer, which throws InvalidDataException saying so, and has no SoundtrackSetup.cs |
+| A stinger | Nothing plays. SoundtrackSetup.HasStinger(name) says whether it is there, and the generated method for it does nothing |
+| The break | PlayBreak() returns false and nothing plays. HasBreak says whether it is there |
+
 The runtime libraries are not in the pack. The README says how to get them: build the repository and reference `SHVLCHCK.Soundtrack.MonoGame`, reference the built DLLs, or use NuGet packages if they are published. A pack exported as OGG gets the same files, and the generated `SoundtrackSetup.cs` decodes its stingers with `PackSounds.Load`.
 
 ## Audio output and deployment

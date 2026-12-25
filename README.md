@@ -4,7 +4,7 @@
 
   <br>
 
-  ![VERSION](https://img.shields.io/badge/Version-0.9.8.0-teal?style=for-the-badge)<br>
+  ![VERSION](https://img.shields.io/badge/Version-0.9.9.0-teal?style=for-the-badge)<br>
   <br>
   ![.NET](https://img.shields.io/badge/.NET-11.0-purple?style=flat-square)&nbsp;&nbsp;
   ![LANGUAGE](https://img.shields.io/badge/Language-C%23-blue?style=flat-square)&nbsp;&nbsp;
@@ -18,7 +18,7 @@
 
 **SHVLCHCK Soundtrack Editor** (SHVLCHCK_SNDTRKEDTR) is a game soundtrack editor and runtime, written in C# on .NET 11 with MonoGame. It composes a theme from a seed, lets you shape it, and exports it either as audio files or as a game pack that your game plays and adapts while it runs.
 
-Repository: <https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR> · Version 0.9.8.0
+Repository: <https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR> · Version 0.9.9.0
 
 ## What it does
 
@@ -66,7 +66,8 @@ Options can point the project, audio, pack, MIDI and recovery folders somewhere 
 ## File formats
 
 - **`.SHVLCHCK_SNDTRK_project`** is a project: indented JSON that you can read and edit by hand. Older `.shvlproj` files still load, and older schemas are upgraded.
-- **`.sndtrk`** is a game pack: a zip file holding a folder named after the project, with `manifest.json`, one mix for each game state, one stem for each part, stingers, the outro, the song as MIDI, a `README.md` with setup steps and a ready-to-paste `SoundtrackSetup.cs` written for that pack. Unzip one to see the layout. A pack in Ogg Vorbis gets the same files, and the stem player decodes it when it loads.
+- **`.sndtrk`** is a game pack: a zip file holding a folder named after the project, with `manifest.json`, one mix for each game state, one stem for each part, stingers, the outro, the break, the song as MIDI (you choose which of these go in when you export; the manifest names the rest as 
+ot-included-in-game-pack), a `README.md` with setup steps and a ready-to-paste `SoundtrackSetup.cs` written for that pack. Unzip one to see the layout. A pack in Ogg Vorbis gets the same files, and the stem player decodes it when it loads.
 
 ## Build and run
 

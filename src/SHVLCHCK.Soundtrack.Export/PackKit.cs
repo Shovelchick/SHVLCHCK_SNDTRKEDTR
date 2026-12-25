@@ -28,7 +28,7 @@ public static class PackKit
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         ArgumentException.ThrowIfNullOrWhiteSpace(packName);
         ArgumentNullException.ThrowIfNull(manifest);
-        var playable = manifest.Stems.Count > 0;
+        var playable = manifest.Stems.Values.Any(PackManifest.IsIncluded);
 
         if (playable) File.WriteAllText(Path.Combine(folder, SetupName), Setup(manifest));
         File.WriteAllText(Path.Combine(folder, ReadmeName), Readme(packName, manifest, playable));
@@ -83,6 +83,7 @@ public static class PackKit
         Line("        var manifest = PackManifest.Load(pack);");
         Line("        foreach (var (name, file) in manifest.Stingers)");
         Line("        {");
+        Line("            if (!PackManifest.IsIncluded(file)) continue; // this pack leaves the stinger out");
         Line("            var files = manifest.StingerVersions is { } versions && versions.TryGetValue(name, out var all) ? all : [file];");
         Line("            _stingers[name] = [.. files.Select(f => PackSounds.Load(pack, f))];");
         Line("        }");
@@ -112,19 +113,23 @@ public static class PackKit
             Line($"    public void {method}() => _player.SetState(GameState.{member});");
         }
         Line();
-        if (manifest.Break is not null)
-        {
-            Line("    /// <summary>Play the quiet four bar break, on the next bar by default. The music then returns to the start of A.</summary>");
-            Line("    public void PlayBreak(bool onBar = true) => _player.PlayBreak(onBar);");
-            Line();
-        }
-        Line("    /// <summary>Play a stinger over the music, by name. It plays a different version from the last time.</summary>");
+        Line("    /// <summary>True if this pack has the quiet break. A pack can leave it out.</summary>");
+        Line("    public bool HasBreak => _player.HasBreak;");
+        Line();
+        Line("    /// <summary>Play the quiet four bar break, on the next bar by default. The music then returns to the start of A.</summary>");
+        Line("    /// <returns>False, and nothing happens, if this pack leaves the break out.</returns>");
+        Line("    public bool PlayBreak(bool onBar = true) => _player.PlayBreak(onBar);");
+        Line();
+        Line("    /// <summary>True if this pack has the stinger. A pack can leave stingers out.</summary>");
+        Line("    public bool HasStinger(string name) => _stingers.ContainsKey(name);");
+        Line();
+        Line("    /// <summary>Play a stinger over the music, by name. It plays a different version from the last time. Does nothing if this pack leaves the stinger out.</summary>");
         Line("    public void PlayStinger(string name)");
         Line("    {");
         Line("        if (_stingers.TryGetValue(name, out var versions)) versions[_picker.Next(name, versions.Length)].Play();");
         Line("    }");
         Line();
-        Line("    /// <summary>Play one version of a stinger, counting from 0.</summary>");
+        Line("    /// <summary>Play one version of a stinger, counting from 0. Does nothing if this pack leaves the stinger out.</summary>");
         Line("    public void PlayStinger(string name, int version)");
         Line("    {");
         Line("        if (!_stingers.TryGetValue(name, out var versions) || versions.Length == 0) return;");
@@ -136,6 +141,9 @@ public static class PackKit
         {
             if (offered.Contains(name) || !IsIdentifier(name)) continue;
             Line();
+            Line(PackManifest.IsIncluded(manifest.Stingers[name])
+                ? $"    /// <summary>Play the {name} stinger.</summary>"
+                : $"    /// <summary>Play the {name} stinger. This pack leaves it out, so this does nothing.</summary>");
             Line($"    public void {name}() => PlayStinger(\"{name}\");");
         }
         Line();
@@ -155,31 +163,35 @@ public static class PackKit
     {
         var text = new StringBuilder();
         void Line(string line = "") => text.Append(line).Append('\n');
-        var states = string.Join(", ", manifest.States.Keys);
-        var stingers = string.Join(", ", manifest.Stingers.Keys);
+        var included = (IEnumerable<string> names, Dictionary<string, string> files) =>
+            names.Where(n => files.TryGetValue(n, out var file) && PackManifest.IsIncluded(file)).ToList();
+        var states = included([.. manifest.States.Keys], manifest.States);
+        var stems = included([.. manifest.Stems.Keys], manifest.Stems);
+        var stingers = included([.. manifest.Stingers.Keys], manifest.Stingers);
+        var hasBreak = PackManifest.IsIncluded(manifest.Break);
         Line($"# {packName}");
         Line();
-        Line($"A game pack made with SHVLCHCK Soundtrack Editor {Version}. It has everything your game needs to play this music.");
+        Line($"A game pack made with SHVLCHCK Soundtrack Editor {Version}. It has what your game needs to play this music, except for anything that was left out when it was exported (see below).");
         Line();
         Line("## What is in this pack");
         Line();
         Line("| Path | What it is |");
         Line("| --- | --- |");
-        Line($"| `{PackManifest.FileName}` | Describes the pack: tempo, loop points and the name of every file |");
-        Line("| `states/` | One mix for each game state: " + states + " |");
-        Line("| `stems/` | One file for each part (drums, bass, harmony, melody, percussion, pad, counter-melody), to fade in and out |");
-        Line("| `stingers/` | Short sounds for events, each in " + Core.Stingers.Versions + " versions: " + stingers + " |");
-        Line("| `outro.*` | The ending, to play when the music should finish |");
-        if (manifest.Break is not null)
+        Line($"| `{PackManifest.FileName}` | Describes the pack: tempo, loop points and the name of every file, or `{PackManifest.NotIncluded}` for a component that was left out |");
+        if (states.Count > 0) Line("| `states/` | One mix for each game state: " + string.Join(", ", states) + " |");
+        if (stems.Count > 0) Line("| `stems/` | One file for each part, to fade in and out: " + string.Join(", ", stems) + " |");
+        if (stingers.Count > 0) Line("| `stingers/` | Short sounds for events, each in " + Core.Stingers.Versions + " versions: " + string.Join(", ", stingers) + " |");
+        if (PackManifest.IsIncluded(manifest.Outro)) Line("| `outro.*` | The ending, to play when the music should finish |");
+        if (hasBreak)
             Line($"| `{manifest.Break}` | A quiet four bar break, to play instead of the loop for a calm moment; the music then returns to the start of A |");
-        Line("| `song.mid` | The song as MIDI, for a DAW |");
+        if (PackManifest.IsIncluded(manifest.Midi)) Line("| `song.mid` | The song as MIDI, for a DAW |");
         if (playable)
         {
             Line($"| `{SetupName}` | C# that plays this pack, with a method for each of its states and stingers |");
-        }
-        Line($"| `{ReadmeName}` | This file |");
+        }        Line($"| `{ReadmeName}` | This file |");
         Line();
-        if (playable) PlayableInstructions(Line, packName, manifest.Break is not null, manifest.Stems.Values.Any(PackAudio.IsOgg));
+        LeftOut(Line, manifest);
+        if (playable) PlayableInstructions(Line, packName, hasBreak, manifest.Stems.Values.Any(PackAudio.IsOgg));
         else
         {
             Line();
@@ -193,7 +205,7 @@ public static class PackKit
         Line($"Play from the start, and when you reach frame {manifest.LoopEnd} go back to frame {manifest.LoopStart}. ");
         Line($"The tempo is {manifest.Bpm:0.##} BPM, 4/4, so a bar is {4 * 60.0 / manifest.Bpm * manifest.SampleRate:0} frames. ");
         Line("Change state on a bar line. Ogg files also carry `LOOPSTART` and `LOOPLENGTH` tags.");
-        if (manifest.Break is not null)
+        if (hasBreak)
         {
             Line();
             Line($"The break is a separate one shot file. To play it, stop the loop on a bar line, play `{manifest.Break}` once, and go back to frame {manifest.LoopStart} (the start of A) after its first {manifest.BreakFrames} frames; the rest of the file is its tail, which rings on over A.");
@@ -203,6 +215,34 @@ public static class PackKit
         Line();
         Line(manifest.Notice);
         return text.ToString();
+    }
+
+    // Names what the pack leaves out, and what that means for a game that asks for it.
+    private static void LeftOut(Action<string> line, PackManifest manifest)
+    {
+        var missing = new List<string>();
+        void Add(string group, IEnumerable<KeyValuePair<string, string>> files)
+        {
+            var names = files.Where(f => !PackManifest.IsIncluded(f.Value)).Select(f => f.Key).ToList();
+            if (names.Count > 0) missing.Add($"- **{group}:** {string.Join(", ", names)}");
+        }
+        Add("States (mixes)", manifest.States);
+        Add("Parts (stems)", manifest.Stems);
+        Add("Stingers", manifest.Stingers);
+        if (!PackManifest.IsIncluded(manifest.Outro)) missing.Add("- **Outro**");
+        if (!PackManifest.IsIncluded(manifest.Break)) missing.Add("- **Break**");
+        if (!PackManifest.IsIncluded(manifest.Midi)) missing.Add("- **MIDI file**");
+        if (missing.Count == 0) return;
+
+        line("## Left out of this pack");
+        line("");
+        line($"This pack was exported without these components. `{PackManifest.FileName}` still lists each one, with `{PackManifest.NotIncluded}` where its file name would be.");
+        line("");
+        foreach (var item in missing) line(item);
+        line("");
+        line("A game can still ask for any of them. A state that has no mix of its own is still played from the stems that are in the pack,");
+        line("a stinger or a break the pack leaves out does nothing, and a part that is left out is silent.");
+        line("");
     }
 
     private static void PlayableInstructions(Action<string> line, string packName, bool hasBreak, bool ogg)

@@ -415,6 +415,7 @@ internal sealed partial class EditorGame : Xna.Game
         }
 
         HelpPanel();
+        PackPanel();
         NoticesPanel();
         OptionsPanel();
         Gui.End();
