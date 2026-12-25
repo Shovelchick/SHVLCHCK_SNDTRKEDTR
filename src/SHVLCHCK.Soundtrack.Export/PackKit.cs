@@ -227,7 +227,7 @@ public static class PackKit
         line("   comes from the SHVLCHCK Soundtrack Editor repository (https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR). Either:");
         line("");
         line("   - **Build it.** Clone the repository, and build the solution. Add a project reference to `SHVLCHCK.Soundtrack.MonoGame` from your");
-        line("     game; the other SHVLCHCK.Soundtrack projects it needs, and NAudio, come with it:");
+        line("     game; the other SHVLCHCK.Soundtrack projects it needs come with it:");
         line("");
         line("     ```xml");
         line("     <ItemGroup>");
@@ -236,8 +236,8 @@ public static class PackKit
         line("     ```");
         line("");
         line("   - **Or use the built files.** Build the repository, and reference these files from its output folder:");
-        line("     `SHVLCHCK.Soundtrack.Core.dll`, `.Audio.dll`, `.Runtime.dll` and `.MonoGame.dll`, with `NAudio.Core.dll`, `NAudio.Midi.dll`");
-        line("     and `NAudio.Sampler.dll`, each as `<Reference Include=\"Name\"><HintPath>path/Name.dll</HintPath></Reference>`.");
+        line("     `SHVLCHCK.Soundtrack.Core.dll`, `.Audio.dll`, `.Runtime.dll` and `.MonoGame.dll`, each as");
+        line("     `<Reference Include=\"Name\"><HintPath>path/Name.dll</HintPath></Reference>`.");
         line("");
         line("   Your game keeps its own MonoGame package (DesktopGL, WindowsDX and so on). The libraries are built for .NET 11. If the projects are");
         line("   published as NuGet packages, add `SHVLCHCK.Soundtrack.MonoGame` from there instead.");

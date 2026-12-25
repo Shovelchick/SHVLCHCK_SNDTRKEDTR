@@ -2,16 +2,16 @@
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
-using NAudio.SoundFont;
+using SHVLCHCK.Soundtrack.Audio.SoundFonts;
 
 namespace SHVLCHCK.Soundtrack.Audio;
 
 /// <summary>A SoundFont the user supplies. Its license is theirs to check.</summary>
 public sealed class SoundBank
 {
-    private SoundBank(SoundFont font, string path) => (Font, Path) = (font, path);
+    private SoundBank(SoundFontFile font, string path) => (Font, Path) = (font, path);
 
-    internal SoundFont Font { get; }
+    internal SoundFontFile Font { get; }
 
     /// <summary>The file the bank was read from.</summary>
     public string Path { get; }
@@ -26,7 +26,7 @@ public sealed class SoundBank
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         try
         {
-            return new SoundBank(new SoundFont(path), path);
+            return new SoundBank(SoundFontFile.Read(path), path);
         }
         catch (Exception e) when (e is EndOfStreamException || e is not (IOException or UnauthorizedAccessException or OutOfMemoryException))
         {

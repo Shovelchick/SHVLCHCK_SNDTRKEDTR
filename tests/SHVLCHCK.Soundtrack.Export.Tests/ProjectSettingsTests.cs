@@ -64,7 +64,8 @@ public sealed class ProjectSettingsTests : IDisposable
         player.Render(samples);
         Assert.All(samples, sample => Assert.Equal(0, sample));
         player.Revise(edited.Song, Quantize.Immediate);
-        player.Stinger(StingerKind.Victory, Quantize.Immediate);
+        // The edited cue is the first version; the saved second and third versions still play, so ask for the first.
+        player.Stinger(StingerKind.Victory, Quantize.Immediate, version: 0);
         player.Render(samples);
         Assert.All(samples, sample => Assert.Equal(0, sample));
 
@@ -82,8 +83,7 @@ public sealed class ProjectSettingsTests : IDisposable
         Assert.Contains(samples, sample => Math.Abs(sample) > 0.001f);
         // A longer, silent cue must still be exported as a WAV with the saved duration.
         var file = Path.Combine(_folder, exported.Stingers["Victory"]);
-        using var reader = new NAudio.Wave.WaveFileReader(file);
-        Assert.Equal((cue.Bars + 1) * 4 * 60.0 / 240 + 1.5, reader.TotalTime.TotalSeconds, 2);
+        Assert.Equal((cue.Bars + 1) * 4 * 60.0 / 240 + 1.5, TestWav.Read(file).TotalTime.TotalSeconds, 2);
         var expected = WavExporter.Render(edited.Song, state, bpm: 240, sound: Sound.From(edited));
         Assert.All(expected.Samples, sample => Assert.Equal(0, sample));
     }

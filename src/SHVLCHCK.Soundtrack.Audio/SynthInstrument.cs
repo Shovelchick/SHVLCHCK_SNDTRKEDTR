@@ -2,8 +2,7 @@
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
-using NAudio.Midi;
-using NAudio.Wave;
+using SHVLCHCK.Soundtrack.Audio.Midi;
 using SHVLCHCK.Soundtrack.Core;
 
 namespace SHVLCHCK.Soundtrack.Audio;
@@ -13,7 +12,7 @@ namespace SHVLCHCK.Soundtrack.Audio;
 /// synthesised kick, snare, hats and toms for drum parts. Both channels carry the same signal.
 /// Output is deterministic and reading does not allocate.
 /// </summary>
-public sealed class SynthInstrument : IMidiInstrument
+public sealed class SynthInstrument
 {
     private struct Voice
     {
@@ -52,11 +51,7 @@ public sealed class SynthInstrument : IMidiInstrument
         };
         _rate = sampleRate;
         _smoothing = _drums || _patch.Cutoff <= 0 ? 1 : 1 - MathF.Exp(-MathF.Tau * _patch.Cutoff / sampleRate);
-        WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 2);
     }
-
-    /// <summary>The format of what <see cref="Read"/> produces: 32-bit float stereo.</summary>
-    public WaveFormat WaveFormat { get; }
 
     internal int HeldVoices => _voices.Count(v => v is { Active: true, Releasing: false } && !_drums);
 

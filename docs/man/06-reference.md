@@ -89,7 +89,7 @@ The built-in screenshot command can exercise the supported scales.
 | Component | Responsibilities | Depends on |
 | --- | --- | --- |
 | [Core](../../src/SHVLCHCK.Soundtrack.Core/) | Song, notes, theory, generator, catalog, project file, mood/remix, history and locks | .NET base libraries |
-| [Audio](../../src/SHVLCHCK.Soundtrack.Audio/) | Sequencer, synth instruments, SoundFont bank, role buses, effects, renderer | Core; NAudio |
+| [Audio](../../src/SHVLCHCK.Soundtrack.Audio/) | Sequencer, synth instruments, SoundFont bank, role buses, effects, renderer, MIDI files, SoundFont player | Core |
 | [Runtime](../../src/SHVLCHCK.Soundtrack.Runtime/) | Adaptive states, transitions, stingers, music events, manifest and stem playback | Audio, Core |
 | [MonoGame](../../src/SHVLCHCK.Soundtrack.MonoGame/) | Output adapter, OpenAL and fallback | Runtime, MonoGame |
 | [Export](../../src/SHVLCHCK.Soundtrack.Export/) | Offline render, WAV/OGG, MIDI and pack write | Runtime/Audio/Core; OggVorbisEncoder |

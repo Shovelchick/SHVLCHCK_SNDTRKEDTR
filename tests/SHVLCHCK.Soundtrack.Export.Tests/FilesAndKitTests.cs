@@ -413,12 +413,12 @@ public sealed class MidiFileDetailTests : IDisposable
         Assert.Throws<InvalidDataException>(() => MidiFiles.Read(At("bad.mid")));
     }
 
-    private static NAudio.Midi.MidiEventCollection Collection() => new(1, 480);
+    private static SHVLCHCK.Soundtrack.Audio.Midi.MidiEventCollection Collection() => new(1, 480);
 
-    private string Save(NAudio.Midi.MidiEventCollection events, string name = "f.mid")
+    private string Save(SHVLCHCK.Soundtrack.Audio.Midi.MidiEventCollection events, string name = "f.mid")
     {
         events.PrepareForExport();
-        NAudio.Midi.MidiFile.Export(At(name), events);
+        SHVLCHCK.Soundtrack.Audio.Midi.MidiFile.Export(At(name), events);
         return At(name);
     }
 
@@ -426,7 +426,7 @@ public sealed class MidiFileDetailTests : IDisposable
     public void AFileWithNoNotesIsInvalidData()
     {
         var events = Collection();
-        events.AddTrack().Add(new NAudio.Midi.TempoEvent(500_000, 0));
+        events.AddTrack().Add(new SHVLCHCK.Soundtrack.Audio.Midi.TempoEvent(500_000, 0));
         Assert.Throws<InvalidDataException>(() => MidiFiles.Read(Save(events)));
     }
 
@@ -435,10 +435,10 @@ public sealed class MidiFileDetailTests : IDisposable
     {
         var events = Collection();
         var track = events.AddTrack();
-        var note = new NAudio.Midi.NoteOnEvent(0, 1, 60, 90, 480);
+        var note = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(0, 1, 60, 90, 480);
         track.Add(note);
         track.Add(note.OffEvent!);
-        var late = new NAudio.Midi.NoteOnEvent(480L * 4 * 400, 1, 60, 90, 480);
+        var late = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(480L * 4 * 400, 1, 60, 90, 480);
         track.Add(late);
         track.Add(late.OffEvent!);
         Assert.Throws<InvalidDataException>(() => MidiFiles.Read(Save(events)));
@@ -453,7 +453,7 @@ public sealed class MidiFileDetailTests : IDisposable
         (int Gm, int Engine)[] folding = [(35, 36), (36, 36), (37, 38), (40, 38), (41, 45), (50, 45), (46, 46), (57, 46), (44, 42), (80, 42)];
         for (var i = 0; i < folding.Length; i++)
         {
-            var hit = new NAudio.Midi.NoteOnEvent(i * 480, 10, folding[i].Gm, 100, 120);
+            var hit = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(i * 480, 10, folding[i].Gm, 100, 120);
             track.Add(hit);
             track.Add(hit.OffEvent!);
         }
@@ -468,7 +468,7 @@ public sealed class MidiFileDetailTests : IDisposable
         foreach (var (channel, pitch) in new[] { (1, 84), (2, 36), (3, 60) })
         {
             var track = events.AddTrack();
-            var note = new NAudio.Midi.NoteOnEvent(0, channel, pitch, 90, 480);
+            var note = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(0, channel, pitch, 90, 480);
             track.Add(note);
             track.Add(note.OffEvent!);
         }
@@ -483,7 +483,7 @@ public sealed class MidiFileDetailTests : IDisposable
     {
         var events = Collection();
         var track = events.AddTrack();
-        var note = new NAudio.Midi.NoteOnEvent(0, 1, 60, 90, 480);
+        var note = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(0, 1, 60, 90, 480);
         track.Add(note);
         track.Add(note.OffEvent!);
         var song = MidiFiles.Read(Save(events));
@@ -496,8 +496,8 @@ public sealed class MidiFileDetailTests : IDisposable
     {
         var events = Collection();
         var track = events.AddTrack();
-        var first = new NAudio.Midi.NoteOnEvent(0, 1, 60, 90, 960);
-        var second = new NAudio.Midi.NoteOnEvent(480, 1, 60, 90, 480);
+        var first = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(0, 1, 60, 90, 960);
+        var second = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(480, 1, 60, 90, 480);
         foreach (var e in new[] { first, second }) { track.Add(e); track.Add(e.OffEvent!); }
         var notes = MidiFiles.Read(Save(events)).A[Role.Melody].Notes;
         Assert.Equal(2, notes.Count);
@@ -509,12 +509,12 @@ public sealed class MidiFileDetailTests : IDisposable
     {
         var events = Collection();
         var named = events.AddTrack();
-        named.Add(new NAudio.Midi.TextEvent("Bass", NAudio.Midi.MetaEventType.SequenceTrackName, 0));
-        var high = new NAudio.Midi.NoteOnEvent(0, 1, 96, 90, 480);
+        named.Add(new SHVLCHCK.Soundtrack.Audio.Midi.TextEvent("Bass", SHVLCHCK.Soundtrack.Audio.Midi.MetaEventType.SequenceTrackName, 0));
+        var high = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(0, 1, 96, 90, 480);
         named.Add(high);
         named.Add(high.OffEvent!);
         var other = events.AddTrack();
-        var low = new NAudio.Midi.NoteOnEvent(0, 2, 40, 90, 480);
+        var low = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(0, 2, 40, 90, 480);
         other.Add(low);
         other.Add(low.OffEvent!);
         var song = MidiFiles.Read(Save(events));
@@ -529,7 +529,7 @@ public sealed class MidiFileDetailTests : IDisposable
         int[] notes = [62, 64, 65, 67, 69, 70, 72, 62, 65, 69, 62, 65, 69, 62];
         for (var i = 0; i < notes.Length; i++)
         {
-            var note = new NAudio.Midi.NoteOnEvent(i * 480, 1, notes[i], 90, 480);
+            var note = new SHVLCHCK.Soundtrack.Audio.Midi.NoteOnEvent(i * 480, 1, notes[i], 90, 480);
             track.Add(note);
             track.Add(note.OffEvent!);
         }

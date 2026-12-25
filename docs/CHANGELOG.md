@@ -4,6 +4,16 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.9.2.0 (2026-12-25)
+
+> Please see the [release notes](rn/rn0.9.2.0.md) for more details.
+
+- NAudio is gone. The engine now has its own MIDI file reader and writer, filter, reverb, echo, chorus and SoundFont player, written from the file format specifications. Songs in the five synthesised styles sound the same as before, and MIDI files are written byte for byte as before.
+- SoundFont styles are played by the new SoundFont player. Their loudness and tone match the old one to within about 2 dB on the one-sample test font, but they have not yet been heard with a full General MIDI SoundFont. The reverb now uses the song's room size, and a layer that starts muted stays muted.
+- Games using a pack no longer need `NAudio.*.dll`; the pack's README says so.
+- A plan for replacing the other libraries is in `docs/dev/OWN-CODE-PLAN.md`.
+- The version is 0.9.2.0.
+
 ## 0.9.1.0 (2026-12-25)
 
 > Please see the [release notes](rn/rn0.9.1.0.md) for more details.

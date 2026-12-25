@@ -2,10 +2,9 @@
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
-using NAudio.Effects;
-using NAudio.Midi;
-using NAudio.Sampler;
-using NAudio.Wave;
+using SHVLCHCK.Soundtrack.Audio.Dsp;
+using SHVLCHCK.Soundtrack.Audio.Midi;
+using SHVLCHCK.Soundtrack.Audio.SoundFonts;
 using SHVLCHCK.Soundtrack.Core;
 
 namespace SHVLCHCK.Soundtrack.Audio;
@@ -61,13 +60,7 @@ internal sealed class SynthBand : IBand
         SetMix(mix, immediate: true);
     }
 
-    private static ChorusEffect? Chorus(float amount)
-    {
-        if (amount <= 0) return null;
-        var effect = new ChorusEffect { Mix = amount };
-        effect.Configure(WaveFormat.CreateIeeeFloatWaveFormat(SongRenderer.SampleRate, 2));
-        return effect;
-    }
+    private static ChorusEffect? Chorus(float amount) => amount > 0 ? new ChorusEffect(SongRenderer.SampleRate, amount) : null;
 
     public int HeldVoices => _instruments.Sum(i => i.HeldVoices);
 
@@ -128,46 +121,38 @@ internal sealed class SynthBand : IBand
 }
 
 /// <summary>
-/// One multi-timbral SoundFont sampler for all roles, so the samples are held in memory once per
-/// renderer. Volume, pan, layer fades and reverb are sent as MIDI controllers; there is no echo send.
+/// One multi-timbral SoundFont player for all roles, so the samples are held in memory once per
+/// renderer. Volume, pan, layer fades and the reverb send are set per channel; there is no echo send.
+/// The reverb send feeds the renderer's reverb, so the room size applies to sampled sounds too.
 /// </summary>
 internal sealed class SoundFontBand : IBand
 {
-    // MIDI channels from 1. Ten is percussion by convention; eleven is made percussion by bank select.
-    private static readonly int[] Channels = [10, 2, 3, 4, 11, 5, 6];
+    // MIDI channels from 0. Ten (9) is percussion by convention; eleven (10) is made percussion by bank select.
+    private static readonly int[] Channels = [9, 1, 2, 3, 10, 4, 5];
     private const int DrumBankSelect = 120;
 
-    private readonly SoundFontSampler _sampler;
-    private readonly ControlChangeEvent[] _volume, _expression, _pan, _reverb;
+    private readonly SoundFontSynth _synth;
     private readonly float[] _scratch = new float[SongRenderer.ChunkFrames * 2];
+    private readonly float[] _reverbScratch = new float[SongRenderer.ChunkFrames * 2];
 
     public SoundFontBand(SoundBank bank, Mix mix)
     {
-        _sampler = new SoundFontSampler(bank.Font, SongRenderer.SampleRate, maxVoices: 96);
-        _volume = Controllers(MidiController.MainVolume);
-        _expression = Controllers(MidiController.Expression);
-        _pan = Controllers(MidiController.Pan);
-        _reverb = Controllers((MidiController)91);
-        _sampler.ProcessMidiEvent(new ControlChangeEvent(0, Channels[(int)Role.Percussion],
-            MidiController.BankSelect, DrumBankSelect));
+        _synth = new SoundFontSynth(bank.Font, SongRenderer.SampleRate, maxVoices: 96);
+        _synth.SetBank(Channels[(int)Role.Percussion], DrumBankSelect);
         SetMix(mix, immediate: true);
     }
-
-    private static ControlChangeEvent[] Controllers(MidiController controller) =>
-        [.. Channels.Select(channel => new ControlChangeEvent(0, channel, controller, 0))];
 
     // Held notes are not tracked here.
     public int HeldVoices => 0;
 
     public void Send(Role role, NoteEvent note)
     {
-        // The sampler only takes note-on messages of another type, so call it directly. Channels count from 0.
-        var channel = Channels[(int)role] - 1;
-        if (note.CommandCode == MidiCommandCode.NoteOn) _sampler.NoteOn(channel, note.NoteNumber, note.Velocity);
-        else _sampler.NoteOff(channel, note.NoteNumber);
+        var channel = Channels[(int)role];
+        if (note.CommandCode == MidiCommandCode.NoteOn) _synth.NoteOn(channel, note.NoteNumber, note.Velocity);
+        else _synth.NoteOff(channel, note.NoteNumber);
     }
 
-    public void AllSoundOff() => _sampler.AllNotesOff();
+    public void AllSoundOff() => _synth.AllNotesOff();
 
     public void SetPrograms(Genre genre, InstrumentSettings? instruments = null)
     {
@@ -180,25 +165,18 @@ internal sealed class SoundFontBand : IBand
         Program(Role.CounterMelody, instruments?.CounterProgram ?? genre.CounterProgram);
     }
 
-    private void Program(Role role, int program) =>
-        _sampler.ProcessMidiEvent(new PatchChangeEvent(0, Channels[(int)role], program));
+    private void Program(Role role, int program) => _synth.SetProgram(Channels[(int)role], program);
 
     public void SetMix(Mix mix, bool immediate)
     {
         foreach (var role in Enum.GetValues<Role>())
         {
-            var i = (int)role;
+            var channel = Channels[(int)role];
             // 100 is the General MIDI default volume, leaving headroom to turn a part up.
-            Set(_volume[i], (int)(mix.Level(role) * 100));
-            Set(_pan[i], (int)(64 + mix[role].Pan * 63));
-            Set(_reverb[i], (int)(mix[role].Reverb * 127));
+            _synth.SetVolume(channel, (int)(mix.Level(role) * 100));
+            _synth.SetPan(channel, (int)(64 + mix[role].Pan * 63));
+            _synth.SetReverb(channel, (int)(Math.Clamp(mix[role].Reverb, 0, 1) * 127));
         }
-    }
-
-    private void Set(ControlChangeEvent controller, int value)
-    {
-        controller.ControllerValue = Math.Clamp(value, 0, 127);
-        _sampler.ProcessMidiEvent(controller);
     }
 
     public void Render(Span<float> dry, Span<float> reverb, Span<float> echo, float[] layers, float[] targets)
@@ -207,13 +185,18 @@ internal sealed class SoundFontBand : IBand
         for (var role = 0; role < layers.Length; role++)
         {
             layers[role] += Math.Clamp(targets[role] - layers[role], -fade, fade);
-            var value = (int)(layers[role] * 127);
-            if (value != _expression[role].ControllerValue) Set(_expression[role], value);
+            _synth.SetExpression(Channels[role], layers[role]);
         }
 
         var scratch = _scratch.AsSpan(0, dry.Length);
+        var send = _reverbScratch.AsSpan(0, dry.Length);
         scratch.Clear();
-        _sampler.Read(scratch);
-        for (var i = 0; i < dry.Length; i++) dry[i] += scratch[i];
+        send.Clear();
+        _synth.Read(scratch, send);
+        for (var i = 0; i < dry.Length; i++)
+        {
+            dry[i] += scratch[i];
+            reverb[i] += send[i];
+        }
     }
 }

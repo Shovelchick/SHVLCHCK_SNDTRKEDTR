@@ -2,9 +2,7 @@
 // Copyright 2026 A Pretty Cool Program: https://github.com/APrettyCoolProgram
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
-using NAudio.Dsp;
-using NAudio.Effects;
-using NAudio.Wave;
+using SHVLCHCK.Soundtrack.Audio.Dsp;
 using SHVLCHCK.Soundtrack.Core;
 
 namespace SHVLCHCK.Soundtrack.Audio;
@@ -27,16 +25,16 @@ public sealed class SongRenderer
 
     private readonly IBand _band;
     private readonly InstrumentSettings? _instruments;
-    private readonly ReverbEffect _reverb = new() { Mix = 1 };
-    private readonly DelayEffect _echo = new() { Mix = 1 };
+    private readonly ReverbEffect _reverb = new(SampleRate);
+    private readonly EchoEffect _echo = new(SampleRate);
     private readonly float[] _gains, _targets;
     private readonly int[][] _sounding;
     private readonly float[] _reverbSend = new float[ChunkFrames * 2];
     private readonly float[] _echoSend = new float[ChunkFrames * 2];
     private readonly ToneFilter _master = new();
     private Mix _mix;
-    private readonly BiQuadFilter _leftFilter = BiQuadFilter.LowPassFilter(SampleRate, OpenCutoff, 0.707f);
-    private readonly BiQuadFilter _rightFilter = BiQuadFilter.LowPassFilter(SampleRate, OpenCutoff, 0.707f);
+    private readonly LowPassFilter _leftFilter = new(SampleRate, OpenCutoff, 0.707f);
+    private readonly LowPassFilter _rightFilter = new(SampleRate, OpenCutoff, 0.707f);
 
     private CompiledSong _song;
     private CompiledSong.Part _part;
@@ -58,9 +56,6 @@ public sealed class SongRenderer
         _instruments = sound.Instruments;
         _band = sound.Sampled ? new SoundFontBand(sound.Bank!, _mix) : new SynthBand(sound.Style, _mix);
         _band.SetPrograms(song.Genre, _instruments);
-        var format = WaveFormat.CreateIeeeFloatWaveFormat(SampleRate, 2);
-        _reverb.Configure(format);
-        _echo.Configure(format);
         SetMix(_mix, immediate: true);
         _limit = sound.Cutoff;
         SetCutoff(OpenCutoff, immediate: true);
@@ -310,8 +305,8 @@ public sealed class SongRenderer
     private void ApplyCutoff(float hertz)
     {
         _cutoff = hertz;
-        _leftFilter.SetLowPassFilter(SampleRate, hertz, 0.707f);
-        _rightFilter.SetLowPassFilter(SampleRate, hertz, 0.707f);
+        _leftFilter.Set(SampleRate, hertz, 0.707f);
+        _rightFilter.Set(SampleRate, hertz, 0.707f);
     }
 
     // Leaves quiet signal untouched and rounds off peaks instead of clipping them.

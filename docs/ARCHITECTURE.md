@@ -77,7 +77,7 @@ The editor, the exporter and the game runtime all use the same render path, so w
 ```
 src/
   SHVLCHCK.Soundtrack.Core        Song model, music theory, composer, presets, project format. BCL only.
-  SHVLCHCK.Soundtrack.Audio       Sequencer, instruments, buses, effects, offline render. Uses NAudio.
+  SHVLCHCK.Soundtrack.Audio       Sequencer, instruments, buses, effects, offline render. Written in this repository: MIDI files, filters, effects and the SoundFont player (see `docs/dev/OWN-CODE-PLAN.md`).
   SHVLCHCK.Soundtrack.Runtime     Adaptive director, states, transitions, stingers, events.
   SHVLCHCK.Soundtrack.MonoGame    Output adapter: own OpenAL stream, DynamicSoundEffectInstance fallback.
   SHVLCHCK.Soundtrack.Export      WAV, OGG, MIDI, stems, batch.
@@ -194,6 +194,8 @@ Notes:
 All three are MIT licensed, so code may be copied or depended on if the copyright and license notice travels with it. Keep a `THIRD-PARTY-NOTICES.md`. None of them were modified.
 
 ### NAudio (Mark Heath): depend on it through NuGet
+
+> **Superseded in 0.9.2.0.** The engine no longer depends on NAudio. Its MIDI files, filters, effects and SoundFont player are written in this repository, from the file format specifications. This section records the original choice. The plan is in `docs/dev/OWN-CODE-PLAN.md`.
 
 The local clone is the 3.4.0 development line. NuGet showed 3.3.0.
 

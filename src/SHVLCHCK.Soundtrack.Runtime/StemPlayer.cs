@@ -3,7 +3,7 @@
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
 using System.Buffers.Binary;
-using NAudio.Dsp;
+using SHVLCHCK.Soundtrack.Audio.Dsp;
 using SHVLCHCK.Soundtrack.Audio;
 using SHVLCHCK.Soundtrack.Core;
 
@@ -20,8 +20,8 @@ public sealed class StemPlayer
 
     private readonly short[]?[] _stems = new short[Enum.GetValues<Role>().Length][];
     private readonly float[] _gains, _targets;
-    private readonly BiQuadFilter _left = BiQuadFilter.LowPassFilter(SongRenderer.SampleRate, SongRenderer.OpenCutoff, 0.707f);
-    private readonly BiQuadFilter _right = BiQuadFilter.LowPassFilter(SongRenderer.SampleRate, SongRenderer.OpenCutoff, 0.707f);
+    private readonly LowPassFilter _left = new(SongRenderer.SampleRate, SongRenderer.OpenCutoff, 0.707f);
+    private readonly LowPassFilter _right = new(SongRenderer.SampleRate, SongRenderer.OpenCutoff, 0.707f);
     private readonly int _frames, _loopStart, _loopEnd;
     private readonly double _barFrames;
     private readonly PackManifest _manifest;
@@ -182,8 +182,8 @@ public sealed class StemPlayer
 
     private void ApplyFilter(float cutoff)
     {
-        _left.SetLowPassFilter(SongRenderer.SampleRate, cutoff, 0.707f);
-        _right.SetLowPassFilter(SongRenderer.SampleRate, cutoff, 0.707f);
+        _left.Set(SongRenderer.SampleRate, cutoff, 0.707f);
+        _right.Set(SongRenderer.SampleRate, cutoff, 0.707f);
     }
 
     // Reads the 16 bit stereo WAV files the exporter writes.
