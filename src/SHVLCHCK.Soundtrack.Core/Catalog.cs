@@ -74,6 +74,32 @@ public sealed record Patch(
 public sealed record Style(
     string Name, DrumKit DrumKit, Patch Bass, Patch Harmony, Patch Melody, Mix Mix, bool Sampled = false);
 
+/// <summary>The saved instrument settings and SoundFont programs of a project.</summary>
+public sealed record InstrumentSettings(
+    DrumKit DrumKit, Patch Bass, Patch Harmony, Patch Melody, bool Sampled,
+    int BassProgram, int HarmonyProgram, int MelodyProgram)
+{
+    /// <summary>Copies the current style and genre settings.</summary>
+    /// <param name="style">The style name.</param>
+    /// <param name="genre">The genre name.</param>
+    /// <returns>The instrument settings.</returns>
+    public static InstrumentSettings From(string style, string genre)
+    {
+        var found = Catalog.FindStyle(style);
+        return new InstrumentSettings(found.DrumKit, found.Bass, found.Harmony, found.Melody, found.Sampled, 0, 0, 0)
+            .WithGenre(genre);
+    }
+
+    /// <summary>Updates only the SoundFont programs for a genre.</summary>
+    /// <param name="genre">The genre name.</param>
+    /// <returns>The updated settings.</returns>
+    public InstrumentSettings WithGenre(string genre)
+    {
+        var found = Catalog.Genres.FirstOrDefault(g => g.Name == genre) ?? Catalog.Genres[0];
+        return this with { BassProgram = found.BassProgram, HarmonyProgram = found.HarmonyProgram, MelodyProgram = found.MelodyProgram };
+    }
+}
+
 /// <summary>A named starting point.</summary>
 public sealed record Preset(
     string Name, string Genre, string Style, ulong Seed, Mood Mood = default, Remix Remix = Remix.None);

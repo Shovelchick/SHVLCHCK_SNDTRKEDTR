@@ -43,11 +43,12 @@ public sealed class SoundtrackPlayer
     private const float DuckAttack = 0.05f, DuckRelease = 0.4f;
 
     // A song made ready on the game thread, so the audio thread has nothing to build.
-    private sealed class Cue(SongRenderer music, SongRenderer stinger, CompiledSong[][] stingers)
+    private sealed class Cue(SongRenderer music, SongRenderer stinger, CompiledSong[][] stingers, IReadOnlyDictionary<StingerKind, StingerDefinition> definitions)
     {
         public SongRenderer Music { get; } = music;
         public SongRenderer Stinger { get; } = stinger;
         public CompiledSong[][] Stingers { get; set; } = stingers;
+        public IReadOnlyDictionary<StingerKind, StingerDefinition> Definitions { get; set; } = definitions;
     }
 
     private abstract record Command;
@@ -62,7 +63,8 @@ public sealed class SoundtrackPlayer
     private sealed record TempoCommand(double Bpm) : Command;
     private sealed record OctaveCommand(int Octaves) : Command;
     private sealed record MixCommand(Mix Mix) : Command;
-    private sealed record ReviseCommand(CompiledSong Song, CompiledSong[][] Stingers, float Cutoff, Quantize When)
+    private sealed record ReviseCommand(CompiledSong Song, CompiledSong[][] Stingers, float Cutoff, Quantize When,
+        IReadOnlyDictionary<StingerKind, StingerDefinition> Definitions)
         : Command;
 
     private readonly ConcurrentQueue<Command> _commands = new();
@@ -71,6 +73,8 @@ public sealed class SoundtrackPlayer
     private readonly float[] _music = new float[BlockFrames * 2];
     private readonly float[] _extra = new float[BlockFrames * 2];
 
+    // Only the game thread updates the latest requested definitions; each queued cue retains its own copy.
+    private IReadOnlyDictionary<StingerKind, StingerDefinition> _requestedStingers = Stingers.Defaults;
     private volatile Cue? _cue;
     private Cue? _outgoing;
     private float _fade, _fadeStep;
@@ -135,9 +139,10 @@ public sealed class SoundtrackPlayer
         var music = new SongRenderer(compiled, sound);
         if (bpm is { } tempo) music.Bpm = tempo;
 
-        var stingers = WriteStingers(song, compiled.Genre);
+        _requestedStingers = sound.StingerDefinitions ?? Stingers.Defaults;
+        var stingers = WriteStingers(song, compiled.Genre, _requestedStingers);
 
-        var cue = new Cue(music, new SongRenderer(stingers[0][0], sound), stingers);
+        var cue = new Cue(music, new SongRenderer(stingers[0][0], sound), stingers, _requestedStingers);
         _commands.Enqueue(new PlayCommand(cue, when, (float)Math.Max(0.01, fadeSeconds)));
     }
 
@@ -145,18 +150,24 @@ public sealed class SoundtrackPlayer
     /// Swaps in a changed version of the playing song, keeping the place in it. Use <see cref="Play"/>
     /// for a different theme or other instruments.
     /// </summary>
-    public void Revise(Song song, Quantize when = Quantize.Bar, float cutoff = SongRenderer.OpenCutoff)
+    /// <param name="song">The updated song.</param>
+    /// <param name="when">When to apply the revision.</param>
+    /// <param name="cutoff">The revised arrangement's filter cutoff in hertz.</param>
+    /// <param name="definitions">Replacement cues, or null to retain the current definitions.</param>
+    public void Revise(Song song, Quantize when = Quantize.Bar, float cutoff = SongRenderer.OpenCutoff,
+        IReadOnlyDictionary<StingerKind, StingerDefinition>? definitions = null)
     {
         ArgumentNullException.ThrowIfNull(song);
         var compiled = new CompiledSong(song);
-        _commands.Enqueue(new ReviseCommand(compiled, WriteStingers(song, compiled.Genre), cutoff, when));
+        _requestedStingers = definitions ?? _requestedStingers;
+        _commands.Enqueue(new ReviseCommand(compiled, WriteStingers(song, compiled.Genre, _requestedStingers), cutoff, when, _requestedStingers));
     }
 
     // Every stinger on every chord, so whichever chord is sounding is ready.
-    private static CompiledSong[][] WriteStingers(Song song, Genre genre) =>
+    private static CompiledSong[][] WriteStingers(Song song, Genre genre, IReadOnlyDictionary<StingerKind, StingerDefinition> definitions) =>
     [.. Enum.GetValues<StingerKind>().Select(kind =>
         Enumerable.Range(0, 7).Select(chord =>
-            CompiledSong.Once(Stingers.Write(kind, song.Tonic, song.Mode, chord), song.Bpm, genre)).ToArray())];
+            CompiledSong.Once(Stingers.Write(kind, song.Tonic, song.Mode, chord, definitions), song.Bpm, genre)).ToArray())];
 
     /// <summary>Stops at once.</summary>
     public void Stop() => _commands.Enqueue(new StopCommand());
@@ -353,6 +364,7 @@ public sealed class SoundtrackPlayer
                 pending.Cue.Music.Play(revision.Song);
                 pending.Cue.Music.Limit = revision.Cutoff;
                 pending.Cue.Stingers = revision.Stingers;
+                pending.Cue.Definitions = revision.Definitions;
                 break;
             case ReviseCommand revision when _cue is not null:
                 if (idle || revision.When == Quantize.Immediate) Revised(_cue, revision);
@@ -472,6 +484,7 @@ public sealed class SoundtrackPlayer
         cue.Music.Replace(revision.Song);
         cue.Music.Limit = revision.Cutoff;
         cue.Stingers = revision.Stingers;
+        cue.Definitions = revision.Definitions;
     }
 
     private void Sting(Cue cue, StingerKind kind)
@@ -481,7 +494,7 @@ public sealed class SoundtrackPlayer
         cue.Stinger.Bpm = cue.Music.Bpm;
         _stinging = true;
 
-        var bars = Stingers.Bars(kind);
+        var bars = Stingers.Bars(kind, cue.Definitions);
         _duckLevel = 0.35f;
         _duckFrames = (int)(bars * 4 * 60 / cue.Music.Bpm * SongRenderer.SampleRate);
         Raise(MusicEventKind.Stinger, kind.ToString(), 0, 0);

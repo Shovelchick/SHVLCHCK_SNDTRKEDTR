@@ -17,7 +17,7 @@ project to audio is not required to use the live player.
 
 The engine's libraries target `net10.0;net11.0`. Add the correct MonoGame package for
 your target platform alongside the adapter. The editor is not required by a game.
-The current repository packages are version 0.3.6 and are not published according to
+The current repository packages are version 0.4.0 and are not published according to
 the project README.
 
 Build the packages from the engine repository root:
@@ -32,7 +32,7 @@ For a separate non-centrally-managed game project, add a reference such as:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="SHVLCHCK.Soundtrack.MonoGame" Version="0.3.6" />
+  <PackageReference Include="SHVLCHCK.Soundtrack.MonoGame" Version="0.4.0" />
 </ItemGroup>
 ```
 
@@ -163,18 +163,16 @@ mood and remix transformations. Run on the game/control thread, not the audio ca
 
 ```csharp
 var project = ProjectFile.Load(projectPath);
-var arrangement = Arranger.Arrange(project.Song, project.Mood, project.Remix);
+var arrangement = project.Arrange();
 
 // Resolve the SoundFont from a deployed path if this project requires one.
 SoundBank? bank = project.SoundFont is { } path
     ? SoundBank.Load(path)  // replace path with the resolved deployed path
     : null;
 
-var sound = new Sound(
-    Catalog.FindStyle(project.Style),
-    project.Mix,
-    bank,
-    arrangement.Cutoff);
+var sound = Sound.From(project, bank, arrangement.Cutoff);
+
+_music.SetState(GameState.FromProject(project, "exploration"), Quantize.Immediate);
 
 _music.SetOctave(project.Octave);
 _music.Play(
@@ -186,6 +184,10 @@ _music.Play(
 Here `projectPath` is an existing `.SHVLCHCK_SNDTRK_project` file path (or an older `.shvlproj`) provided by your game.
 Handle missing/corrupt files and bank loading errors, and choose an appropriate fallback
 theme if needed. For a shipped Chiptune or Electronic project, no bank is needed.
+For states, call `GameState.FromProject(project, name)` instead of the static presets.
+The saved stinger definitions follow the live theme through `Sound.From`. When exporting a project's
+pack directly, supply `project.EffectiveStates.Select(s => GameState.FromProject(project, s.Name)).ToArray()`
+as the `states` argument to `GamePack.ExportArchive`.
 
 ### Revise a playing theme or crossfade
 
@@ -267,7 +269,7 @@ _stems = StemPlayer.Load("sndtrk/adventure-1-chiptune.sndtrk"); // or a pack fol
 _stemOutput = new SoundtrackOutput(_stems.Render);
 
 // When game state changes:
-_stems.SetState(GameState.Combat); // next bar by default
+_stems.SetStateByName("combat"); // next bar by default; reads saved pack settings when present
 
 // In Update:
 _stemOutput?.Update();

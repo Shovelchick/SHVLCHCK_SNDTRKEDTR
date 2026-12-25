@@ -139,7 +139,26 @@ public class ProjectFileDetailTests : IDisposable
         };
         ProjectFile.Save(At("all"), project);
         var loaded = ProjectFile.Load(At("all"));
-        Assert.Equal(project with { Song = loaded.Song, Mix = loaded.Mix }, loaded);
+        Assert.Equal(project with { Song = loaded.Song, Mix = loaded.Mix, Snapshot = loaded.Snapshot, States = loaded.States, StingerDefinitions = loaded.StingerDefinitions }, loaded);
+        foreach (var (kind, definition) in project.EffectiveStingers)
+        {
+            var saved = loaded.EffectiveStingers[kind];
+            Assert.Equal(definition.Bars, saved.Bars);
+            Assert.Equal(definition.Notes, saved.Notes);
+            Assert.Equal(definition.Drums, saved.Drums);
+        }
+        Assert.Equal(project.EffectiveStates.Select(s => (s.Name, s.Intensity, s.Cutoff)),
+            loaded.EffectiveStates.Select(s => (s.Name, s.Intensity, s.Cutoff)));
+        foreach (var state in project.EffectiveStates)
+            Assert.Equal(state.Muted, loaded.EffectiveStates.Single(s => s.Name == state.Name).Muted);
+        Assert.NotNull(loaded.Snapshot);
+        var expectedArrangement = project.Arrange();
+        var actualArrangement = loaded.Arrange();
+        Assert.Equal(expectedArrangement.TempoScale, actualArrangement.TempoScale);
+        Assert.Equal(expectedArrangement.Cutoff, actualArrangement.Cutoff);
+        foreach (var kind in Enum.GetValues<SectionKind>())
+            Assert.Equal(expectedArrangement.Song[kind].Tracks.SelectMany(t => t.Notes),
+                actualArrangement.Song[kind].Tracks.SelectMany(t => t.Notes));
         Assert.Equal(project.Mix, loaded.Mix);
         Assert.Equal(project.Song.Seed, loaded.Song.Seed);
         Assert.Equal("Pop", loaded.Song.Genre);

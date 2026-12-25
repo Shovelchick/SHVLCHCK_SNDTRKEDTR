@@ -26,6 +26,7 @@ public sealed class SongRenderer
     private const double Slack = 1e-6;
 
     private readonly IBand _band;
+    private readonly InstrumentSettings? _instruments;
     private readonly ReverbEffect _reverb = new() { Mix = 1 };
     private readonly DelayEffect _echo = new() { Mix = 1 };
     private readonly float[] _gains, _targets;
@@ -54,8 +55,9 @@ public sealed class SongRenderer
         ArgumentNullException.ThrowIfNull(song);
         sound ??= Sound.Default;
         _mix = sound.Mix;
+        _instruments = sound.Instruments;
         _band = sound.Sampled ? new SoundFontBand(sound.Bank!, _mix) : new SynthBand(sound.Style, _mix);
-        _band.SetPrograms(song.Genre);
+        _band.SetPrograms(song.Genre, _instruments);
         var format = WaveFormat.CreateIeeeFloatWaveFormat(SampleRate, 2);
         _reverb.Configure(format);
         _echo.Configure(format);
@@ -144,7 +146,7 @@ public sealed class SongRenderer
     {
         _song = song;
         Bpm = song.Bpm;
-        _band.SetPrograms(song.Genre);
+        _band.SetPrograms(song.Genre, _instruments);
         Finished = false;
         Enter(SectionKind.Intro);
         _nextBeat = 0;
@@ -157,7 +159,7 @@ public sealed class SongRenderer
     public void Replace(CompiledSong song)
     {
         _band.AllSoundOff();
-        _band.SetPrograms(song.Genre);
+        _band.SetPrograms(song.Genre, _instruments);
         _song = song;
         _part = song[Kind];
         _next = 0;

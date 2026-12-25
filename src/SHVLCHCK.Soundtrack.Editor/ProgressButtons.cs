@@ -23,7 +23,7 @@ internal sealed partial class EditorGame
         if (music.Kind != MusicEventKind.Stinger || !Enum.TryParse<StingerKind>(music.Name, out var kind)) return;
         _stinger = kind;
         _stingerStart = ImGui.GetTime();
-        _stingerSeconds = Stingers.Bars(kind) * 4 * 60 / _model.PlayingTempo;
+        _stingerSeconds = Stingers.Bars(kind, _model.Project.EffectiveStingers) * 4 * 60 / _model.PlayingTempo;
     }
 
     private void StingerButton(StingerKind kind, string label, PlayerStatus status)

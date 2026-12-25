@@ -24,12 +24,15 @@ public sealed class StemPlayer
     private readonly BiQuadFilter _right = BiQuadFilter.LowPassFilter(SongRenderer.SampleRate, SongRenderer.OpenCutoff, 0.707f);
     private readonly int _frames, _loopStart, _loopEnd;
     private readonly double _barFrames;
+    private readonly PackManifest _manifest;
 
     private volatile Change? _pending;
     private int _position;
 
     private StemPlayer(PackManifest manifest, string pack, GameState state)
     {
+        _manifest = manifest;
+        state = Resolve(state);
         foreach (var (name, file) in manifest.Stems)
             if (Enum.TryParse<Role>(name, out var role))
                 _stems[(int)role] = ReadWav(PackManifest.ReadFile(pack, file), file);
@@ -69,7 +72,25 @@ public sealed class StemPlayer
     public void SetState(GameState state, bool onBar = true)
     {
         ArgumentNullException.ThrowIfNull(state);
-        _pending = new Change(state, onBar);
+        _pending = new Change(Resolve(state), onBar);
+    }
+
+    /// <summary>Changes to a state by name, using the settings saved in the pack.</summary>
+    /// <param name="name">The state name.</param>
+    /// <param name="onBar">Whether to wait for the next bar.</param>
+    public void SetStateByName(string name, bool onBar = true)
+    {
+        var settings = (_manifest.StateSettings ?? StateSettings.Defaults).FirstOrDefault(s => s.Name == name)
+            ?? throw new InvalidDataException($"No state named {name}.");
+        SetState(new GameState(settings.Name, settings.Intensity, settings.Cutoff, settings.Muted), onBar);
+    }
+
+    private GameState Resolve(GameState state)
+    {
+        var saved = _manifest.StateSettings?.FirstOrDefault(s => s.Name == state.Name);
+        return saved is null
+            ? (_manifest.LayerSettings is null ? state : state with { Thresholds = _manifest.LayerSettings })
+            : new GameState(saved.Name, saved.Intensity, saved.Cutoff, saved.Muted, _manifest.LayerSettings);
     }
 
     /// <summary>Overwrites <paramref name="buffer"/> with 48 kHz interleaved stereo. Audio thread only.</summary>
@@ -104,7 +125,7 @@ public sealed class StemPlayer
     private void Aim(GameState state)
     {
         for (var role = 0; role < _targets.Length; role++)
-            _targets[role] = state.Plays((Role)role, state.Intensity) ? 1 : 0;
+            _targets[role] = state.Plays((Role)role, state.Intensity, _manifest.LayerSettings is not null && _targets[role] > 0) ? 1 : 0;
     }
 
     private void ApplyFilter(float cutoff)

@@ -90,6 +90,9 @@ public static class PackKit
         Line("    /// <summary>Change to a state, on the next bar by default.</summary>");
         Line("    public void SetState(GameState state, bool onBar = true) => _player.SetState(state, onBar);");
         var offered = new List<string>();
+        Line();
+        Line("    /// <summary>Change to a saved state by its name.</summary>");
+        Line("    public void SetStateByName(string name, bool onBar = true) => _player.SetStateByName(name, onBar);");
         foreach (var (name, member, method) in KnownStates)
         {
             if (!manifest.States.ContainsKey(name)) continue;

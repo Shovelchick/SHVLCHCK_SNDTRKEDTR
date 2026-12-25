@@ -333,7 +333,7 @@ internal sealed partial class EditorGame
     private void EqualizerPanel()
     {
         var mix = _model.Project.Mix;
-        var sampled = Catalog.FindStyle(_model.Project.Style).Sampled && _model.Project.SoundFont is not null;
+        var sampled = _model.Project.EffectiveInstruments.Sampled && _model.Project.SoundFont is not null;
         Role[] roles = Enum.GetValues<Role>();
         string[] names = ["Master", .. roles.Select(role => role.ToString())];
         Tone Of(int row) => row == 0 ? mix.Master : mix[roles[row - 1]].Eq;

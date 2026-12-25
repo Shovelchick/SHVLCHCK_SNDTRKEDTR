@@ -19,9 +19,10 @@ public static class MidiFiles
     /// <param name="path">Where to write.</param>
     /// <param name="song">The song.</param>
     /// <param name="bpm">The tempo, or null for the song's own.</param>
+    /// <param name="instruments">Saved SoundFont programs, or null for the genre defaults.</param>
     /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="song"/> is null.</exception>
-    public static void Write(string path, Song song, double? bpm = null)
+    public static void Write(string path, Song song, double? bpm = null, InstrumentSettings? instruments = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(song);
@@ -40,9 +41,9 @@ public static class MidiFiles
             if (!drums)
                 track.Add(new PatchChangeEvent(0, channel, role switch
                 {
-                    Role.Bass => genre.BassProgram,
-                    Role.Harmony => genre.HarmonyProgram,
-                    _ => genre.MelodyProgram,
+                    Role.Bass => instruments?.BassProgram ?? genre.BassProgram,
+                    Role.Harmony => instruments?.HarmonyProgram ?? genre.HarmonyProgram,
+                    _ => instruments?.MelodyProgram ?? genre.MelodyProgram,
                 }));
             return (Role: role, Channel: channel, Events: track);
         }).ToList();

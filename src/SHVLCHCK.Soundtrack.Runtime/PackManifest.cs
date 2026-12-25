@@ -17,7 +17,8 @@ namespace SHVLCHCK.Soundtrack.Runtime;
 public sealed record PackManifest(
     int Version, double Bpm, int SampleRate, int LoopStart, int LoopEnd,
     Dictionary<string, string> States, Dictionary<string, string> Stems,
-    Dictionary<string, string> Stingers, string Outro, string Midi, string Notice)
+    Dictionary<string, string> Stingers, string Outro, string Midi, string Notice,
+    IReadOnlyList<StateSettings>? StateSettings = null, LayerThresholds? LayerSettings = null)
 {
     /// <summary>The manifest version this release reads and writes.</summary>
     public const int CurrentVersion = 1;
@@ -86,6 +87,7 @@ public sealed record PackManifest(
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true,
+    UseStringEnumConverter = true, IgnoreReadOnlyProperties = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     RespectRequiredConstructorParameters = true, RespectNullableAnnotations = true)]
 [JsonSerializable(typeof(PackManifest))]
 internal sealed partial class PackJson : JsonSerializerContext;

@@ -77,7 +77,7 @@ The built-in screenshot command can exercise the supported scales.
 | Cannot find project or exports | Check the Folders in Options; exported audio, game packs and MIDI each have their own folder, which is not necessarily the last native Save dialog directory. |
 | Native dialog unavailable | Use typed MIDI/SoundFont paths; Save/Load can use project-folder fallbacks. macOS uses osascript, Windows PowerShell/WinForms, Linux zenity or kdialog. |
 | Recovery prompt keeps returning | Recover then save, or discard only if you no longer need the unsaved work. Verify that the `config` folder beside the program is writable. |
-| Project rejected | Check that the file is readable JSON (or an older zip holding `project.json`) with a compatible schema version. Preserve the original and use a compatible version. |
+| Project rejected | Check the reported field and value. Schema 4 rejects unknown fields; use the [project schema](../schema/project.schema.json) for canonical names. Older ZIP projects remain supported. Preserve the original. |
 | Batch export skips files | Only saved `.SHVLCHCK_SNDTRK_project` and `.shvlproj` files directly in the projects folder are included. Inspect reported failures and bank paths. |
 | Pack overwrites an old version | Use a separate export destination or archive earlier packs before exporting again. |
 | Loop repeats intro / clicks at seam | Check player loop-point support and use manifest frame bounds or the loop-only WAV. Test the actual target decoder. |

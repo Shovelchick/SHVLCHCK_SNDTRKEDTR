@@ -53,7 +53,7 @@ volume to make room. Flat rows cost no processing.
 6. Confirm that the row displays the selected path and listen to the song.
 
 The SoundFont supplies sampled instrument sounds; the genre determines musical parts and
-programs. The engine ships no SoundFont, and a sampled style plays synthesized fallback
+programs, which are copied into each project and used on later loads. Changing style replaces saved patches; changing genre updates the programs. The engine ships no SoundFont, and a sampled style plays synthesized fallback
 voices if no bank is available. Echo and synth drive are not applied to SoundFont parts;
 the editor disables echo controls when the sampled style has a selected path.
 
@@ -86,6 +86,8 @@ Percussion 0.75. A layer that is already on can remain on until intensity falls 
 0.05 below its join threshold. This hysteresis avoids rapid toggling near a boundary.
 Muted roles stay silent regardless of intensity. The mixer and generated notes also
 determine whether a role is audible.
+
+These are defaults, not fixed rules for schema 4 projects. The `states` array holds names, intensity, cutoff (Hz) and muted roles; the `layers` object holds each role threshold and hysteresis. Edit the project JSON to customize them. Preserve the names `exploration`, `combat` and `low health`; extra uniquely named states are allowed. F1–F3 and the simulator use the three original names.
 
 ### Change states in the editor
 
@@ -155,6 +157,8 @@ In a game, use `Duck` with an appropriate duration and gain for your dialogue.
 Trigger cues once per event, not every frame. Listen for the boundary timing; do not
 expect the cue to sound at the exact frame the button is pressed. The exported stingers
 are fixed one-shots in the exported theme's key, not dynamically reharmonized audio.
+
+All thirteen cue definitions are saved in `stingerDefinitions`. Their duration is in bars, pitched events use sixteenth-note steps, relative degrees and velocities, and drum events use fixed MIDI pitches. `followsChord` makes the degree follow the sounding chord. Edit these settings in JSON, keeping all thirteen names. Refer to the [project schema](../schema/project.schema.json).
 
 Source references: [game state and thresholds](../../src/SHVLCHCK.Soundtrack.Runtime/GameState.cs),
 [runtime player](../../src/SHVLCHCK.Soundtrack.Runtime/SoundtrackPlayer.cs),

@@ -20,7 +20,7 @@ internal sealed class EditorModel
     private Project _applied, _saved, _autosaved;
     private GameState _requested = GameState.Exploration;
     private SoundBank? _bank;
-    private (Song Song, Mood Mood, Remix Remix, Arrangement Result)? _arranged;
+    private (Song Song, Mood Mood, Remix Remix, ArrangementSnapshot? Snapshot, Arrangement Result)? _arranged;
     private Arrangement _appliedArrangement;
     private (Project Project, string State, Waveform Result)? _waveform;
     private Task<string>? _job;
@@ -102,10 +102,10 @@ internal sealed class EditorModel
         get
         {
             var p = Project;
-            if (_arranged is { } cached && cached.Song == p.Song && cached.Mood == p.Mood && cached.Remix == p.Remix)
+            if (_arranged is { } cached && cached.Song == p.Song && cached.Mood == p.Mood && cached.Remix == p.Remix && cached.Snapshot == p.Snapshot)
                 return cached.Result;
-            var result = Arranger.Arrange(p.Song, p.Mood, p.Remix);
-            _arranged = (p.Song, p.Mood, p.Remix, result);
+            var result = p.Arrange();
+            _arranged = (p.Song, p.Mood, p.Remix, p.Snapshot, result);
             return result;
         }
     }
@@ -122,7 +122,7 @@ internal sealed class EditorModel
 
     /// <summary>Changes the instruments, and the mixer to the settings that go with them.</summary>
     public void SetStyle(string style) =>
-        Change(Project with { Style = style, Mix = Catalog.FindStyle(style).Mix }, "style");
+        Change(Project with { Style = style, Mix = Catalog.FindStyle(style).Mix, Instruments = InstrumentSettings.From(style, Project.Song.Genre) }, "style");
 
     public void UsePreset(Preset preset) => Change(
         Project.FromSeed(preset.Seed, preset.Genre, preset.Style) with
@@ -172,7 +172,7 @@ internal sealed class EditorModel
     public void KeepArrangement() => Change(Project with
     {
         Song = Arranged.Song,
-        Tempo = (int)Math.Round(PlayingTempo),
+        Tempo = Math.Max(1, (int)Math.Round(PlayingTempo)),
         Mood = default,
         Remix = Remix.None,
     }, "keep version");
@@ -180,12 +180,13 @@ internal sealed class EditorModel
     /// <summary>Removes the note at this place, or adds one if there is none.</summary>
     public void ToggleNote(SectionKind kind, Role role, int tick, int pitch)
     {
-        if (!CanEditNotes) return;
+        if (!CanEditNotes || pitch is < 0 or > 127) return;
         var song = Project.Song;
         var section = song[kind];
         var notes = section[role].Notes;
         var drums = role is Role.Drums or Role.Percussion;
-        if (!drums) while (!Music.InScale(pitch, song.Tonic, song.Mode)) pitch--;
+        if (!drums) while (pitch >= 0 && !Music.InScale(pitch, song.Tonic, song.Mode)) pitch--;
+        if (pitch < 0 || tick < 0 || tick >= section.LengthTicks) return;
 
         var hit = notes.Where(n => n.Pitch == pitch && n.Start <= tick && tick < n.Start + Math.Max(n.Length, Music.TicksPerStep))
             .ToList();
@@ -256,7 +257,8 @@ internal sealed class EditorModel
     private Project Compose(ulong seed, string genre)
     {
         var song = Composer.Compose(seed, genre);
-        return Project with { Song = song, Tempo = song.Bpm, Locks = new Locks(Project.Locks.Parts) };
+        return Project with { Song = song, Tempo = song.Bpm, Locks = new Locks(Project.Locks.Parts),
+            Instruments = genre == Project.Song.Genre ? Project.EffectiveInstruments : Project.EffectiveInstruments.WithGenre(genre) };
     }
 
     // The SoundFont is read once and kept while projects keep naming it.
@@ -268,7 +270,7 @@ internal sealed class EditorModel
             _bank = null;
             Try("Load SoundFont", () => _bank = SoundBank.Load(path));
         }
-        return new Sound(Catalog.FindStyle(Project.Style), Project.Mix, _bank, Arranged.Cutoff);
+        return Sound.From(Project, _bank, Arranged.Cutoff);
     }
 
     public void SetTempo(int bpm) => Change(Project with { Tempo = bpm }, "tempo", merge: true);
@@ -287,14 +289,19 @@ internal sealed class EditorModel
 
     public void Play()
     {
+        Player.SetState(_requested, Quantize.Immediate);
         Player.SetOctave(Project.Octave);
         Player.Play(Arranged.Song, Quantize.Immediate, bpm: PlayingTempo, sound: CurrentSound());
     }
 
+    public IReadOnlyList<GameState> States => [.. Project.EffectiveStates.Select(s => State(s.Name))];
+
+    public GameState State(string name) => GameState.FromProject(Project, name);
+
     public void SetState(GameState state)
     {
-        _requested = state;
-        Player.SetState(state);
+        _requested = State(state.Name);
+        Player.SetState(_requested);
     }
 
     public IReadOnlyList<string> ProjectNames() => Directory.Exists(ProjectFolder)
@@ -336,11 +343,13 @@ internal sealed class EditorModel
     public void Listen() => Try("Listen", () =>
     {
         var project = ProjectFile.Load(_autosave);
-        var arranged = Arranger.Arrange(project.Song, project.Mood, project.Remix);
+        var arranged = project.Arrange();
+        var name = project.EffectiveStates.Any(s => s.Name == _requested.Name) ? _requested.Name : "exploration";
+        Player.SetState(GameState.FromProject(project, name), Quantize.Immediate);
         Player.SetOctave(project.Octave);
         // A SoundFont is not loaded for a preview, so the Realistic style is heard on the simple synth.
         Player.Play(arranged.Song, Quantize.Immediate, bpm: project.Tempo * arranged.TempoScale,
-            sound: new Sound(Catalog.FindStyle(project.Style), project.Mix, null, arranged.Cutoff));
+            sound: Sound.From(project, null, arranged.Cutoff));
     });
 
     public void Recover() => Try("Recover", () =>
@@ -413,10 +422,10 @@ internal sealed class EditorModel
     public void ExportPack()
     {
         var (song, tempo, octave, sound) = (Arranged.Song, PlayingTempo, Project.Octave, CurrentSound());
-        var (format, file) = (Format, PackPath(PackFolder, Project.Name, ThemeName));
+        var (format, file, states) = (Format, PackPath(PackFolder, Project.Name, ThemeName), States);
         Start("Export pack", () =>
         {
-            GamePack.ExportArchive(song, file, format, tempo, octave, sound);
+            GamePack.ExportArchive(song, file, format, tempo, octave, sound, states);
             return $"Saved the game pack {file}";
         });
     }
@@ -432,11 +441,12 @@ internal sealed class EditorModel
                 try
                 {
                     var project = ProjectFile.Load(ExistingPath(folder, name));
-                    var arranged = Arranger.Arrange(project.Song, project.Mood, project.Remix);
+                    var arranged = project.Arrange();
                     var bank = project.SoundFont is { } path ? SoundBank.Load(path) : null;
-                    var sound = new Sound(Catalog.FindStyle(project.Style), project.Mix, bank, arranged.Cutoff);
+                    var sound = Sound.From(project, bank, arranged.Cutoff);
                     GamePack.ExportArchive(arranged.Song, PackPath(packs, project.Name, name), format,
-                        project.Tempo * arranged.TempoScale, project.Octave, sound);
+                        project.Tempo * arranged.TempoScale, project.Octave, sound,
+                        [.. project.EffectiveStates.Select(s => GameState.FromProject(project, s.Name))]);
                 }
                 // One bad project should not stop the rest.
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -452,7 +462,7 @@ internal sealed class EditorModel
     {
         Directory.CreateDirectory(MidiFolder);
         var path = Path.Combine(MidiFolder, ThemeName + ".mid");
-        MidiFiles.Write(path, Arranged.Song, PlayingTempo);
+        MidiFiles.Write(path, Arranged.Song, PlayingTempo, Project.EffectiveInstruments);
         Message = $"Saved {path}";
     });
 
@@ -462,6 +472,7 @@ internal sealed class EditorModel
         Change(Project with
         {
             Song = song,
+            Instruments = Project.EffectiveInstruments.WithGenre(song.Genre),
             Tempo = song.Bpm,
             Mood = default,
             Remix = Remix.None,
@@ -499,16 +510,22 @@ internal sealed class EditorModel
     private void Apply()
     {
         var (next, arranged) = (Project, Arranged);
+        if (next.States != _applied.States || next.Layers != _applied.Layers)
+        {
+            _requested = State(next.EffectiveStates.Any(s => s.Name == _requested.Name) ? _requested.Name : "exploration");
+            Player.SetState(_requested);
+        }
         if (Player.Status.Playing)
         {
             Player.SetOctave(next.Octave);
             // Another theme or other instruments cross over. New notes over the same chords keep the place.
-            if (next.Style != _applied.Style || next.SoundFont != _applied.SoundFont
+            if (next.EffectiveInstruments != _applied.EffectiveInstruments || next.Style != _applied.Style || next.SoundFont != _applied.SoundFont
                 || !SameFrame(next.Song, _applied.Song))
                 Player.Play(arranged.Song, bpm: PlayingTempo, sound: CurrentSound());
             else
             {
-                if (arranged != _appliedArrangement) Player.Revise(arranged.Song, cutoff: arranged.Cutoff);
+                if (arranged != _appliedArrangement || next.StingerDefinitions != _applied.StingerDefinitions)
+                    Player.Revise(arranged.Song, cutoff: arranged.Cutoff, definitions: next.EffectiveStingers);
                 Player.SetTempo(PlayingTempo);
                 Player.SetMix(next.Mix);
             }

@@ -10,8 +10,22 @@ namespace SHVLCHCK.Soundtrack.Audio;
 /// Everything that decides how a song sounds. A sampled style without a SoundFont falls back to the
 /// style's synth voices.
 /// </summary>
-public sealed record Sound(Style Style, Mix Mix, SoundBank? Bank = null, float Cutoff = SongRenderer.OpenCutoff)
+public sealed record Sound(Style Style, Mix Mix, SoundBank? Bank = null, float Cutoff = SongRenderer.OpenCutoff, InstrumentSettings? Instruments = null,
+    IReadOnlyDictionary<StingerKind, StingerDefinition>? StingerDefinitions = null)
 {
+    /// <summary>Uses the instruments and mixer stored in a project.</summary>
+    /// <param name="project">The project to play.</param>
+    /// <param name="bank">The optional SoundFont.</param>
+    /// <param name="cutoff">The arrangement's cutoff in hertz.</param>
+    /// <returns>The project's sound.</returns>
+    public static Sound From(Project project, SoundBank? bank = null, float cutoff = SongRenderer.OpenCutoff)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var i = project.EffectiveInstruments;
+        return new Sound(new Style(project.Style, i.DrumKit, i.Bass, i.Harmony, i.Melody, project.Mix, i.Sampled),
+            project.Mix, bank, cutoff, i, project.EffectiveStingers);
+    }
+
     /// <summary>Makes a sound from a style that ships with the engine.</summary>
     /// <param name="style">The style's name.</param>
     /// <param name="bank">A SoundFont, used if the style is sampled.</param>

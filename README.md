@@ -4,7 +4,7 @@
 
   <br>
 
-  ![VERSION](https://img.shields.io/badge/Version-0.3.6-teal?style=for-the-badge)<br>
+  ![VERSION](https://img.shields.io/badge/Version-0.4.0-teal?style=for-the-badge)<br>
   <br>
   ![.NET](https://img.shields.io/badge/.NET-11.0-purple?style=flat-square)&nbsp;&nbsp;
   ![LANGUAGE](https://img.shields.io/badge/Language-C%23-blue?style=flat-square)&nbsp;&nbsp;
@@ -18,7 +18,7 @@
 
 **SHVLCHCK Soundtrack Editor** (SHVLCHCK_SNDTRKEDTR) is a game soundtrack editor and runtime, written in C# on .NET 11 with MonoGame. It composes a theme from a seed, lets you shape it, and exports it either as audio files or as a game pack that your game plays and adapts while it runs.
 
-Repository: <https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR> · Version 0.3.6
+Repository: <https://github.com/Shovelchick/SHVLCHCK_SNDTRKEDTR> · Version 0.4.0
 
 ## What it does
 
@@ -100,7 +100,7 @@ dotnet publish src/SHVLCHCK.Soundtrack.Editor -c Release -r win-x64 --self-conta
 
 1. Copy the `.sndtrk` file into your game's content folder and have it copied beside the game when it is built (`<None Include="Content/theme.sndtrk" CopyToOutputDirectory="PreserveNewest" />`).
 2. Get the libraries. They are not in the pack. Clone this repository and add a project reference from your game to `src/SHVLCHCK.Soundtrack.MonoGame` (it brings the other SHVLCHCK.Soundtrack projects and NAudio with it), or build it and reference the built DLLs. Keep your own MonoGame package (DesktopGL, WindowsDX and so on). The packages are not published to NuGet yet; they are licensed under Apache 2.0 and `dotnet pack SHVLCHCK.Soundtrack.slnx -c Release -o artifacts` makes them (see [src/PACKAGE.md](src/PACKAGE.md)).
-3. Copy the pack's `SoundtrackSetup.cs` into your project and change its namespace. It has a method for each state in that pack and for each stinger.
+3. Copy the pack's `SoundtrackSetup.cs` into your project and change its namespace. It has methods for the built-in states present in that pack, `SetStateByName` for extra states, and methods for each stinger.
 4. Use it in your `Game` class:
 
 ```csharp
@@ -128,9 +128,11 @@ The runtime can synthesise the music as it plays, which adds tempo, mood and key
 ```csharp
 var music = new SoundtrackPlayer();
 var output = new SoundtrackOutput(music.Render);
-music.Play(AdventureComposer.Compose(seed: 1));
+var project = ProjectFile.Load(projectPath);
+var arrangement = project.Arrange();
+music.Play(arrangement.Song, bpm: project.Tempo * arrangement.TempoScale, sound: Sound.From(project, cutoff: arrangement.Cutoff));
 
-music.SetState(GameState.Combat);    // takes effect on the next bar
+music.SetState(GameState.FromProject(project, "combat"));    // takes effect on the next bar
 music.SetIntensity(0.7f);
 music.GoTo(SectionKind.B);           // at the next four bar phrase
 music.Stinger(StingerKind.Victory);  // on the next beat, in the current key
@@ -152,6 +154,7 @@ Tested on Windows 11 only. The CI workflow builds and tests on Windows, Ubuntu a
 
 ## Documentation
 
+- [Project file schema 4](docs/schema/project.schema.json): saved instruments, arrangement snapshots, game states, thresholds and stinger definitions
 - [Manual](docs/man/README.md): getting started, composing, sound and adaptation, projects and exports, game integration, reference
 - [Changelog](docs/CHANGELOG.md) and [release notes](docs/rn/)
 - [Architecture and plan](docs/ARCHITECTURE.md)

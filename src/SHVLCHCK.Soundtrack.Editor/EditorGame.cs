@@ -15,7 +15,7 @@ namespace SHVLCHCK.Soundtrack.Editor;
 /// <summary>The editor window: generate a theme, play it, switch game states and export.</summary>
 internal sealed partial class EditorGame : Xna.Game
 {
-    private static readonly GameState[] States = [GameState.Exploration, GameState.Combat, GameState.LowHealth];
+    private static readonly string[] ShortcutStates = ["exploration", "combat", "low health"];
     private static readonly (ImGuiKey Key, Keys Source)[] EditKeys =
     [
         (ImGuiKey.Backspace, Keys.Back), (ImGuiKey.Delete, Keys.Delete), (ImGuiKey.Enter, Keys.Enter),
@@ -914,7 +914,7 @@ internal sealed partial class EditorGame : Xna.Game
             ImGui.EndCombo();
         }
         else Tip("The instruments that play the music.");
-        if (Catalog.FindStyle(project.Style).Sampled && project.SoundFont is null)
+        if (project.EffectiveInstruments.Sampled && project.SoundFont is null)
             ImGui.TextWrapped("Realistic needs a SoundFont (.sf2). Load one on the FILES tab; until then a simple synth plays.");
     }
 
@@ -1008,7 +1008,7 @@ internal sealed partial class EditorGame : Xna.Game
     private void MixerPanel()
     {
         var mix = _model.Project.Mix;
-        var sampled = Catalog.FindStyle(_model.Project.Style).Sampled && _model.Project.SoundFont is not null;
+        var sampled = _model.Project.EffectiveInstruments.Sampled && _model.Project.SoundFont is not null;
         Section("Tempo and octave");
         var tempo = _model.Project.Tempo;
         ImGui.SetNextItemWidth(420);
@@ -1098,8 +1098,8 @@ internal sealed partial class EditorGame : Xna.Game
         var io = ImGui.GetIO();
         if (ImGui.IsKeyPressed(ImGuiKey.F5, false)) _model.Play();
         if (ImGui.IsKeyPressed(ImGuiKey.F6, false)) _model.Player.Stop();
-        for (var i = 0; i < States.Length; i++)
-            if (ImGui.IsKeyPressed(ImGuiKey.F1 + i, false)) _model.SetState(States[i]);
+        for (var i = 0; i < ShortcutStates.Length; i++)
+            if (ImGui.IsKeyPressed(ImGuiKey.F1 + i, false)) _model.SetState(_model.State(ShortcutStates[i]));
         if (!io.KeyCtrl) return;
         if (ImGui.IsKeyPressed(ImGuiKey.S, false) && _model.Dirty) ChooseSaveLocation();
         // While typing, undo belongs to the text box.
@@ -1442,7 +1442,7 @@ internal sealed partial class EditorGame : Xna.Game
         // A change of state happens at the next bar line, so the bar now playing is the last one before it.
         var next = status.Playing && status.PendingState != status.State ? status.PendingState : null;
         var barPlayed = (float)(status.Position % Music.TicksPerBar / Music.TicksPerBar);
-        foreach (var state in States)
+        foreach (var state in _model.States)
         {
             var current = state.Name == status.State;
             var label = char.ToUpperInvariant(state.Name[0]) + state.Name[1..];
@@ -1450,8 +1450,9 @@ internal sealed partial class EditorGame : Xna.Game
             var amount = coming ? barPlayed : current ? 1 : 0;
             if (ProgressButton(label, state.Name, new Vector2(150, 40), amount, fromRight: coming, bold: current))
                 _model.SetState(state);
-            Tip($"Change the music to {state.Name} on the next bar. Shortcut: F{Array.IndexOf(States, state) + 1}.");
-            if (state == GameState.Combat)
+            var shortcut = Array.IndexOf(ShortcutStates, state.Name);
+            Tip($"Change the music to {state.Name} on the next bar." + (shortcut >= 0 ? $" Shortcut: F{shortcut + 1}." : ""));
+            if (state.Name == "combat")
                 _combatButton = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
             ImGui.SameLine();
         }
@@ -1499,7 +1500,7 @@ internal sealed partial class EditorGame : Xna.Game
         Tip("Switch the music to combat while enemies are near.");
         if (changed)
         {
-            var wanted = _health < 0.3f ? GameState.LowHealth : _enemies ? GameState.Combat : GameState.Exploration;
+            var wanted = _model.State(_health < 0.3f ? "low health" : _enemies ? "combat" : "exploration");
             if (wanted.Name != (status.PendingState ?? status.State)) _model.SetState(wanted);
         }
 

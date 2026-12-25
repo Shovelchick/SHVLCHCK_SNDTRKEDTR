@@ -21,7 +21,7 @@ internal interface IBand
 
     void SetMix(Mix mix, bool immediate);
 
-    void SetPrograms(Genre genre);
+    void SetPrograms(Genre genre, InstrumentSettings? instruments = null);
 
     /// <summary>
     /// Adds the parts into <paramref name="dry"/> and the two effect sends. <paramref name="layers"/>
@@ -76,7 +76,7 @@ internal sealed class SynthBand : IBand
         foreach (var instrument in _instruments) instrument.AllSoundOff();
     }
 
-    public void SetPrograms(Genre genre) { }
+    public void SetPrograms(Genre genre, InstrumentSettings? instruments = null) { }
 
     public void SetMix(Mix mix, bool immediate)
     {
@@ -167,12 +167,12 @@ internal sealed class SoundFontBand : IBand
 
     public void AllSoundOff() => _sampler.AllNotesOff();
 
-    public void SetPrograms(Genre genre)
+    public void SetPrograms(Genre genre, InstrumentSettings? instruments = null)
     {
         Program(Role.Drums, 0);
-        Program(Role.Bass, genre.BassProgram);
-        Program(Role.Harmony, genre.HarmonyProgram);
-        Program(Role.Melody, genre.MelodyProgram);
+        Program(Role.Bass, instruments?.BassProgram ?? genre.BassProgram);
+        Program(Role.Harmony, instruments?.HarmonyProgram ?? genre.HarmonyProgram);
+        Program(Role.Melody, instruments?.MelodyProgram ?? genre.MelodyProgram);
         Program(Role.Percussion, 0);
     }
 

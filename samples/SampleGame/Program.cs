@@ -27,6 +27,7 @@ internal sealed class SampleGame : Game
     private KeyboardState _previous;
     private ulong _seed = 1;
     private int _genre, _style;
+    private Project _project = null!;
     private float _flash;
 
     public SampleGame()
@@ -46,17 +47,21 @@ internal sealed class SampleGame : Game
         PlayTheme();
     }
 
-    private void PlayTheme() =>
-        _music.Play(Composer.Compose(_seed, Catalog.Genres[_genre]), sound: Sound.Of(Catalog.Styles[_style].Name));
+    private void PlayTheme()
+    {
+        _project = Project.FromSeed(_seed, Catalog.Genres[_genre].Name, Catalog.Styles[_style].Name);
+        var arrangement = _project.Arrange();
+        _music.Play(arrangement.Song, bpm: _project.Tempo * arrangement.TempoScale, sound: Sound.From(_project, cutoff: arrangement.Cutoff));
+    }
 
     protected override void Update(GameTime gameTime)
     {
         var keys = Keyboard.GetState();
         bool Pressed(Keys key) => keys.IsKeyDown(key) && _previous.IsKeyUp(key);
 
-        if (Pressed(Keys.D1)) _music.SetState(GameState.Exploration);
-        if (Pressed(Keys.D2)) _music.SetState(GameState.Combat);
-        if (Pressed(Keys.D3)) _music.SetState(GameState.LowHealth);
+        if (Pressed(Keys.D1)) _music.SetState(GameState.FromProject(_project, "exploration"));
+        if (Pressed(Keys.D2)) _music.SetState(GameState.FromProject(_project, "combat"));
+        if (Pressed(Keys.D3)) _music.SetState(GameState.FromProject(_project, "low health"));
         if (Pressed(Keys.Up)) _music.SetIntensity(_music.Status.Intensity + 0.1f);
         if (Pressed(Keys.Down)) _music.SetIntensity(_music.Status.Intensity - 0.1f);
         if (Pressed(Keys.N)) { _seed++; PlayTheme(); }

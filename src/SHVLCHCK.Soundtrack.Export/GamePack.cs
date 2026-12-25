@@ -34,6 +34,7 @@ public static class GamePack
         ArgumentNullException.ThrowIfNull(song);
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         sound ??= Sound.Default;
+        var saveStateSettings = states is not null;
         states ??= [GameState.Exploration, GameState.Combat, GameState.LowHealth];
         var tempo = bpm ?? song.Bpm;
         Directory.CreateDirectory(folder);
@@ -56,7 +57,15 @@ public static class GamePack
             return relative.Replace('\\', '/');
         }
 
-        var mixes = states.ToDictionary(s => s.Name, s => Looping(Path.Combine("states", FileSafe(s.Name)), s, sound));
+        var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string UniqueFileName(string name)
+        {
+            var stem = FileSafe(name);
+            var candidate = stem;
+            for (var suffix = 2; !usedNames.Add(candidate); suffix++) candidate = $"{stem}-{suffix}";
+            return candidate;
+        }
+        var mixes = states.ToDictionary(s => s.Name, s => Looping(Path.Combine("states", UniqueFileName(s.Name)), s, sound));
 
         // Every layer on and unfiltered; the game chooses what to hear.
         var everything = new GameState("stems", 1, SongRenderer.OpenCutoff, []);
@@ -76,7 +85,7 @@ public static class GamePack
 
         var stingers = Enum.GetValues<StingerKind>().ToDictionary(k => k.ToString(), k =>
         {
-            var section = Stingers.Write(k, song.Tonic, song.Mode, 0);
+            var section = Stingers.Write(k, song.Tonic, song.Mode, 0, sound.StingerDefinitions);
             var renderer = new SongRenderer(CompiledSong.Once(section, song.Bpm, genre), sound);
             return Write(Path.Combine("stingers", k.ToString().ToLowerInvariant()), OneShot(renderer, section.LengthTicks));
         });
@@ -85,10 +94,12 @@ public static class GamePack
         ending.Jump(SectionKind.Outro);
         var outro = Write("outro", OneShot(ending, song.Outro.LengthTicks));
 
-        MidiFiles.Write(Path.Combine(folder, "song.mid"), song, tempo);
+        MidiFiles.Write(Path.Combine(folder, "song.mid"), song, tempo, sound.Instruments);
 
         var manifest = new PackManifest(PackManifest.CurrentVersion, tempo, SongRenderer.SampleRate, start, end,
-            mixes, stems, stingers, outro, "song.mid", Ownership.Notice);
+            mixes, stems, stingers, outro, "song.mid", Ownership.Notice,
+            saveStateSettings ? [.. states.Select(s => new StateSettings(s.Name, s.Intensity, s.Cutoff, s.Muted))] : null,
+            saveStateSettings ? states.Select(s => s.Thresholds).FirstOrDefault(t => t is not null) : null);
         manifest.Save(folder);
         return manifest;
     }

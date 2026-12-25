@@ -43,6 +43,8 @@ public sealed record Arrangement(Song Song, double TempoScale, float Cutoff);
 /// </summary>
 public static class Arranger
 {
+    /// <summary>The version of the mood and remix algorithm.</summary>
+    public const int Version = 1;
     private const float Open = 16_000;
     private const int Step = Music.TicksPerStep, Beat = Music.TicksPerBeat, Bar = Music.TicksPerBar;
     private const int Hat = 42, OpenHat = 46;

@@ -1,0 +1,114 @@
+{
+  "bars": 1,
+  "notes": [
+    {
+      "role": "Bass",
+      "step": 0,
+      "length": 3,
+      "root": 36,
+      "degree": 0,
+      "velocity": 90,
+      "followsChord": true
+    },
+    {
+      "role": "Bass",
+      "step": 3,
+      "length": 3,
+      "root": 36,
+      "degree": -1,
+      "velocity": 90,
+      "followsChord": true
+    },
+    {
+      "role": "Bass",
+      "step": 6,
+      "length": 3,
+      "root": 36,
+      "degree": -2,
+      "velocity": 90,
+      "followsChord": true
+    },
+    {
+      "role": "Bass",
+      "step": 9,
+      "length": 7,
+      "root": 36,
+      "degree": 0,
+      "velocity": 100,
+      "followsChord": false
+    },
+    {
+      "role": "Harmony",
+      "step": 9,
+      "length": 7,
+      "root": 60,
+      "degree": 0,
+      "velocity": 80,
+      "followsChord": false
+    },
+    {
+      "role": "Harmony",
+      "step": 9,
+      "length": 7,
+      "root": 60,
+      "degree": 2,
+      "velocity": 80,
+      "followsChord": false
+    },
+    {
+      "role": "Harmony",
+      "step": 9,
+      "length": 7,
+      "root": 60,
+      "degree": 4,
+      "velocity": 80,
+      "followsChord": false
+    },
+    {
+      "role": "Melody",
+      "step": 0,
+      "length": 3,
+      "root": 72,
+      "degree": 4,
+      "velocity": 90,
+      "followsChord": true
+    },
+    {
+      "role": "Melody",
+      "step": 3,
+      "length": 3,
+      "root": 72,
+      "degree": 2,
+      "velocity": 90,
+      "followsChord": true
+    },
+    {
+      "role": "Melody",
+      "step": 6,
+      "length": 3,
+      "root": 72,
+      "degree": 0,
+      "velocity": 90,
+      "followsChord": true
+    },
+    {
+      "role": "Melody",
+      "step": 9,
+      "length": 7,
+      "root": 72,
+      "degree": 7,
+      "velocity": 100,
+      "followsChord": false
+    }
+  ],
+  "drums": [
+    {
+      "step": 9,
+      "pitch": 36
+    },
+    {
+      "step": 9,
+      "pitch": 46
+    }
+  ]
+}

@@ -12,6 +12,9 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <None Update="Fixtures/Schema3/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/SHVLCHCK.Soundtrack.Export/SHVLCHCK.Soundtrack.Export.csproj" />
   </ItemGroup>
 </Project>

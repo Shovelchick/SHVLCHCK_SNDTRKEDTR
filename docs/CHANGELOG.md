@@ -4,6 +4,15 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.4.0 (2026-12-24)
+
+> Please see the [release notes](rn/rn0.4.0.md) for more details.
+
+- Project schema 4 saves instrument settings, arrangement snapshots, game states, layer thresholds and stinger definitions. Older projects remain readable and are migrated on save.
+- Schema 4 rejects unknown fields and invalid project data with field-specific errors.
+- Live playback and exported packs use project settings; manifest version 1 remains compatible with existing packs.
+- Added the project JSON schema and frozen 0.3.6 regression fixtures.
+
 ## 0.3.6 (2026-12-18)
 
 > Please see the [release notes](rn/rn0.3.6.md) for more details.

@@ -21,12 +21,15 @@ packs, MIDI files or the recovery copy, either by typing a directory or using Br
 folder beside the program. A folder you choose is made the first time something is saved in it.
 
 A project is a `.SHVLCHCK_SNDTRK_project` file: indented JSON that can be read and edited by hand.
-It holds `schemaVersion` (currently 3) and the project. The project stores its NAME, VERSION,
+It holds `schemaVersion` (currently 4) and the project. The project stores its NAME, VERSION,
 AUTHOR, WEBSITE, DESCRIPTION, NOTES and NOTICES, the song (including generator version and actual
 notes), base tempo, octave, style, mix (including each part's equalizer and the master equalizer), SoundFont path, mood, remixes and locks. Its SoundFont is
-external. Playback state, transient intensity, UI preferences and undo history are not stored in
+external. Schema 4 also saves the instrument patches and SoundFont program numbers, the arrangement snapshot when needed, named game states, layer thresholds and all thirteen stinger definitions. Older projects acquire the original defaults when opened and become schema 4 when saved. Playback state, transient intensity, UI preferences and undo history are not stored in
 the project. Files from earlier versions, a `.shvlproj` zip holding `project.json`, still open;
 they are saved with the new extension.
+
+The [JSON schema](../schema/project.schema.json) describes canonical field names. Schema 4 rejects unknown fields, including misspellings, and checks values; older schema versions still ignore unknown fields. Keep a backup before editing JSON.
+Instrument settings, custom states, thresholds and stinger definitions can be edited in JSON and loaded into the editor; there are no new on-screen editing controls for them. A matching arrangement snapshot is reused even when the arranger changes. Editing the source song, mood or remix invalidates the snapshot; the next save records the newly arranged result.
 
 ## Create, save and reopen
 
