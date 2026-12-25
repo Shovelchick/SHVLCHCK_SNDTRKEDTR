@@ -616,8 +616,7 @@ public sealed class KnownMidiProblems : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    [Fact(Skip = "Bug: MidiFiles.Read lets EndOfStreamException through for a truncated file, because the " +
-        "catch filter excludes every IOException. A truncated file is damaged input, so it should be InvalidDataException.")]
+    [Fact]
     public void ATruncatedMidiFileIsInvalidData()
     {
         var path = Path.Combine(_folder, "cut.mid");

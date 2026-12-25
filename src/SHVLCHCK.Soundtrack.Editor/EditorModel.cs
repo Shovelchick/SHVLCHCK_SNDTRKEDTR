@@ -342,7 +342,7 @@ internal sealed class EditorModel
         ProjectFile.Save(path, Project);
         _saved = Project;
         ProjectDataFolder = Path.GetDirectoryName(Path.GetFullPath(path));
-        if (!CanRecover) File.Delete(_autosave);
+        if (!CanRecover && File.Exists(_autosave)) File.Delete(_autosave);
         Message = $"Saved {Path.GetFileName(path)} in {Path.GetDirectoryName(Path.GetFullPath(path))}";
     }
 

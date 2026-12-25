@@ -24,6 +24,7 @@ SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [rele
 - Every stinger has three versions, so a cue heard again and again does not sound the same each time. The first is the original tune; the other two are built in. A game still asks for a stinger by name, and the player never plays the same version of it twice in a row. In the editor, clicking a stinger button again plays the next version.
 - Two more stingers: **Failure** (a wrong answer, a locked door or a failed quest) and **Reinforcements** (allies or a power-up arriving in the middle of a fight). On STATES the stinger buttons still wrap four to a row.
 - Game packs hold every version of every stinger, 45 files instead of 13, and the manifest lists them in `stingerVersions`. `SoundtrackSetup.cs` plays a different version each time, and `PlayStinger(name, version)` plays a particular one. Projects saved before this get the two new cues when opened.
+- Fixed three bugs: a cut-off MIDI file or SoundFont is now reported as unreadable instead of an end-of-stream error, and saving no longer says "Save failed" when a custom autosave folder does not exist.
 - The version has four numbers. The editor window title and a pack's README show all four. NuGet drops a trailing zero, so the packages are 0.9.0.
 
 ## 0.4.0 (2026-12-24)

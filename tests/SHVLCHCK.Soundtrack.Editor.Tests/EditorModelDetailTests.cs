@@ -857,9 +857,7 @@ public sealed class KnownEditorModelProblems : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    [Fact(Skip = "Bug: EditorModel.Write calls File.Delete on the recovery copy, which throws DirectoryNotFoundException " +
-        "when the autosave folder does not exist (for example a custom folder that was removed). The project file is " +
-        "written, but the user is told 'Save failed'.")]
+    [Fact]
     public void SavingWorksEvenIfTheAutosaveFolderDoesNotExist()
     {
         var model = new EditorModel(Path.Combine(_folder, "projects"), Path.Combine(_folder, "never-made"));

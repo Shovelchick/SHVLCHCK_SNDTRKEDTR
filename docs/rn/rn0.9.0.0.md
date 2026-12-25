@@ -52,6 +52,11 @@ Songs now have two more sections, C and Break, so a theme lasts longer before it
 - A game pack's state mixes go from three to eight, so a pack is bigger and takes longer to export. For one song (seed 1, WAV, Release build) the pack grew from 272 MB to 402 MB (about 26 MB a mix) and export went from 26 to 37 seconds. Pass `states` to `GamePack.Export` to export fewer.
 - On STATES the state buttons wrap three to a row (they no longer fit one row), and the simulator column is taller, so the Layers list may scroll in a short window. The five new states have no shortcut; F1 to F3 are unchanged.
 
+### Fixed
+
+- Opening a MIDI file or a SoundFont that is cut off now says the file is not readable (`InvalidDataException`) instead of an end-of-stream error. Real read errors, such as a missing or locked file, are reported as before.
+- Saving no longer says "Save failed" when a custom autosave folder does not exist. The project was saved; only the removal of the recovery copy failed.
+
 ## Known issues
 
 - The 32 new stinger tunes have been tested (in key, inside their bars, all different) but not heard on screen. They are first guesses, so listen to each version of each stinger in a few genres. The STATES layout with the two new buttons was worked out from the font's measurements and not looked at on screen.

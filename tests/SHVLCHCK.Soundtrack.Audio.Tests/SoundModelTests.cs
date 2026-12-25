@@ -512,8 +512,7 @@ public sealed class KnownSoundBankProblems : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    [Fact(Skip = "Bug: SoundBank.Load lets EndOfStreamException through for a file cut off after its RIFF tag, " +
-        "because the catch filter excludes every IOException. A truncated file is damaged input, so it should be InvalidDataException.")]
+    [Fact]
     public void AFileCutOffAfterItsHeaderTagIsInvalidData()
     {
         var path = Path.Combine(_folder, "cut.sf2");

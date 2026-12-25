@@ -28,7 +28,7 @@ public sealed class SoundBank
         {
             return new SoundBank(new SoundFont(path), path);
         }
-        catch (Exception e) when (e is not (IOException or UnauthorizedAccessException or OutOfMemoryException))
+        catch (Exception e) when (e is EndOfStreamException || e is not (IOException or UnauthorizedAccessException or OutOfMemoryException))
         {
             // The parser reports damaged files with many different exception types.
             throw new InvalidDataException("The file is not a readable SoundFont.", e);
