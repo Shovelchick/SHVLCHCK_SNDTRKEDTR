@@ -187,6 +187,7 @@ internal sealed class SoundFontSynth
         {
             voice.Filter ??= new LowPassFilter(_rate, 1000, 0.707f);
             voice.Filter.Set(_rate, Math.Min(region.Cutoff, _rate * 0.45f), Math.Max(0.5f, region.Resonance));
+            voice.Filter.Reset();
         }
         else voice.Filter = null;
         if (voice.Samples == 0) EnterAttack(voice);

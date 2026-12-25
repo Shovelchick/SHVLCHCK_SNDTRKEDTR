@@ -103,7 +103,7 @@ internal sealed class EditorConfig
 
     /// <summary>The color of a part.</summary>
     public Vector4 Color(Role role) =>
-        PartColors.TryGetValue(role.ToString().ToLowerInvariant(), out var text) && TryColor(text, out var color)
+        PartColors is not null && PartColors.TryGetValue(role.ToString().ToLowerInvariant(), out var text) && TryColor(text, out var color)
             ? color
             : new Vector4(1, 1, 1, 1);
 
@@ -165,7 +165,7 @@ internal sealed class EditorConfig
         var standard = new EditorConfig();
         var colors = new Dictionary<string, string>();
         foreach (var (key, value) in standard.PartColors)
-            colors[key] = PartColors.TryGetValue(key, out var chosen) && TryColor(chosen, out _) ? chosen : value;
+            colors[key] = PartColors is not null && PartColors.TryGetValue(key, out var chosen) && TryColor(chosen, out _) ? chosen : value;
         return new EditorConfig
         {
             Folders = new FolderNames

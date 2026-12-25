@@ -280,6 +280,11 @@ internal sealed partial class EditorGame : Xna.Game
         _output = null;
     }
 
+    // On Windows the AltGr key, which types characters such as @ and { on many layouts, reports as Control plus the
+    // right Alt. That is not the shortcut key, so it must not stop the text boxes taking the character.
+    internal static bool ControlHeld(bool left, bool right, bool rightAlt) =>
+        right || left && !(rightAlt && OperatingSystem.IsWindows());
+
     private void ReadInput(GuiIO io)
     {
         var mouse = Mouse.GetState();
@@ -302,7 +307,7 @@ internal sealed partial class EditorGame : Xna.Game
         _wheel = mouse.ScrollWheelValue;
         foreach (var (key, source) in EditKeys) io.SetKey(key, IsActive && keyboard.IsKeyDown(source));
         io.SetKey(GuiKey.ModCtrl,
-            IsActive && (keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl)));
+            IsActive && ControlHeld(keyboard.IsKeyDown(Keys.LeftControl), keyboard.IsKeyDown(Keys.RightControl), keyboard.IsKeyDown(Keys.RightAlt)));
         // The Command key on a Mac, which the interface uses there for copy, paste, undo and the like.
         io.SetKey(GuiKey.ModSuper,
             IsActive && (keyboard.IsKeyDown(Keys.LeftWindows) || keyboard.IsKeyDown(Keys.RightWindows)));

@@ -154,7 +154,7 @@ public static class ProjectFile
             if (version == SchemaVersion) Validate(project);
             return project;
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or NullReferenceException or KeyNotFoundException or InvalidCastException)
         {
             throw new InvalidDataException($"The project file is damaged: {e.Message}", e);
         }

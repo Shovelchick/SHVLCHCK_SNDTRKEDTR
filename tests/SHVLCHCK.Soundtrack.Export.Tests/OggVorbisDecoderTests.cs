@@ -94,6 +94,35 @@ public sealed class OggVorbisDecoderTests : IDisposable
         Assert.Throws<ArgumentNullException>(() => OggVorbisDecoder.Decode((byte[])null!));
     }
 
+
+    [Fact]
+    public void DamagedFilesAreRefusedWithInvalidDataAndNothingElse()
+    {
+        var path = Path.Combine(_folder, "t.ogg");
+        var tone = new float[4800 * 2];
+        for (var i = 0; i < tone.Length; i++) tone[i] = 0.4f * MathF.Sin(MathF.Tau * 300 * (i / 2) / 48_000);
+        AudioFile.Write(path, AudioFormat.Ogg, tone, 48_000, "c", (10, 4000));
+        var original = File.ReadAllBytes(path);
+
+        // Sizes that are far larger than the file: the vendor text, then the number of comments.
+        var comment = original.AsSpan().IndexOf("\u0003vorbis"u8);
+        foreach (var at in new[] { comment + 7, comment + 7 + 4 + 4 })
+        {
+            var bytes = (byte[])original.Clone();
+            bytes.AsSpan(at, 4).Fill(0xFF);
+            try { OggVorbisDecoder.Decode(bytes); }
+            catch (InvalidDataException) { }
+        }
+
+        var random = new Random(3);
+        for (var run = 0; run < 1500; run++)
+        {
+            var bytes = (byte[])original.Clone();
+            for (var k = 0; k <= run % 4; k++) bytes[random.Next(run % 2 == 0 ? Math.Min(600, bytes.Length) : bytes.Length)] = (byte)random.Next(256);
+            try { OggVorbisDecoder.Decode(bytes); }
+            catch (InvalidDataException) { }
+        }
+    }
     [Fact]
     public void ACutOffFileDoesNotCrash()
     {

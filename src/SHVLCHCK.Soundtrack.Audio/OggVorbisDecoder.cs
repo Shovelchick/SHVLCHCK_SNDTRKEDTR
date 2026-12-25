@@ -38,6 +38,21 @@ public static class OggVorbisDecoder
     public static DecodedAudio Decode(byte[] data)
     {
         ArgumentNullException.ThrowIfNull(data);
+        try
+        {
+            return DecodeAll(data);
+        }
+        // A damaged file can make a size or an index nonsense in ways the checks below do not foresee. It is still
+        // a damaged file, whatever the arithmetic says.
+        catch (Exception e) when (e is OverflowException or IndexOutOfRangeException or ArgumentException
+            or OutOfMemoryException or DivideByZeroException or InvalidCastException)
+        {
+            throw new InvalidDataException("The Ogg Vorbis file is damaged.", e);
+        }
+    }
+
+    private static DecodedAudio DecodeAll(byte[] data)
+    {
         var (packets, lastGranule) = OggPackets.Split(data);
         if (packets.Count < 3) throw new InvalidDataException("The file has no Vorbis headers.");
 
@@ -98,18 +113,21 @@ public static class OggVorbisDecoder
     {
         var bits = new BitReader(packet);
         if (bits.Read(8) != 3 || !ReadMagic(bits)) throw new InvalidDataException("The Vorbis comment header is missing.");
-        string Text(int length)
+        string Text(uint size)
         {
+            // A text cannot be longer than what is left of the packet.
+            if (size > (uint)(packet.Length - (bits.Position >> 3))) throw new InvalidDataException("The Vorbis comment header is damaged.");
+            var length = (int)size;
             var bytes = new byte[length];
             for (var i = 0; i < length; i++) bytes[i] = (byte)bits.Read(8);
             return Encoding.UTF8.GetString(bytes);
         }
-        Text((int)bits.Read(32)); // vendor
+        Text(bits.Read(32)); // vendor
         var count = (int)bits.Read(32);
         var tags = new Dictionary<string, string>();
         for (var i = 0; i < count && !bits.Ended; i++)
         {
-            var line = Text((int)bits.Read(32));
+            var line = Text(bits.Read(32));
             var equals = line.IndexOf('=');
             if (equals > 0) tags[line[..equals].ToUpperInvariant()] = line[(equals + 1)..];
         }
@@ -162,6 +180,8 @@ public static class OggVorbisDecoder
         private int _bit;
 
         public bool Ended => _bit > data.Length * 8;
+
+        public int Position => _bit;
 
         public uint Read(int count)
         {
@@ -234,6 +254,7 @@ public static class OggVorbisDecoder
             var delta = Unpack(bits.Read(32));
             var valueBits = (int)bits.Read(4) + 1;
             var sequence = bits.Read(1) == 1;
+            if ((long)Entries * Dimensions > 1 << 24) throw new InvalidDataException("A Vorbis codebook is too large.");
             var values = lookup == 1 ? LookupValues(Entries, Dimensions) : Entries * Dimensions;
             var multiplicands = new int[values];
             for (var i = 0; i < values; i++) multiplicands[i] = (int)bits.Read(valueBits);

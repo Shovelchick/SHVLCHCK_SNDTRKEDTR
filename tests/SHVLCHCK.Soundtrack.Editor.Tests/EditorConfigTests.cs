@@ -21,6 +21,26 @@ public sealed class EditorConfigTests : IDisposable
         return EditorConfig.Load(At("editor.json"), out problem);
     }
 
+
+    [Fact]
+    public void ANullColourListIsReplacedByTheBuiltInColours()
+    {
+        var config = Read("""{ "partColors": null }""", out var problem);
+        Assert.Null(problem);
+        Assert.Equal(new EditorConfig().PartColors, config.PartColors);
+        Assert.Equal(new EditorConfig().Color(Role.Bass), config.Color(Role.Bass));
+    }
+
+    [Theory]
+    [InlineData(true, false, false, true)]
+    [InlineData(false, true, true, true)]
+    [InlineData(false, false, false, false)]
+    [InlineData(true, false, true, false)]   // AltGr on Windows is Control plus the right Alt: not the shortcut key there
+    public void AltGrIsNotTheShortcutKeyOnWindows(bool left, bool right, bool rightAlt, bool expected)
+    {
+        if (!OperatingSystem.IsWindows() && left && rightAlt) expected = true;
+        Assert.Equal(expected, EditorGame.ControlHeld(left, right, rightAlt));
+    }
     [Fact]
     public void WithoutAFileTheBuiltInValuesApplyAndTheFileCanBeWritten()
     {

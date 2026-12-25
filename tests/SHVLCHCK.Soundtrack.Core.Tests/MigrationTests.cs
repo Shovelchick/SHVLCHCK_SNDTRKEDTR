@@ -37,6 +37,27 @@ public class MigrationTests
     }
 
     [Fact]
+    public void AnOldProjectWithAMissingFieldIsReportedAsDamaged()
+    {
+        var folder = Directory.CreateTempSubdirectory("shvlchck").FullName;
+        var path = Path.Combine(folder, "old.SHVLCHCK_SNDTRK_project");
+        ProjectFile.Save(path, Project.FromSeed(4));
+
+        // An earlier layout, without the break, and with a note that lost its start by hand.
+        var root = JsonNode.Parse(File.ReadAllText(path))!;
+        root["schemaVersion"] = 3;
+        var song = root["project"]!["song"]!.AsObject();
+        song.Remove("break");
+        var tracks = song["a"]!["tracks"]!.AsArray();
+        var note = tracks.Where(t => t!["role"]!.ToString() is not ("Drums" or "Melody")).Select(t => t!["notes"]!.AsArray()).First(n => n.Count > 0)[0]!.AsObject();
+        note.Remove("start");
+        File.WriteAllText(path, root.ToJsonString());
+
+        try { Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path)); }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    [Fact]
     public void ProjectsAreSavedAsIndentedJson()
     {
         var folder = Directory.CreateTempSubdirectory("shvlchck").FullName;

@@ -19,7 +19,7 @@ public sealed class LowPassFilter
     /// <param name="q">The resonance. 0.707 is flat until the cutoff.</param>
     public LowPassFilter(float sampleRate, float cutoff, float q) => Set(sampleRate, cutoff, q);
 
-    /// <summary>Sets a new cutoff and clears the filter's memory.</summary>
+    /// <summary>Sets a new cutoff. The filter's memory is kept, so changing the cutoff while sound passes does not click; <see cref="Reset"/> clears it.</summary>
     public void Set(float sampleRate, float cutoff, float q)
     {
         var w0 = 2 * Math.PI * cutoff / sampleRate;
@@ -33,8 +33,10 @@ public sealed class LowPassFilter
         _a2 = (float)(b0 / a0);
         _a3 = (float)(-2 * cos / a0);
         _a4 = (float)((1 - alpha) / a0);
-        _x1 = _x2 = _y1 = _y2 = 0;
     }
+
+    /// <summary>Clears the filter's memory, as for a new sound.</summary>
+    public void Reset() => _x1 = _x2 = _y1 = _y2 = 0;
 
     /// <summary>Passes one sample through.</summary>
     public float Transform(float input)

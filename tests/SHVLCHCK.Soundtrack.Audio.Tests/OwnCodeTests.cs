@@ -21,6 +21,36 @@ public class DspTests
     }
 
     [Fact]
+    public void ChangingTheCutoffWhileSoundPassesDoesNotClick()
+    {
+        double Largest(bool setEveryChunk)
+        {
+            var filter = new LowPassFilter(Rate, 2000, 0.707f);
+            float previous = 0, largest = 0;
+            for (var i = 0; i < Rate; i++)
+            {
+                if (setEveryChunk && i % 64 == 0) filter.Set(Rate, 2000, 0.707f);
+                var y = filter.Transform(0.5f * MathF.Sin(MathF.Tau * 440 * i / Rate));
+                if (i > 1000) largest = Math.Max(largest, MathF.Abs(y - previous));
+                previous = y;
+            }
+            return largest;
+        }
+
+        Assert.Equal(Largest(false), Largest(true), 6);
+    }
+
+    [Fact]
+    public void ResetClearsTheFiltersMemory()
+    {
+        var filter = new LowPassFilter(Rate, 1000, 0.707f);
+        var first = filter.Transform(1);
+        for (var i = 0; i < 100; i++) filter.Transform(1);
+        filter.Reset();
+        Assert.Equal(first, filter.Transform(1));
+    }
+
+    [Fact]
     public void ALowPassFilterPassesLowToneAndStopsHighTone()
     {
         float Gain(double hertz)
@@ -41,11 +71,11 @@ public class DspTests
     }
 
     [Fact]
-    public void ARetunedFilterStartsFromSilence()
+    public void AResetFilterStartsFromSilence()
     {
         var filter = new LowPassFilter(Rate, 500, 0.707f);
         for (var i = 0; i < 100; i++) filter.Transform(1);
-        filter.Set(Rate, 500, 0.707f);
+        filter.Reset();
         Assert.Equal(new LowPassFilter(Rate, 500, 0.707f).Transform(1), filter.Transform(1));
     }
 
