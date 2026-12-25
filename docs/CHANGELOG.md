@@ -4,6 +4,16 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.9.12.0 (2026-12-25)
+
+> Please see the [release notes](rn/rn0.9.12.0.md) for more details.
+
+- The FAQ, known issues, notices, roadmap and troubleshooting documents are written.
+- The license texts of MonoGame, NVorbis, SDL, OpenAL Soft, OggVorbisEncoder and Roboto are in a new `licenses` folder, and a build or publish of the editor copies them beside the program.
+- `THIRD-PARTY-NOTICES.md` and `docs/NOTICES.md` list the same libraries, versions and licenses.
+- The editor is published as a folder, not a single file, so OpenAL Soft (LGPL) stays a separate file that users can replace.
+- The version is 0.9.12.0.
+
 ## 0.9.11.0 (2026-12-25)
 
 > Please see the [release notes](rn/rn0.9.11.0.md) for more details.

@@ -18,6 +18,7 @@ This roadmap lists what is done and what is open. It holds no dates. The plan fo
 - OGG game packs that play in games (0.9.5.0).
 - Two code reviews worked through (0.9.6.0 to 0.9.8.0 and 0.9.11.0).
 - Choosing what goes in a game pack, a NEW button, and export progress (0.9.9.0 to 0.9.11.0).
+- The license texts shipped with the editor, and a folder publish so OpenAL Soft stays a separate file (0.9.12.0).
 
 ## Open
 

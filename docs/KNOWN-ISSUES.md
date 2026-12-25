@@ -8,7 +8,7 @@
 
 </div>
 
-Known problems in version 0.9.11.0. Fixed ones are in the [changelog](CHANGELOG.md).
+Known problems in version 0.9.12.0. Fixed ones are in the [changelog](CHANGELOG.md).
 
 ## Sound
 
