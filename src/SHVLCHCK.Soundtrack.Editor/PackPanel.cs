@@ -29,9 +29,10 @@ internal sealed partial class EditorGame
     ];
 
     // A bar under the button of the export that is running, filled as it goes, with what it is doing.
-    private void JobBar(JobKind kind)
+    // With no kind it shows whatever export is running, as on the tabs that have no export buttons.
+    private void JobBar(JobKind? kind = null)
     {
-        if (_model.Progress is not { } job || job.Kind != kind) return;
+        if (_model.Progress is not { } job || kind is not null && job.Kind != kind) return;
         var width = Gui.GetContentRegionAvail().X;
         var text = $"{(int)(job.Fraction * 100)}%  {job.Status}";
         // Cut to fit, from the right.

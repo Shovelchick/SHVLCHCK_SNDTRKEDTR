@@ -295,6 +295,8 @@ internal sealed partial class EditorGame : Xna.Game
     protected override void UnloadContent()
     {
         _model.Autosave();
+        // An export that is still running gets time to finish, so that closing the editor does not leave a half-written file.
+        _model.WaitForJob(TimeSpan.FromSeconds(60));
         _output?.Dispose();
         _output = null;
     }
@@ -359,6 +361,8 @@ internal sealed partial class EditorGame : Xna.Game
             | GuiWindowFlags.NoMove | GuiWindowFlags.HorizontalScrollbar);
         RecoveryPopup();
         TopBar();
+        // The export that is running stays in view on every tab. The FILES tab shows it under its own buttons.
+        if (_page != Page.Files) JobBar();
         // More room than usual above the tabs.
         Gui.SetCursorPosY(Gui.GetCursorPosY() + 6);
         if (Gui.BeginTabBar("tabs"))
@@ -1500,7 +1504,13 @@ internal sealed partial class EditorGame : Xna.Game
                 }
                 var startNew = _newAfterSave;
                 _newAfterSave = false;
-                if (startNew && !_model.Dirty) StartNewProject();
+                if (startNew && !_model.Dirty)
+                {
+                    // The new project replaces the message, so say both: what the save did and that a new project began.
+                    var saved = _model.Message.TrimEnd('.');
+                    StartNewProject();
+                    _model.Tell(saved.Length == 0 ? _model.Message : $"{saved}. Started a new project.");
+                }
             });
     }
 

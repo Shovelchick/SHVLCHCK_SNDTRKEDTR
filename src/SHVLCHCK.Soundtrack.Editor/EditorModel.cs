@@ -550,6 +550,17 @@ internal sealed class EditorModel
         Message = $"{name} is running...";
     }
 
+    /// <summary>Waits for the running export, if there is one, as the editor closes.</summary>
+    /// <param name="timeout">The longest to wait.</param>
+    /// <returns>True if no export is running any more.</returns>
+    public bool WaitForJob(TimeSpan timeout)
+    {
+        if (_job is not { } job) return true;
+        try { job.Wait(timeout); }
+        catch (AggregateException) { /* A failed export has nothing more to wait for. */ }
+        return job.IsCompleted;
+    }
+
     private void FinishJob()
     {
         if (_job is not { IsCompleted: true } job) return;

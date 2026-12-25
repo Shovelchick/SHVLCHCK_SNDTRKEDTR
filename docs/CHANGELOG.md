@@ -4,6 +4,15 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.9.11.0 (2026-12-25)
+
+> Please see the [release notes](rn/rn0.9.11.0.md) for more details.
+
+- Closing the editor during an export no longer leaves a half-written file: the editor waits for the export to finish, and audio is written to a temporary file and renamed when complete.
+- The export progress bar shows on every tab, not only FILES.
+- "Save and start new" keeps the save's message ("Saved ... Started a new project.").
+- The version is 0.9.11.0.
+
 ## 0.9.10.0 (2026-12-25)
 
 > Please see the [release notes](rn/rn0.9.10.0.md) for more details.

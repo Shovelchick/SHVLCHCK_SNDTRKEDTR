@@ -41,8 +41,18 @@ public static class AudioFile
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(comment);
-        if (format == AudioFormat.Wav) WavFile.Write(path, samples, sampleRate, comment, loop);
-        else WriteOgg(path, samples, sampleRate, comment, loop);
+        // Written beside the real file and renamed when it is whole, so that a file is never left half-written.
+        var temporary = path + ".tmp";
+        try
+        {
+            if (format == AudioFormat.Wav) WavFile.Write(temporary, samples, sampleRate, comment, loop);
+            else WriteOgg(temporary, samples, sampleRate, comment, loop);
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
     }
 
     private static void WriteOgg(string path, ReadOnlySpan<float> samples, int sampleRate, string comment,

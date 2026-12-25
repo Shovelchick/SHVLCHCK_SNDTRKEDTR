@@ -47,6 +47,19 @@ public sealed class AudioFileTests : IDisposable
         Assert.Throws<ArgumentNullException>(() => AudioFile.Write(At("a.wav"), AudioFormat.Wav, Tone(10), 48_000, null!));
     }
 
+    [Theory]
+    [InlineData(AudioFormat.Wav)]
+    [InlineData(AudioFormat.Ogg)]
+    public void AFileIsWrittenWholeAndNoTemporaryFileIsLeft(AudioFormat format)
+    {
+        var path = At("a" + AudioFile.Extension(format));
+        File.WriteAllText(path, "old"); // replaced, not appended to
+        AudioFile.Write(path, format, Tone(1000), 48_000, "c");
+
+        Assert.True(new FileInfo(path).Length > 3);
+        Assert.Equal([path], Directory.GetFiles(_folder));
+    }
+
     [Fact]
     public void AWavFileHasAProperHeaderAndTheSamplesAsSixteenBitStereo()
     {

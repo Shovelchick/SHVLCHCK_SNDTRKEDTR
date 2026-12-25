@@ -198,7 +198,8 @@ public static class PackKit
         if (withSetup)
         {
             Line($"| `{SetupName}` | C# that plays this pack, with a method for each of its states and stingers |");
-        }        Line($"| `{ReadmeName}` | This file |");
+        }
+        Line($"| `{ReadmeName}` | This file |");
         Line();
         LeftOut(Line, manifest);
         if (playable) PlayableInstructions(Line, packName, hasBreak, withSetup, manifest.Stems.Values.Any(PackAudio.IsOgg));
