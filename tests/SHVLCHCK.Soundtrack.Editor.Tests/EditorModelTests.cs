@@ -124,6 +124,28 @@ public sealed class EditorModelTests : IDisposable
     }
 }
 
+public class EditorProjectFolderTests
+{
+    [Fact]
+    public void ExportsFollowTheFolderOfTheProjectLastSavedUnlessSet()
+    {
+        var root = Directory.CreateTempSubdirectory("shvlchck").FullName;
+        var model = new EditorModel(root, root);
+        Assert.Equal(root, model.WavFolder);
+
+        var folder = Path.Combine(root, "theme");
+        Directory.CreateDirectory(folder);
+        model.SaveTo(Path.Combine(folder, "theme" + ProjectFile.Extension));
+        Assert.Equal((folder, folder, folder), (model.WavFolder, model.PackFolder, model.MidiFolder));
+
+        model.PackFolder = Path.Combine(root, "packs");
+        Assert.Equal((folder, Path.Combine(root, "packs")), (model.WavFolder, model.PackFolder));
+        model.ClearExportFolders();
+        Assert.Equal(folder, model.PackFolder);
+        Directory.Delete(root, recursive: true);
+    }
+}
+
 public class EditorSoundTests
 {
     [Fact]

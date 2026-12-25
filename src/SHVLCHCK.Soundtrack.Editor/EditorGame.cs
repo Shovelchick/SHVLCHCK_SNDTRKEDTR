@@ -775,7 +775,7 @@ internal sealed partial class EditorGame : Xna.Game
         ImGui.SeparatorText("Folders");
         if (ImGui.IsWindowAppearing()) _folderTexts.Clear();
         settings = FolderRow(settings, "Save projects in", "projects", _model.ProjectFolder,
-            "The folder that Save and Load start in.", "projects", (o, f) => o with { ProjectFolder = f });
+            "The folder that Save and Load start in. Each project can have its own folder inside it.", "projects", (o, f) => o with { ProjectFolder = f });
         settings = FolderRow(settings, "Save exported audio in", "soundtracks", _model.WavFolder,
             "The folder that exported .wav files go in.", "soundtracks", (o, f) => o with { SoundtrackFolder = f });
         settings = FolderRow(settings, "Save game packs in", "packs", _model.PackFolder,
@@ -804,9 +804,11 @@ internal sealed partial class EditorGame : Xna.Game
     private void ApplyFolders(EditorSettings settings)
     {
         _model.ProjectFolder = settings.ProjectFolder ?? DefaultProjectFolder;
-        _model.WavFolder = settings.SoundtrackFolder ?? WavFolder;
-        _model.PackFolder = settings.PackFolder ?? PackFolder;
-        _model.MidiFolder = settings.MidiFolder ?? MidiFolder;
+        // A folder chosen in Options wins. Otherwise exports follow the project's own folder.
+        _model.ClearExportFolders();
+        if (settings.SoundtrackFolder is { } wav) _model.WavFolder = wav;
+        if (settings.PackFolder is { } pack) _model.PackFolder = pack;
+        if (settings.MidiFolder is { } midi) _model.MidiFolder = midi;
         _model.AutosaveFolder = settings.AutosaveFolder ?? DefaultAutosaveFolder;
     }
 
@@ -842,7 +844,7 @@ internal sealed partial class EditorGame : Xna.Game
             _folderTexts.Remove(id);
             settings = change(settings, null);
         }
-        Tip("Go back to the usual folder, beside the program.");
+        Tip("Go back to the usual folder: the folder of the project you saved or opened.");
         return settings;
     }
 
@@ -1101,7 +1103,7 @@ internal sealed partial class EditorGame : Xna.Game
         for (var i = 0; i < ShortcutStates.Length; i++)
             if (ImGui.IsKeyPressed(ImGuiKey.F1 + i, false)) _model.SetState(_model.State(ShortcutStates[i]));
         if (!io.KeyCtrl) return;
-        if (ImGui.IsKeyPressed(ImGuiKey.S, false) && _model.Dirty) ChooseSaveLocation();
+        if (ImGui.IsKeyPressed(ImGuiKey.S, false) && _model.Dirty) BeginSave();
         // While typing, undo belongs to the text box.
         if (io.WantTextInput) return;
         if (ImGui.IsKeyPressed(ImGuiKey.Z, false)) _model.Undo();
@@ -1116,15 +1118,15 @@ internal sealed partial class EditorGame : Xna.Game
         var button = ImGui.GetStyle().FramePadding.X * 2;
         var rowWidth = 330 + gap * 2 + ImGui.CalcTextSize("SAVE").X + button + ImGui.CalcTextSize("LOAD").X + button;
         var middle = ImGui.GetStyle().WindowPadding.X + _contentWidth / 2;
-        ImGui.SetCursorPosX(middle - ImGui.CalcTextSize("FILE").X / 2);
-        Heading("FILE");
+        ImGui.SetCursorPosX(middle - ImGui.CalcTextSize("PROJECT").X / 2);
+        Heading("PROJECT");
         ImGui.SetCursorPosX(middle - rowWidth / 2);
         ImGui.SetNextItemWidth(330);
         ImGui.InputText("##file", ref _name, 80);
         Tip("The name suggested when you save. Each project is a .SHVLCHCK_SNDTRK_project file.");
         ImGui.SameLine();
         ImGui.BeginDisabled(_dialog is not null || !_model.Dirty);
-        if (ImGui.Button("SAVE")) ChooseSaveLocation();
+        if (ImGui.Button("SAVE")) BeginSave();
         Tip(_model.Dirty ? $"Choose where to save this project. Shortcut: {Modifier}+S." : "Nothing to save yet. Make a change first.");
         ImGui.EndDisabled();
         ImGui.SameLine();
@@ -1132,6 +1134,8 @@ internal sealed partial class EditorGame : Xna.Game
         if (ImGui.Button("LOAD")) ChooseProjectToLoad();
         Tip("Choose a saved project to open.");
         ImGui.EndDisabled();
+
+        CreateFolderPrompt();
 
         // Only used when the system has no file dialog to show.
         if (_listProjects)
@@ -1340,11 +1344,68 @@ internal sealed partial class EditorGame : Xna.Game
         done?.Invoke(finished.Result);
     }
 
-    private void ChooseSaveLocation()
+    // The folder for this project's files: the project folder with the project's name.
+    private string NamedFolder() => Path.Combine(_model.ProjectFolder, string.Concat(_name.Trim()
+        .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c)));
+
+    private string? _askCreate;
+    private bool _openCreate;
+
+    // Saving starts in the project's own folder when there is one. When there is not, ask before making it.
+    private void BeginSave()
+    {
+        if (_name.Trim().Length == 0) ChooseSaveLocation(_model.ProjectFolder);
+        else if (Directory.Exists(NamedFolder())) ChooseSaveLocation(NamedFolder());
+        else (_askCreate, _openCreate) = (NamedFolder(), true);
+    }
+
+    private void CreateFolderPrompt()
+    {
+        if (_askCreate is not { } folder) return;
+        if (_openCreate)
+        {
+            ImGui.OpenPopup("Create project folder");
+            _openCreate = false;
+        }
+        ImGui.SetNextWindowPos(ImGui.GetIO().DisplaySize / 2, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
+        if (!ImGui.BeginPopupModal("Create project folder", ImGuiWindowFlags.AlwaysAutoResize)) return;
+        ImGui.PushTextWrapPos(ImGui.GetFontSize() * 28);
+        ImGui.TextUnformatted($"There is no folder for this project yet. Create {folder}? Its audio, game packs, MIDI and SoundFonts start there.");
+        ImGui.PopTextWrapPos();
+        ImGui.Spacing();
+        if (ImGui.Button("Create it", new Vector2(120, 0)))
+        {
+            _askCreate = null;
+            ImGui.CloseCurrentPopup();
+            var start = folder;
+            try
+            {
+                Directory.CreateDirectory(folder);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _model.Tell($"Could not create {folder}: {e.Message}");
+                start = _model.ProjectFolder;
+            }
+            ChooseSaveLocation(start);
+        }
+        Tip("Make the folder and save into it.");
+        ImGui.SameLine();
+        if (ImGui.Button("Not now", new Vector2(120, 0)))
+        {
+            _askCreate = null;
+            ImGui.CloseCurrentPopup();
+            ChooseSaveLocation(_model.ProjectFolder);
+        }
+        Tip($"Save in {_model.ProjectFolder} instead.");
+        ImGui.EndPopup();
+    }
+
+    private void ChooseSaveLocation(string startFolder)
     {
         var name = string.Concat(_name.Trim().Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c));
         var suggested = (name.Length == 0 ? "untitled" : name) + ProjectFile.Extension;
-        Ask(() => FileDialogs.Save("Save project", _model.ProjectFolder, suggested, ProjectFile.Extension, "Soundtrack project"),
+        Ask(() => FileDialogs.Save("Save project", startFolder, suggested, ProjectFile.Extension, "Soundtrack project"),
             result =>
             {
                 if (result.Path is { } path)
@@ -1380,7 +1441,9 @@ internal sealed partial class EditorGame : Xna.Game
     // Fills a path box with a file the user picks, for the boxes that used to need a pasted path.
     private void BrowseInto(string title, string current, string extension, string kind, Action<string> picked)
     {
-        var folder = Path.GetDirectoryName(current.Trim().Trim('"')) ?? "";
+        var folder = Path.GetDirectoryName(current.Trim().Trim('"')) is { Length: > 0 } known
+            ? known
+            : _model.ProjectDataFolder ?? _model.ProjectFolder;
         Ask(() => FileDialogs.Open(title, folder, extension, kind), result =>
         {
             if (result.Path is { } path) picked(path);

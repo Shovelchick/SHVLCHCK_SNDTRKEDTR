@@ -11,7 +11,7 @@ machines. Nothing is written to the user profile.
 | --- | --- |
 | `config` | `settings.json` and `editor.json`. This folder cannot be moved |
 | `autosave` | The recovery copy of unsaved work, `autosave.SHVLCHCK_SNDTRK_project` |
-| `projects` | Saved projects. The default place that Save and Load open |
+| `Project` | Saved projects. Save and Load open here; each project can have its own folder inside, which is where its audio, game packs, MIDI and SoundFont choices start |
 | `soundtracks` | Exported WAV files |
 | `sndtrk` | Exported game packs, one `.sndtrk` file each |
 | `midi` | Exported MIDI files |

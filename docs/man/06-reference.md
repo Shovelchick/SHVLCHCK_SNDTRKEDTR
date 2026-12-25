@@ -11,7 +11,7 @@ touching the file. Delete the file to get a fresh one.
 
 | Setting | Built-in value | Meaning |
 | --- | --- | --- |
-| `folders.projects`, `soundtracks`, `packs`, `midi`, `autosave` | `projects`, `soundtracks`, `sndtrk`, `midi`, `autosave` | Names of the folders made beside the program. One plain name each; `config` is not allowed. Options can still point each one somewhere else |
+| `folders.projects`, `soundtracks`, `packs`, `midi`, `autosave` | `Project`, `soundtracks`, `sndtrk`, `midi`, `autosave` | Names of the folders made beside the program. One plain name each; `config` is not allowed. Options can still point each one somewhere else |
 | `window.width`, `height` | 1100, 820 | Size of the window when it opens |
 | `window.contentWidth` | 1080 | The widest the editor is drawn, and the narrowest the window can be (600 to 4000) |
 | `font.size` | 17 | Text size (8 to 48) |

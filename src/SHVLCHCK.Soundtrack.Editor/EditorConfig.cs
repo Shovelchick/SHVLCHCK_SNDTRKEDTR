@@ -21,7 +21,7 @@ internal sealed class EditorConfig
     /// <summary>The names of the folders made beside the program. The config folder itself cannot be renamed.</summary>
     public sealed class FolderNames
     {
-        public string Projects { get; init; } = "projects";
+        public string Projects { get; init; } = "Project";
 
         public string Soundtracks { get; init; } = "soundtracks";
 

@@ -109,7 +109,7 @@ public sealed class EditorConfigDetailTests : IDisposable
     public void TheBuiltInValuesAreTheDocumentedOnes()
     {
         var config = new EditorConfig();
-        Assert.Equal(("projects", "soundtracks", "sndtrk", "midi", "autosave"),
+        Assert.Equal(("Project", "soundtracks", "sndtrk", "midi", "autosave"),
             (config.Folders.Projects, config.Folders.Soundtracks, config.Folders.Packs, config.Folders.Midi, config.Folders.Autosave));
         Assert.Equal((1100, 820, 1080), (config.Window.Width, config.Window.Height, config.Window.ContentWidth));
         Assert.Equal(17f, config.Font.Size);
@@ -188,7 +188,7 @@ public sealed class EditorConfigDetailTests : IDisposable
     {
         var config = Read(json, out _);
         Assert.Equal(new EditorConfig().Window.Width, config.Window.Width);
-        Assert.Equal("projects", config.Folders.Projects);
+        Assert.Equal("Project", config.Folders.Projects);
         Assert.Equal("Adventure", config.NewProject.Genre);
     }
 
@@ -219,7 +219,7 @@ public sealed class EditorConfigDetailTests : IDisposable
     public void AFolderNameThatIsNotOnePlainNameIsReplaced(string name)
     {
         var config = Read($"{{\"folders\":{{\"projects\":\"{name}\",\"midi\":\"{name}\"}}}}", out _);
-        Assert.Equal("projects", config.Folders.Projects);
+        Assert.Equal("Project", config.Folders.Projects);
         Assert.Equal("midi", config.Folders.Midi);
     }
 

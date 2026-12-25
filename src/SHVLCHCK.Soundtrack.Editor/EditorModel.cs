@@ -67,13 +67,24 @@ internal sealed class EditorModel
     private string? _wavFolder, _packFolder, _midiFolder;
 
     /// <summary>Where exported audio goes. The project folder, unless set.</summary>
-    public string WavFolder { get => _wavFolder ?? ProjectFolder; set => _wavFolder = value; }
+    public string WavFolder { get => _wavFolder ?? DataFolder; set => _wavFolder = value; }
 
     /// <summary>Where game packs go. The project folder, unless set.</summary>
-    public string PackFolder { get => _packFolder ?? ProjectFolder; set => _packFolder = value; }
+    public string PackFolder { get => _packFolder ?? DataFolder; set => _packFolder = value; }
 
     /// <summary>Where exported MIDI files go. The project folder, unless set.</summary>
-    public string MidiFolder { get => _midiFolder ?? ProjectFolder; set => _midiFolder = value; }
+    public string MidiFolder { get => _midiFolder ?? DataFolder; set => _midiFolder = value; }
+
+    /// <summary>
+    /// The folder of the project that was last saved or opened, or null before either. It is where audio, game packs,
+    /// MIDI and SoundFont choices start unless a folder is set for them.
+    /// </summary>
+    public string? ProjectDataFolder { get; private set; }
+
+    private string DataFolder => ProjectDataFolder ?? ProjectFolder;
+
+    /// <summary>Sets audio, game packs and MIDI back to following the project's folder.</summary>
+    public void ClearExportFolders() => (_wavFolder, _packFolder, _midiFolder) = (null, null, null);
 
     public Project Project => _history.Present;
 
@@ -326,6 +337,7 @@ internal sealed class EditorModel
     {
         ProjectFile.Save(path, Project);
         _saved = Project;
+        ProjectDataFolder = Path.GetDirectoryName(Path.GetFullPath(path));
         if (!CanRecover) File.Delete(_autosave);
         Message = $"Saved {Path.GetFileName(path)} in {Path.GetDirectoryName(Path.GetFullPath(path))}";
     }
@@ -335,6 +347,7 @@ internal sealed class EditorModel
         var project = ProjectFile.Load(path);
         _history.Reset(project);
         _saved = project;
+        ProjectDataFolder = Path.GetDirectoryName(Path.GetFullPath(path));
         Apply();
         Message = $"Opened {Path.GetFileNameWithoutExtension(path)}";
     }

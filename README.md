@@ -55,7 +55,7 @@ The editor is portable. It writes nothing to your user profile; everything lives
 | Folder | What it holds |
 | --- | --- |
 | `config` | `settings.json` (what Options changes) and `editor.json` (defaults: folder names, window and text sizes, audio latencies, autosave interval, the song the editor opens with, and the part colors) |
-| `projects` | Saved projects |
+| `Project` | Saved projects, one folder for each project |
 | `soundtracks` | Exported WAV and OGG files |
 | `sndtrk` | Exported game packs |
 | `midi` | Exported and imported MIDI files |
@@ -94,7 +94,7 @@ dotnet publish src/SHVLCHCK.Soundtrack.Editor -c Release -r win-x64 --self-conta
 - `-p:GenerateDocumentationFile=false` leaves out the `.xml` documentation files, which the projects otherwise write.
 - Use another runtime identifier for another system, such as `linux-x64`, `osx-arm64` or `osx-x64`. How the macOS app will be shipped is undecided.
 - A single-file publish keeps the SHVLCHCK libraries inside the program, so game packs it exports have no libraries beside them; that is why a pack's README tells you where to get them.
-- The `config`, `projects` and other folders are created beside the program, so put it in a folder you can write to.
+- The `config`, `Project` and other folders are created beside the program, so put it in a folder you can write to.
 
 ## Use a game pack in a MonoGame game
 
