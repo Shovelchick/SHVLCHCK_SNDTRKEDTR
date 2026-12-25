@@ -3,7 +3,6 @@
 // Distributed under the Apache 2.0 License: https://www.apache.org/licenses/LICENSE-2.0
 
 using SHVLCHCK.Soundtrack.Audio.Midi;
-using NVorbis;
 using SHVLCHCK.Soundtrack.Audio;
 using SHVLCHCK.Soundtrack.Core;
 using SHVLCHCK.Soundtrack.Runtime;
@@ -25,15 +24,12 @@ public sealed class PackAndMidiTests : IDisposable
         for (var i = 0; i < samples.Length; i++) samples[i] = 0.5f * MathF.Sin(MathF.Tau * 440 * (i / 2) / 48_000);
         AudioFile.Write(At("tone.ogg"), AudioFormat.Ogg, samples, 48_000, "note", (100, 40_000));
 
-        using var reader = new VorbisReader(At("tone.ogg"));
-        Assert.Equal((2, 48_000), (reader.Channels, reader.SampleRate));
-        Assert.Equal(48_000, reader.TotalSamples);
-        Assert.Equal("100", reader.Tags.GetTagSingle("LOOPSTART"));
-        Assert.Equal("39900", reader.Tags.GetTagSingle("LOOPLENGTH"));
-        var back = new float[samples.Length];
-        var read = 0;
-        while (read < back.Length && reader.ReadSamples(back, read, Math.Min(4096, back.Length - read)) is var n and > 0) read += n;
-        Assert.InRange(samples.Zip(back, (a, b) => Math.Abs(a - b)).Average(), 0, 0.02f);
+        var audio = OggVorbisDecoder.Decode(At("tone.ogg"));
+        Assert.Equal((2, 48_000), (audio.Channels, audio.SampleRate));
+        Assert.Equal(48_000, audio.Frames);
+        Assert.Equal("100", audio.Tags["LOOPSTART"]);
+        Assert.Equal("39900", audio.Tags["LOOPLENGTH"]);
+        Assert.InRange(samples.Zip(audio.Samples, (a, b) => Math.Abs(a - b)).Average(), 0, 0.02f);
     }
 
     [Theory]

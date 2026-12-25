@@ -4,6 +4,13 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.9.3.0 (2026-12-25)
+
+> Please see the [release notes](rn/rn0.9.3.0.md) for more details.
+
+- NVorbis is gone. `SHVLCHCK.Soundtrack.Export` has its own Ogg Vorbis reader, `OggVorbisDecoder`, written from the Vorbis I specification. It matches NVorbis to rounding error on every file of a full game pack. The export tests use it.
+- The version is 0.9.3.0.
+
 ## 0.9.2.0 (2026-12-25)
 
 > Please see the [release notes](rn/rn0.9.2.0.md) for more details.

@@ -70,7 +70,7 @@ public static class AudioFile
 
         var state = ProcessingState.Create(info);
         float[][] channels = [new float[Block], new float[Block]];
-        // Players of this encoder's output start one block in (checked with NVorbis), so put a block of
+        // Players of this encoder's output start one block in (checked with a second Ogg Vorbis decoder), so put a block of
         // silence in front. Without it the music would start late and the loop points would be wrong.
         var frames = samples.Length / 2;
         var total = frames + Priming;
