@@ -81,21 +81,24 @@ dotnet run --project samples/SampleGame
 dotnet test --solution SHVLCHCK.Soundtrack.slnx
 ```
 
-### Publish a single file
+### Publish the editor
 
-This makes one self-contained program, without symbol and documentation files beside it:
+This makes a self-contained program in a folder, without symbol and documentation files. It is a folder and not a single file because OpenAL Soft (`openal.dll`) is licensed under the LGPL and must stay a separate file that users can replace; see [NOTICES](docs/NOTICES.md).
 
 ```powershell
 dotnet publish src/SHVLCHCK.Soundtrack.Editor -c Release -r win-x64 --self-contained `
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:DebugType=None -p:DebugSymbols=false -p:GenerateDocumentationFile=false
+  -p:DebugType=None -p:DebugSymbols=false -p:GenerateDocumentationFile=false `
+  -o artifacts/editor-win-x64
 ```
+
+For macOS use the same command with `-r osx-arm64` (Apple silicon) or `-r osx-x64` (Intel) and its own output folder. How the macOS app will be shipped is undecided, and the build has not been tried on a Mac.
 
 - `-p:DebugType=None -p:DebugSymbols=false` leave out the `.pdb` files.
 - `-p:GenerateDocumentationFile=false` leaves out the `.xml` documentation files, which the projects otherwise write.
-- Use another runtime identifier for another system, such as `linux-x64`, `osx-arm64` or `osx-x64`. How the macOS app will be shipped is undecided.
-- A single-file publish keeps the SHVLCHCK libraries inside the program, so game packs it exports have no libraries beside them; that is why a pack's README tells you where to get them.
-- The `config`, `Project` and other folders are created beside the program, so put it in a folder you can write to.
+- Ship the whole folder. It holds the program, the native libraries (`SDL2.dll` and `openal.dll` on Windows) and a `licenses` folder with the license texts, which must go with it.
+- Do not add `-p:PublishSingleFile=true`: it packs OpenAL Soft inside the program, where users cannot replace it.
+- The SHVLCHCK libraries are in the folder, but a game pack still has none: a pack's README tells you where to get the libraries for your game.
+- The `config`, `Project` and other folders are created beside the program, so put the folder where you can write to it.
 
 ## Use a game pack in a MonoGame game
 

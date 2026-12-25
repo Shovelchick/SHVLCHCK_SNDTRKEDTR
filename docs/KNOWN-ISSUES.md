@@ -22,7 +22,7 @@ Known problems in version 0.9.11.0. Fixed ones are in the [changelog](CHANGELOG.
 
 - **OGG packs use as much memory as WAV packs**, because the stems are decoded when the pack loads. OGG saves disk space only.
 - **The stem player has a fixed tempo and key.** Use live synthesis for tempo, mood and key-aware stingers.
-- **A single-file editor publish** keeps the SHVLCHCK libraries inside the program, so exported packs have no libraries beside them. The pack's README says where to get them.
+- **A game pack has no SHVLCHCK libraries.** The editor's own libraries are not put in a pack. The pack's README says where to get them.
 
 ## Platforms and testing
 

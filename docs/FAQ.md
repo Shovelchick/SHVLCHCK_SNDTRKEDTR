@@ -28,7 +28,7 @@
 
 **Is there a NuGet package?** Not yet. Add a project reference to `src/SHVLCHCK.Soundtrack.MonoGame`, or build the packages with `dotnet pack`. See [src/PACKAGE.md](../src/PACKAGE.md).
 
-**Does it run on a Mac?** The editor is built for Windows and macOS and starts there when published as a single file, but the new interface has not been reported as tested on a Mac. How the macOS app will be shipped is undecided. See [Known issues](KNOWN-ISSUES.md).
+**Does it run on a Mac?** The editor is built for Windows and macOS and starts there when published as a folder, but the new interface has not been reported as tested on a Mac. How the macOS app will be shipped is undecided. See [Known issues](KNOWN-ISSUES.md).
 
 **Does it work with a screen reader?** No. The editor draws its own controls and exposes nothing to screen readers. Every control is reachable with Tab and the arrow keys.
 
