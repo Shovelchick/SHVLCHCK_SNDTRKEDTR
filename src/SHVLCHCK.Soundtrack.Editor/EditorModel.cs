@@ -25,7 +25,10 @@ internal sealed class EditorModel
     private (Project Project, string State, Waveform Result)? _waveform;
     private Task<string>? _job;
     private string _jobName = "";
+    private JobKind _jobKind;
+    private volatile JobProgress? _progress;
     private TimeSpan _sinceAutosave;
+    private readonly EditorConfig _config;
 
     /// <param name="projectFolder">Where projects and exports go.</param>
     /// <param name="autosaveFolder">Where unsaved work is kept in case of a crash.</param>
@@ -33,6 +36,7 @@ internal sealed class EditorModel
     public EditorModel(string projectFolder, string autosaveFolder, EditorConfig? config = null)
     {
         config ??= new EditorConfig();
+        _config = config;
         _autosaveEvery = TimeSpan.FromSeconds(config.Audio.AutosaveSeconds);
         _history = new(Project.FromSeed((ulong)config.NewProject.Seed, config.NewProject.Genre, config.NewProject.Style));
         ProjectFolder = projectFolder;
@@ -106,6 +110,9 @@ internal sealed class EditorModel
 
     /// <summary>The export running in the background, if any.</summary>
     public Task? Job => _job;
+
+    /// <summary>How far the running export has got and what it is doing, or null when none is running.</summary>
+    public JobProgress? Progress => _job is null ? null : _progress ?? new JobProgress(_jobKind, 0, $"{_jobName} is starting");
 
     /// <summary>The song as it plays, with mood and remixes applied.</summary>
     public Arrangement Arranged
@@ -328,6 +335,20 @@ internal sealed class EditorModel
     /// <summary>Saves the project in the projects folder under this name.</summary>
     public void Save(string name) => Try("Save", () => Write(PathOf(name)));
 
+    /// <summary>
+    /// Starts a new project from the defaults in the config file, in place of this one. Saved projects are not touched;
+    /// unsaved changes to this one are lost, so the caller asks first when <see cref="Dirty"/>.
+    /// </summary>
+    public void NewProject() => Try("New project", () =>
+    {
+        var fresh = Project.FromSeed((ulong)_config.NewProject.Seed, _config.NewProject.Genre, _config.NewProject.Style);
+        _history.Reset(fresh);
+        _saved = fresh;
+        ProjectDataFolder = null;
+        Apply();
+        Message = "Started a new project";
+    });
+
     /// <summary>Saves the project to a file the user chose.</summary>
     public void SaveTo(string path) => Try("Save", () => Write(path));
 
@@ -418,14 +439,18 @@ internal sealed class EditorModel
     }
 
     /// <summary>Exports the mix of the last chosen state at the project's tempo and octave.</summary>
-    public void Export() => Try("Export", () =>
+    public void Export()
     {
         var name = $"{Project.Song.Genre}-{Project.Song.Seed}-{Project.Style}-{_requested.Name}"
             .ToLowerInvariant().Replace(' ', '-');
-        var files = WavExporter.Export(
-            Arranged.Song, _requested, WavFolder, name, PlayingTempo, Project.Octave, CurrentSound(), Format);
-        Message = $"Saved {Path.GetFileName(files.FullPath)} and {Path.GetFileName(files.LoopPath)} in {WavFolder}";
-    });
+        var (song, state, folder, tempo, octave, sound, format) =
+            (Arranged.Song, _requested, WavFolder, PlayingTempo, Project.Octave, CurrentSound(), Format);
+        Start("Export audio", JobKind.Audio, report =>
+        {
+            var files = WavExporter.Export(song, state, folder, name, tempo, octave, sound, format, report);
+            return $"Saved {Path.GetFileName(files.FullPath)} and {Path.GetFileName(files.LoopPath)} in {folder}";
+        });
+    }
 
     // A pack is a file named after the project, or after the fallback when the project has no name.
     private static string PackPath(string folder, string projectName, string fallback)
@@ -446,9 +471,9 @@ internal sealed class EditorModel
     {
         var (song, tempo, octave, sound) = (Arranged.Song, PlayingTempo, Project.Octave, CurrentSound());
         var (format, file, states, contents) = (Format, PackPath(PackFolder, Project.Name, ThemeName), States, PackContents);
-        Start("Export pack", () =>
+        Start("Export pack", JobKind.Pack, report =>
         {
-            GamePack.ExportArchive(song, file, format, tempo, octave, sound, states, contents);
+            GamePack.ExportArchive(song, file, format, tempo, octave, sound, states, contents, report);
             return $"Saved the game pack {file}";
         });
     }
@@ -457,37 +482,47 @@ internal sealed class EditorModel
     public void ExportAllPacks()
     {
         var (names, format, folder, packs) = (ProjectNames(), Format, ProjectFolder, PackFolder);
-        Start("Batch export", () =>
+        Start("Batch export", JobKind.Pack, report =>
         {
             var failed = new List<string>();
-            foreach (var name in names)
+            for (var i = 0; i < names.Count; i++)
                 try
                 {
+                    var name = names[i];
+                    var (first, share) = ((double)i / names.Count, 1.0 / names.Count);
+                    report(first, $"Project {i + 1} of {names.Count}: {name}");
                     var project = ProjectFile.Load(ExistingPath(folder, name));
                     var arranged = project.Arrange();
                     var bank = project.SoundFont is { } path ? SoundBank.Load(path) : null;
                     var sound = Sound.From(project, bank, arranged.Cutoff);
                     GamePack.ExportArchive(arranged.Song, PackPath(packs, project.Name, name), format,
                         project.Tempo * arranged.TempoScale, project.Octave, sound,
-                        [.. project.EffectiveStates.Select(s => GameState.FromProject(project, s.Name))]);
+                        [.. project.EffectiveStates.Select(s => GameState.FromProject(project, s.Name))],
+                        progress: (done, what) => report(first + done * share, $"Project {i + 1} of {names.Count}: {name}. {what}"));
                 }
                 // One bad project should not stop the rest.
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
                 {
-                    failed.Add($"{name} ({e.Message})");
+                    failed.Add($"{names[i]} ({e.Message})");
                 }
             var done = $"Exported {names.Count - failed.Count} of {names.Count} projects into {packs}";
             return failed.Count == 0 ? done : $"{done}. Failed: {string.Join(", ", failed)}";
         });
     }
 
-    public void ExportMidi() => Try("Export MIDI", () =>
+    public void ExportMidi()
     {
-        Directory.CreateDirectory(MidiFolder);
-        var path = Path.Combine(MidiFolder, ThemeName + ".mid");
-        MidiFiles.Write(path, Arranged.Song, PlayingTempo, Project.EffectiveInstruments);
-        Message = $"Saved {path}";
-    });
+        var (folder, song, tempo, instruments) = (MidiFolder, Arranged.Song, PlayingTempo, Project.EffectiveInstruments);
+        var path = Path.Combine(folder, ThemeName + ".mid");
+        Start("Export MIDI", JobKind.Midi, report =>
+        {
+            report(0, "Writing the MIDI file");
+            Directory.CreateDirectory(folder);
+            MidiFiles.Write(path, song, tempo, instruments);
+            report(1, "Done");
+            return $"Saved {path}";
+        });
+    }
 
     public void ImportMidi(string path) => Try("Import MIDI", () =>
     {
@@ -507,10 +542,11 @@ internal sealed class EditorModel
     private string ThemeName => $"{Project.Song.Genre}-{Project.Song.Seed}-{Project.Style}".ToLowerInvariant();
 
     // Exports take seconds, so they run off the UI thread, one at a time.
-    private void Start(string name, Func<string> work)
+    private void Start(string name, JobKind kind, Func<Action<double, string>, string> work)
     {
         if (_job is not null) return;
-        (_jobName, _job) = (name, Task.Run(work));
+        (_jobName, _jobKind, _progress) = (name, kind, null);
+        _job = Task.Run(() => work((fraction, status) => _progress = new JobProgress(kind, Math.Clamp(fraction, 0, 1), status)));
         Message = $"{name} is running...";
     }
 
@@ -594,3 +630,22 @@ internal sealed class EditorModel
 
 /// <summary>Peak levels across the intro and the loop, where the loop starts (0 to 1), and how many frames it covers.</summary>
 internal sealed record Waveform(float[] Peaks, float LoopStart, int Frames = 0);
+
+/// <summary>What a background export is making.</summary>
+internal enum JobKind
+{
+    /// <summary>A WAV or Ogg file and its loop.</summary>
+    Audio,
+
+    /// <summary>One game pack, or a batch of them.</summary>
+    Pack,
+
+    /// <summary>A MIDI file.</summary>
+    Midi,
+}
+
+/// <summary>How far a background export has got.</summary>
+/// <param name="Kind">What it is making.</param>
+/// <param name="Fraction">From 0 to 1.</param>
+/// <param name="Status">What it is doing now.</param>
+internal sealed record JobProgress(JobKind Kind, double Fraction, string Status);

@@ -262,11 +262,13 @@ public sealed class EditorFileTests : IDisposable
     }
 
     [Fact]
-    public void ImportingMidiCanBeUndoneAndVaried()
+    public async Task ImportingMidiCanBeUndoneAndVaried()
     {
         var model = Model();
         model.Generate(8);
         model.ExportMidi();
+        await model.Job!;
+        model.Update(TimeSpan.Zero);
         var file = Directory.GetFiles(_folder, "*.mid").Single();
         model.Generate(9);
         model.ImportMidi(file);

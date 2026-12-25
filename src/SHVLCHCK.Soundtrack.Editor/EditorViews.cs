@@ -268,8 +268,11 @@ internal sealed partial class EditorGame
         }
         Gui.NewLine();
         var chosen = _model.Format.ToString().ToUpperInvariant();
+        Gui.BeginDisabled(_model.Job is not null);
         if (Gui.Button($"Export {chosen}")) _model.Export();
         Tip($"Save the current game state's mix as a {chosen} file, with a version that loops.");
+        Gui.EndDisabled();
+        JobBar(JobKind.Audio);
         FolderLine(_model.WavFolder, "audio");
 
         Section("Game pack");
@@ -280,14 +283,18 @@ internal sealed partial class EditorGame
         if (Gui.Button("Export all saved projects")) _model.ExportAllPacks();
         Tip("Save a game pack, with every component, for each project in the projects folder.");
         Gui.EndDisabled();
+        JobBar(JobKind.Pack);
         FolderLine(_model.PackFolder, "pack");
         Gui.TextWrapped("A pack can hold a mix for each game state, a stem for each part, the stingers, the outro, " +
             "the break, a MIDI file and a manifest. You choose which when you export; the rest are listed in the manifest as left out. Low-CPU playback needs WAV stems.");
 
         Gui.TableNextColumn();
         Section("MIDI");
+        Gui.BeginDisabled(_model.Job is not null);
         if (Gui.Button("Export MIDI")) _model.ExportMidi();
         Tip("Save the song as a MIDI file.");
+        Gui.EndDisabled();
+        JobBar(JobKind.Midi);
         FolderLine(_model.MidiFolder, "midi");
         Gui.Spacing();
         Gui.SetNextItemWidth(-1);

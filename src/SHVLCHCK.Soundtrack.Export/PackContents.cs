@@ -31,6 +31,9 @@ public sealed record PackContents
     /// <summary>Whether the break is written.</summary>
     public bool Break { get; init; } = true;
 
+    /// <summary>Whether the generated C# file that plays the pack (and only that: the README is always written) is written into a pack archive.</summary>
+    public bool SetupFile { get; init; } = true;
+
     /// <summary>Whether the MIDI file is written.</summary>
     public bool Midi { get; init; } = true;
 

@@ -17,14 +17,16 @@ namespace SHVLCHCK.Soundtrack.Runtime;
 /// older packs have neither. <c>Stingers</c> names the first version of each stinger; <c>StingerVersions</c> lists every version
 /// of each, first included, and is missing from older packs, which have just the one.
 /// A component the pack leaves out has <see cref="NotIncluded"/> where its file name would be (see <see cref="IsIncluded"/>),
-/// and no <c>StingerVersions</c> entry.
+/// and no <c>StingerVersions</c> entry. <c>Setup</c> names the generated C# file of a pack made by the editor, or is
+/// <see cref="NotIncluded"/> if it was left out; packs from older versions have none.
 /// </summary>
 public sealed record PackManifest(
     int Version, double Bpm, int SampleRate, int LoopStart, int LoopEnd,
     Dictionary<string, string> States, Dictionary<string, string> Stems,
     Dictionary<string, string> Stingers, string Outro, string Midi, string Notice,
     IReadOnlyList<StateSettings>? StateSettings = null, LayerThresholds? LayerSettings = null,
-    string? Break = null, int BreakFrames = 0, Dictionary<string, string[]>? StingerVersions = null)
+    string? Break = null, int BreakFrames = 0, Dictionary<string, string[]>? StingerVersions = null,
+    string? Setup = null)
 {
     /// <summary>The manifest version this release reads and writes.</summary>
     public const int CurrentVersion = 1;

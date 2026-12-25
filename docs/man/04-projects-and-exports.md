@@ -38,7 +38,9 @@ Instrument settings, custom states, thresholds and stinger definitions can be ed
 3. On **PROJECT**, click **SAVE** or use the save shortcut. Choose a filename and location in the
    operating system's dialog.
 4. Confirm the success message. SAVE is disabled when there are no project changes.
-5. To reopen, click **LOAD** and select the saved `.SHVLCHCK_SNDTRK_project` (or an older `.shvlproj`).
+5. To start over, click **NEW**, left of the file name. It makes a new project from the defaults in the config file and clears the file name.
+   If the project has unsaved changes it asks first; saved projects are never changed.
+6. To reopen, click **LOAD** and select the saved `.SHVLCHCK_SNDTRK_project` (or an older `.shvlproj`).
 
 Every Save opens a location dialog; the project name is a suggested filename, not an
 automatic link to the previously saved path. If the native dialog is unavailable, Save
@@ -131,12 +133,18 @@ with everything ticked, and keeps your choices until you change them or press **
 | Music: one mix for each game state | The mix of each state of the project |
 | Music: one stem for each part | Drums, bass, harmony, melody, percussion, pad, counter-melody |
 | Stingers | Each of the 15 stingers, with all three versions |
-| Also | Outro, break and the MIDI file |
+| Also | Outro, break, the MIDI file and the C# file (`SoundtrackSetup.cs`) |
 
 **Include all components** ticks everything. **Include nothing** clears every tick, so you can tick only
 what the game needs. The panel shows about how big the pack will be, and a tooltip on each choice shows its own size.
 The size is close for WAV and a rough estimate for OGG. **Export** is off while nothing is ticked.
 **Export all saved projects** always writes every component.
+
+Leaving out the C# file gives a pack that is still played by `StemPlayer`; its `README.md` then shows the few lines to write yourself.
+`manifest.json` names the file in `setup`, or `not-included-in-game-pack`. The README is always written.
+
+Exports of audio (WAV or OGG), game packs (also a batch) and MIDI run in the background. A bar under the button fills as the export goes,
+with what it is doing, such as "Rendering the combat mix (3 of 14)". The export buttons wait until it is done.
 
 A component that is left out is still named in manifest.json, with 
 ot-included-in-game-pack where its

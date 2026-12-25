@@ -1139,11 +1139,18 @@ internal sealed partial class EditorGame : Xna.Game
         // The heading and the row under it are centered across the page.
         var gap = Gui.GetStyle().ItemSpacing.X;
         var button = Gui.GetStyle().FramePadding.X * 2;
-        var rowWidth = 330 + gap * 2 + Gui.CalcTextSize("SAVE").X + button + Gui.CalcTextSize("LOAD").X + button;
+        var rowWidth = 330 + gap * 3 + Gui.CalcTextSize("NEW").X + button + Gui.CalcTextSize("SAVE").X + button + Gui.CalcTextSize("LOAD").X + button;
         var middle = Gui.GetStyle().WindowPadding.X + _contentWidth / 2;
         Gui.SetCursorPosX(middle - Gui.CalcTextSize("PROJECT").X / 2);
         Heading("PROJECT");
         Gui.SetCursorPosX(middle - rowWidth / 2);
+        if (Gui.Button("NEW"))
+        {
+            if (_model.Dirty) _openNew = true;
+            else StartNewProject();
+        }
+        Tip("Start a new project from the defaults. Saved projects are not changed.");
+        Gui.SameLine();
         Gui.SetNextItemWidth(330);
         Gui.InputText("##file", ref _name, 80);
         Tip("The name suggested when you save. Each project is a .SHVLCHCK_SNDTRK_project file.");
@@ -1159,6 +1166,7 @@ internal sealed partial class EditorGame : Xna.Game
         Gui.EndDisabled();
 
         CreateFolderPrompt();
+        NewProjectPrompt();
 
         // Only used when the system has no file dialog to show.
         if (_listProjects)
@@ -1380,6 +1388,42 @@ internal sealed partial class EditorGame : Xna.Game
         if (_name.Trim().Length == 0) ChooseSaveLocation(_model.ProjectFolder);
         else if (Directory.Exists(NamedFolder())) ChooseSaveLocation(NamedFolder());
         else (_askCreate, _openCreate) = (NamedFolder(), true);
+    }
+
+    private bool _openNew;
+
+    // Clears the project, and the name and seed typed beside it, as when the editor starts.
+    private void StartNewProject()
+    {
+        _model.NewProject();
+        _name = "my-theme";
+        _seed = Config.NewProject.Seed;
+    }
+
+    // Asked only when there is unsaved work, so that a stray click does not lose it.
+    private void NewProjectPrompt()
+    {
+        if (_openNew)
+        {
+            Gui.OpenPopup("New project");
+            _openNew = false;
+        }
+        Gui.SetNextWindowPos(Gui.GetIO().DisplaySize / 2, GuiCond.Appearing, new Vector2(0.5f, 0.5f));
+        if (!Gui.BeginPopupModal("New project", GuiWindowFlags.AlwaysAutoResize)) return;
+        Gui.PushTextWrapPos(Gui.GetFontSize() * 28);
+        Gui.TextUnformatted("This project has unsaved changes. Starting a new project discards them.");
+        Gui.PopTextWrapPos();
+        Gui.Spacing();
+        if (Gui.Button("Start new", new Vector2(120, 0)))
+        {
+            Gui.CloseCurrentPopup();
+            StartNewProject();
+        }
+        Tip("Throw away the unsaved changes and start a new project.");
+        Gui.SameLine();
+        if (Gui.Button("Keep working", new Vector2(120, 0))) Gui.CloseCurrentPopup();
+        Tip("Close this and go back to the project.");
+        Gui.EndPopup();
     }
 
     private void CreateFolderPrompt()

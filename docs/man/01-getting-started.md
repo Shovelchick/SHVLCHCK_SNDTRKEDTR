@@ -59,7 +59,7 @@ The only color scheme is black and white.
 | Area | What to find |
 | --- | --- |
 | Title, upper right | Three icon buttons: Notifications (page icon: who owns the software), Options (gear), Help (question mark) |
-| PROJECT | FILE (project file name, SAVE, LOAD), then NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES, NOTICES and the OWNERSHIP text. A white dot after PROJECT means unsaved changes |
+| PROJECT | FILE (NEW, project file name, SAVE, LOAD), then NAME, VERSION, AUTHOR, WEBSITE, DESCRIPTION, NOTES, NOTICES and the OWNERSHIP text. A white dot after PROJECT means unsaved changes |
 | SONG | Template, Genre and Style; seed and sections; a live waveform of the sound as it plays, and under it the whole song with a box showing where the live waveform is |
 | MIXER | Tempo and octave; per-role volume, pan, reverb, echo, mute, solo; shared effects; a note about SoundFonts |
 | EQUALIZER | Five bands for each part and for the whole mix, with a curve showing the result |

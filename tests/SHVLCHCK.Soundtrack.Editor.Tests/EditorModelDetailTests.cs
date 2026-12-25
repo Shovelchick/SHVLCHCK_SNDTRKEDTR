@@ -643,25 +643,34 @@ public sealed class EditorModelDetailTests : IDisposable
     }
 
     [Fact]
-    public void ExportingMidiNamesTheFileAfterTheSongAndMakesTheFolder()
+    public async Task ExportingMidiNamesTheFileAfterTheSongAndMakesTheFolder()
     {
         var model = Model();
         model.MidiFolder = Path.Combine(_folder, "midi", "deep");
         model.ExportMidi();
+        await Finish(model);
         var file = Path.Combine(_folder, "midi", "deep", "adventure-1-chiptune.mid");
         Assert.True(File.Exists(file));
         Assert.Equal($"Saved {file}", model.Message);
     }
 
     [Fact]
-    public void ExportingMidiWritesTheArrangedSongNotTheStoredOne()
+    public async Task ExportingMidiWritesTheArrangedSongNotTheStoredOne()
     {
         var model = Model();
         model.MidiFolder = Path.Combine(_folder, "midi");
         model.SetMood(new Mood(Energy: 1));
         model.ExportMidi();
+        await Finish(model);
         var read = SHVLCHCK.Soundtrack.Export.MidiFiles.Read(Directory.GetFiles(Path.Combine(_folder, "midi")).Single());
         Assert.Equal((int)Math.Round(model.PlayingTempo), read.Bpm);
+    }
+
+    // The export runs in the background; wait for it and let the model pick up its result.
+    private static async Task Finish(EditorModel model)
+    {
+        if (model.Job is { } job) await job;
+        model.Update(TimeSpan.Zero);
     }
 
     // ---- playing ----
@@ -721,12 +730,13 @@ public sealed class EditorModelDetailTests : IDisposable
     // ---- exports ----
 
     [Fact]
-    public void ExportWritesAFullAndALoopFileNamedAfterTheSongAndState()
+    public async Task ExportWritesAFullAndALoopFileNamedAfterTheSongAndState()
     {
         var model = Model();
         model.SetTempo(240);
         model.WavFolder = Path.Combine(_folder, "wavs");
         model.Export();
+        await Finish(model);
         var name = "adventure-1-chiptune-exploration";
         Assert.True(File.Exists(Path.Combine(_folder, "wavs", name + ".wav")));
         Assert.True(File.Exists(Path.Combine(_folder, "wavs", name + "-loop.wav")));
@@ -734,13 +744,14 @@ public sealed class EditorModelDetailTests : IDisposable
     }
 
     [Fact]
-    public void ExportFollowsTheChosenAudioFormat()
+    public async Task ExportFollowsTheChosenAudioFormat()
     {
         var model = Model();
         model.SetTempo(240);
         model.WavFolder = Path.Combine(_folder, "oggs");
         model.Format = SHVLCHCK.Soundtrack.Export.AudioFormat.Ogg;
         model.Export();
+        await Finish(model);
         var name = "adventure-1-chiptune-exploration";
         foreach (var file in new[] { name + ".ogg", name + "-loop.ogg" })
         {
@@ -751,13 +762,14 @@ public sealed class EditorModelDetailTests : IDisposable
     }
 
     [Fact]
-    public void ExportNamesTheStateItWasMadeFor()
+    public async Task ExportNamesTheStateItWasMadeFor()
     {
         var model = Model();
         model.SetTempo(240);
         model.WavFolder = Path.Combine(_folder, "wavs");
         model.SetState(GameState.LowHealth);
         model.Export();
+        await Finish(model);
         Assert.True(File.Exists(Path.Combine(_folder, "wavs", "adventure-1-chiptune-low-health.wav")));
     }
 

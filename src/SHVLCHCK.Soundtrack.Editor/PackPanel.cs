@@ -28,6 +28,19 @@ internal sealed partial class EditorGame
         .. MoreStingers.Select(s => (s.Kind, s.Label)),
     ];
 
+    // A bar under the button of the export that is running, filled as it goes, with what it is doing.
+    private void JobBar(JobKind kind)
+    {
+        if (_model.Progress is not { } job || job.Kind != kind) return;
+        var width = Gui.GetContentRegionAvail().X;
+        var text = $"{(int)(job.Fraction * 100)}%  {job.Status}";
+        // Cut to fit, from the right.
+        while (text.Length > 4 && Gui.CalcTextSize(text).X > width - 16) text = text[..^4] + "...";
+        Gui.BeginDisabled(false);
+        ProgressButton(text, "jobbar", new Vector2(width, 0), (float)job.Fraction);
+        Gui.EndDisabled();
+    }
+
     private void PackPanel()
     {
         if (_openPack)
@@ -43,6 +56,9 @@ internal sealed partial class EditorGame
         var contents = _model.PackContents;
         var chosen = contents;
 
+        // Small boxes with room around each.
+        var padding = Gui.GetStyle().FramePadding;
+        var spacing = Gui.GetStyle().ItemSpacing;
         Gui.PushTextWrapPos(Gui.GetFontSize() * 40);
         Gui.TextUnformatted("Choose what goes in the game pack. A game that needs only a main theme can leave the rest out, " +
             "and the pack is much smaller. A component that is left out is still listed in manifest.json, " +
@@ -63,6 +79,8 @@ internal sealed partial class EditorGame
             };
         Tip("Clear every choice, then tick only what the game needs.");
 
+        Gui.PushStyleVar(GuiStyleVar.FramePadding, new Vector2(padding.X, 1));
+        Gui.PushStyleVar(GuiStyleVar.ItemSpacing, new Vector2(spacing.X, Gui.GetFontSize() * 0.6f));
         Gui.SeparatorText("Music: one mix for each game state");
         if (Gui.BeginTable("pack-states", 4, GuiTableFlags.SizingStretchSame))
         {
@@ -122,8 +140,13 @@ internal sealed partial class EditorGame
             var midi = chosen.Midi;
             if (Gui.Checkbox("MIDI file##pack", ref midi)) chosen = chosen with { Midi = midi };
             Tip("The song as a MIDI file, for a DAW. It is tiny.");
+            Gui.TableNextColumn();
+            var setup = chosen.SetupFile;
+            if (Gui.Checkbox("C# file##pack", ref setup)) chosen = chosen with { SetupFile = setup };
+            Tip("SoundtrackSetup.cs, a ready-made class that plays the pack in a MonoGame game. It is tiny, and needs at least one part (stem). Without it you write a few lines with StemPlayer yourself.");
             Gui.EndTable();
         }
+        Gui.PopStyleVar(2);
 
         _model.PackContents = chosen;
         var empty = chosen.IsEmpty(states);

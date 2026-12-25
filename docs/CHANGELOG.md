@@ -4,6 +4,15 @@
 
 SHVLCHCK Soundtrack Editor (SHVLCHCK_SNDTRKEDTR). Each release has its own [release notes](rn/).
 
+## 0.9.10.0 (2026-12-25)
+
+> Please see the [release notes](rn/rn0.9.10.0.md) for more details.
+
+- A **NEW** button left of the file name on the PROJECT tab starts a new project, asking first if there is unsaved work.
+- The game pack panel has smaller tick boxes with more room between them, and a tick box for the generated C# file (`SoundtrackSetup.cs`). A pack without it says so in `manifest.json` (`setup`) and in its README, which then shows how to use `StemPlayer` directly.
+- Exporting audio, a game pack (also a batch) or MIDI shows a progress bar and what is being done, and runs in the background.
+- The version is 0.9.10.0.
+
 ## 0.9.9.0 (2026-12-25)
 
 > Please see the [release notes](rn/rn0.9.9.0.md) for more details.

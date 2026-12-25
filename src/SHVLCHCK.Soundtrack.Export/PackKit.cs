@@ -28,10 +28,19 @@ public static class PackKit
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         ArgumentException.ThrowIfNullOrWhiteSpace(packName);
         ArgumentNullException.ThrowIfNull(manifest);
-        var playable = manifest.Stems.Values.Any(PackManifest.IsIncluded);
+        var playable = IsPlayable(manifest);
 
-        if (playable) File.WriteAllText(Path.Combine(folder, SetupName), Setup(manifest));
+        // A pack whose manifest says the setup file was left out does not get it. Older manifests say nothing, and get it.
+        if (playable && manifest.Setup != PackManifest.NotIncluded) File.WriteAllText(Path.Combine(folder, SetupName), Setup(manifest));
         File.WriteAllText(Path.Combine(folder, ReadmeName), Readme(packName, manifest, playable));
+    }
+
+    /// <summary>Whether the pack has a stem, so that <c>StemPlayer</c> can play it.</summary>
+    /// <param name="manifest">The pack's manifest.</param>
+    public static bool IsPlayable(PackManifest manifest)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        return manifest.Stems.Values.Any(PackManifest.IsIncluded);
     }
 
     private static string Version =>
@@ -185,13 +194,14 @@ public static class PackKit
         if (hasBreak)
             Line($"| `{manifest.Break}` | A quiet four bar break, to play instead of the loop for a calm moment; the music then returns to the start of A |");
         if (PackManifest.IsIncluded(manifest.Midi)) Line("| `song.mid` | The song as MIDI, for a DAW |");
-        if (playable)
+        var withSetup = playable && manifest.Setup != PackManifest.NotIncluded;
+        if (withSetup)
         {
             Line($"| `{SetupName}` | C# that plays this pack, with a method for each of its states and stingers |");
         }        Line($"| `{ReadmeName}` | This file |");
         Line();
         LeftOut(Line, manifest);
-        if (playable) PlayableInstructions(Line, packName, hasBreak, manifest.Stems.Values.Any(PackAudio.IsOgg));
+        if (playable) PlayableInstructions(Line, packName, hasBreak, withSetup, manifest.Stems.Values.Any(PackAudio.IsOgg));
         else
         {
             Line();
@@ -232,6 +242,7 @@ public static class PackKit
         if (!PackManifest.IsIncluded(manifest.Outro)) missing.Add("- **Outro**");
         if (!PackManifest.IsIncluded(manifest.Break)) missing.Add("- **Break**");
         if (!PackManifest.IsIncluded(manifest.Midi)) missing.Add("- **MIDI file**");
+        if (manifest.Setup == PackManifest.NotIncluded && IsPlayable(manifest)) missing.Add($"- **C# setup file:** {SetupName}");
         if (missing.Count == 0) return;
 
         line("## Left out of this pack");
@@ -245,7 +256,7 @@ public static class PackKit
         line("");
     }
 
-    private static void PlayableInstructions(Action<string> line, string packName, bool hasBreak, bool ogg)
+    private static void PlayableInstructions(Action<string> line, string packName, bool hasBreak, bool withSetup, bool ogg)
     {
         line("## Add it to your MonoGame game");
         line("");
@@ -279,6 +290,36 @@ public static class PackKit
         line("   Your game keeps its own MonoGame package (DesktopGL, WindowsDX and so on). The libraries are built for .NET 11. If the projects are");
         line("   published as NuGet packages, add `SHVLCHCK.Soundtrack.MonoGame` from there instead.");
         line("");
+        if (!withSetup)
+        {
+            line("3. **Use `StemPlayer`** in your Game class. This pack was exported without the ready-made C# file, so you write the few lines yourself:");
+            line("");
+            line("   ```csharp");
+            line("   private StemPlayer _music;");
+            line("   private SoundtrackOutput _output;");
+            line("");
+            line("   protected override void LoadContent()");
+            line("   {");
+            line("       _music = StemPlayer.Load(Path.Combine(AppContext.BaseDirectory, \"Content\", \"" + packName + ".sndtrk\"));");
+            line("       _output = new SoundtrackOutput(_music.Render);");
+            line("   }");
+            line("");
+            line("   protected override void Update(GameTime gameTime)");
+            line("   {");
+            line("       _output.Update();");
+            line("       // when the game changes: _music.SetStateByName(\"combat\");");
+            line("       base.Update(gameTime);");
+            line("   }");
+            line("");
+            line("   protected override void UnloadContent() => _output.Dispose();");
+            line("   ```");
+            line("");
+            line("   The music starts as soon as it is loaded, in the exploration state. A state change takes hold on the next bar.");
+            if (hasBreak) line("   `_music.PlayBreak()` plays the quiet break on the next bar and then goes back to the start of A.");
+            line("   Stingers are separate files; load one with `PackSounds.Load(pack, file)` from `SHVLCHCK.Soundtrack.MonoGame`, using the file names in `manifest.json`.");
+            line("");
+            return;
+        }
         line($"3. **Add `{SetupName}`** to your project and change its namespace. It has a method for each state and stinger in this pack.");
         line("");
         line("4. **Use it in your Game class:**");

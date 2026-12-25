@@ -48,13 +48,17 @@ public static class WavExporter
     /// <summary>
     /// Writes two files: <c>name</c> holds the intro and the loop, with loop points marked;
     /// <c>name-loop</c> holds only the loop, ready to repeat. Both are WAV unless <paramref name="format"/> says Ogg.
+    /// <paramref name="progress"/> is told how far along the export is (0 to 1) and what it is doing.
     /// </summary>
     public static WavExport Export(Song song, GameState state, string directory, string name,
-        double? bpm = null, int octave = 0, Sound? sound = null, AudioFormat format = AudioFormat.Wav)
+        double? bpm = null, int octave = 0, Sound? sound = null, AudioFormat format = AudioFormat.Wav,
+        Action<double, string>? progress = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        progress?.Invoke(0, "Rendering the song");
         var (samples, intro) = Render(song, state, bpm, octave, sound);
+        progress?.Invoke(0.6, "Writing the audio file");
         var loop = (samples.Length / 2 - intro) / 2;
         var second = samples.AsSpan((intro + loop) * 2, loop * 2);
 
@@ -63,6 +67,7 @@ public static class WavExporter
         var result = new WavExport(Path.Combine(directory, name + extension), Path.Combine(directory, name + "-loop" + extension));
         AudioFile.Write(result.FullPath, format, samples, SongRenderer.SampleRate, Ownership.Notice,
             (intro + loop, intro + 2 * loop));
+        progress?.Invoke(0.85, "Writing the loop file");
         AudioFile.Write(result.LoopPath, format, second, SongRenderer.SampleRate, Ownership.Notice, (0, loop));
         return result;
     }
